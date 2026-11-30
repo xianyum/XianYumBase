@@ -7,18 +7,21 @@
       <!-- 模型下拉选择 -->
       <view class="model-select-wrap">
         <view class="select-label">当前使用模型</view>
-        <picker :range="modelList" @change="changeModel">
-          <view class="select-box">
-            {{ currentModel }}
-            <text class="arrow">▼</text>
-          </view>
-        </picker>
+        <view class="select-box" @click="modelPickerVisible = true">
+          {{ currentModel }}
+          <text class="arrow">▼</text>
+        </view>
       </view>
+      <wd-picker
+          v-model:visible="modelPickerVisible"
+          :columns="modelColumns"
+          title="选择模型"
+          @confirm="changeModel"
+      />
 
       <view class="charts-box">
         <view class="loading-wrap" v-if="!isLoaded">
-          <view class="loading-spinner"></view>
-          <text class="loading-text">加载中...</text>
+          <wd-loading color="#1890FF" text="加载中..." />
         </view>
         <qiun-data-charts
             v-else
@@ -80,102 +83,116 @@
 
       </view>
 
-      <view class="empty" v-if="logList.length === 0">暂无使用日志</view>
+      <wd-empty v-if="logList.length === 0" custom-class="empty" icon="" tip="暂无使用日志" />
     </view>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, computed, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import {getAiModels, getAiTokenUsage, getAiTokenLog, setAiCurrentModel,getAiCurrentModel} from '@/api/tools/ai/aiStatistics.js'
 import { formatTime } from '@/utils/dateFormat.js'
-export default {
-  data() {
-    return {
-      modelList: [],
-      currentModel: 'auto-model',
-      currModelUsage: {},
-      chartData: {},
-      isLoaded: false,
-      opts: {
-        color: ["#18ff52","#91CB74","#FAC858","#EE6666","#73C0DE","#3CA272","#FC8452","#9A60B4","#ea7ccc"],
-        padding: undefined,
-        title: { name: "0%", fontSize: 35, color: "#1890FF" },
-        subtitle: { name: "使用率", fontSize: 25, color: "#666666" },
-        extra: {
-          arcbar: { type: "default", width: 12, backgroundColor: "#E9E9E9", startAngle: 0.75, endAngle: 0.25, gap: 2 }
-        }
-      },
-      logList: []
-    };
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.initData();
-  },
-  onPullDownRefresh() {
-    this.initData();
-    this.$modal.msgSuccess("刷新成功");
-  },
-  methods: {
-    async initData() {
-      try {
-        // 加载模型列表
-        const modelRes = await getAiModels();
-        if (modelRes.code === 200 && modelRes.data) {
-          this.modelList = modelRes.data.map(item => item.id);
-          const currentModelName = await getAiCurrentModel();
-          this.currentModel = currentModelName.msg;
-        }
-        // 加载用量
-        await this.loadTokenUsage();
-        // 加载日志
-        await this.loadTokenLog();
-      } finally {
-        // 无论成功失败，都关闭下拉刷新
-        uni.stopPullDownRefresh();
-      }
-    },
-    async loadTokenUsage() {
-      const res = await getAiTokenUsage();
-      if (res.code === 200) {
-        this.currModelUsage = res.data;
-        this.updateArcChart();
-        this.isLoaded = true;
-      }
-    },
-    async loadTokenLog() {
-      const res = await getAiTokenLog();
-      if (res.code === 200) this.logList = res.data;
-    },
-    changeModel(e) {
-      // 获取选中的新模型
-      const newModel = this.modelList[e.detail.value];
-      // 如果和当前模型一样，不处理
-      if (newModel === this.currentModel) return;
-      this.$modal.confirm(`是否从模型：${this.currentModel}变更为：${newModel}`).then(async () => {
-        const res = await setAiCurrentModel(newModel);
-        if (res.code === 200) {
-          this.$modal.msgSuccess('切换成功');
-          this.currentModel = newModel;
-        }
-      });
-    },
-    updateArcChart() {
-      const used = this.currModelUsage.totalUsed || 0;
-      const total = this.currModelUsage.totalGranted || 0;
-      const percent = total ? Math.min(used / total, 1) : 0;
-      this.opts.title.name = `${Math.round(percent * 100)}%`;
-      this.chartData = { series: [{ name: "使用率", color: "#1890FF", data: percent }] };
-    },
-    formatTime,
-    getUpstreamModel(otherStr) {
-      try { return JSON.parse(otherStr || '{}') } catch (e) { return {} }
-    }
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
+
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
+
+const modelList = ref([])
+const currentModel = ref('auto-model')
+const currModelUsage = ref({})
+const chartData = ref({})
+const isLoaded = ref(false)
+const logList = ref([])
+const modelPickerVisible = ref(false)
+const opts = ref({
+  color: ["#18ff52","#91CB74","#FAC858","#EE6666","#73C0DE","#3CA272","#FC8452","#9A60B4","#ea7ccc"],
+  padding: undefined,
+  title: { name: "0%", fontSize: 35, color: "#1890FF" },
+  subtitle: { name: "使用率", fontSize: 25, color: "#666666" },
+  extra: {
+    arcbar: { type: "default", width: 12, backgroundColor: "#E9E9E9", startAngle: 0.75, endAngle: 0.25, gap: 2 }
   }
-};
+})
+
+const modelColumns = computed(() => modelList.value.map(item => ({ label: item, value: item })))
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  initData();
+})
+
+onPullDownRefresh(() => {
+  initData();
+  toast.success("刷新成功");
+})
+
+async function initData() {
+  try {
+    // 加载模型列表
+    const modelRes = await getAiModels();
+    if (modelRes.code === 200 && modelRes.data) {
+      modelList.value = modelRes.data.map(item => item.id);
+      const currentModelName = await getAiCurrentModel();
+      currentModel.value = currentModelName.msg;
+    }
+    // 加载用量
+    await loadTokenUsage();
+    // 加载日志
+    await loadTokenLog();
+  } finally {
+    // 无论成功失败，都关闭下拉刷新
+    uni.stopPullDownRefresh();
+  }
+}
+
+async function loadTokenUsage() {
+  const res = await getAiTokenUsage();
+  if (res.code === 200) {
+    currModelUsage.value = res.data;
+    updateArcChart();
+    isLoaded.value = true;
+  }
+}
+
+async function loadTokenLog() {
+  const res = await getAiTokenLog();
+  if (res.code === 200) logList.value = res.data;
+}
+
+function changeModel({ value }) {
+  // 获取选中的新模型
+  const newModel = value[0];
+  // 如果和当前模型一样，不处理
+  if (newModel === currentModel.value) return;
+  dialog.confirm({ msg: `是否从模型：${currentModel.value}变更为：${newModel}` }).then(async () => {
+    const res = await setAiCurrentModel(newModel);
+    if (res.code === 200) {
+      toast.success('切换成功');
+      currentModel.value = newModel;
+    }
+  }).catch(() => {});
+}
+
+function updateArcChart() {
+  const used = currModelUsage.value.totalUsed || 0;
+  const total = currModelUsage.value.totalGranted || 0;
+  const percent = total ? Math.min(used / total, 1) : 0;
+  opts.value.title.name = `${Math.round(percent * 100)}%`;
+  chartData.value = { series: [{ name: "使用率", color: "#1890FF", data: percent }] };
+}
+
+function getUpstreamModel(otherStr) {
+  try { return JSON.parse(otherStr || '{}') } catch (e) { return {} }
+}
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 /* 整体容器 */
 .ai-container {
   padding: 20rpx;
@@ -239,23 +256,13 @@ export default {
   justify-content: center;
   background: #fff;
 }
-.loading-spinner {
-  width: 40rpx;
-  height: 40rpx;
-  border: 4rpx solid #f3f3f3;
-  border-top: 4rpx solid #1890FF;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-.loading-text {
+
+:deep(.loading-wrap .wd-loading__text) {
   font-size: 26rpx;
   color: #999;
   margin-top: 16rpx;
 }
+
 .usage-row {
   display: flex;
   justify-content: space-around;
@@ -307,12 +314,15 @@ export default {
 .log-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 16rpx;
 }
 .header-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
   gap: 12rpx;
 }
 .model-tag {
@@ -321,10 +331,10 @@ export default {
   padding: 6rpx 14rpx;
   border-radius: 20rpx;
   font-size: 22rpx;
-  max-width: 250rpx; /* 最大宽度 */
-  overflow: hidden; /* 隐藏超出部分 */
-  text-overflow: ellipsis; /* 显示省略号 */
-  white-space: nowrap; /* 不换行 */
+  line-height: 1.4;
+  max-width: 100%;
+  white-space: normal; /* 允许换行 */
+  word-break: break-all; /* 长模型名也能完整折行 */
 }
 .stream-tag {
   background-color: #f0f9eb;
@@ -338,6 +348,8 @@ export default {
   color: #e6a23c;
 }
 .time {
+  flex-shrink: 0;
+  margin-left: 16rpx;
   font-size: 24rpx;
   color: #999;
 }
@@ -368,10 +380,18 @@ export default {
   font-weight: bold;
 }
 
-.empty {
-  text-align: center;
+:deep(.empty) {
   padding: 60rpx 0;
-  color: #999;
+}
+
+:deep(.empty .wd-empty__icon) {
+  display: none;
+}
+
+:deep(.empty .wd-empty__text) {
+  margin-top: 0;
   font-size: 26rpx;
+  color: #999;
+  font-weight: normal;
 }
 </style>

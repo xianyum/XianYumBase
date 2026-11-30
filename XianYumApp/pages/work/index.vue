@@ -13,7 +13,7 @@
             @tap="handleMenu(item)"
         >
           <view class="icon-box" :style="{ backgroundColor: item.bgColor }">
-            <uni-icons custom-prefix="iconfont" :type="item.icon" size="24" color="#fff"></uni-icons>
+            <wd-icon class-prefix="icon" :name="toIconName(item.icon)" size="24" color="#fff" custom-class="work-icon" />
           </view>
           <text class="menu-name">{{ item.name }}</text>
         </view>
@@ -27,100 +27,105 @@
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { getRouters, reportMenuClick } from "@/api/system/menu/menu";
 
-export default {
-  data() {
-    return {
-      // 存储从后端获取的动态菜单模块
-      dynamicMenuModules: [],
-      // 默认背景色（可根据需要修改）
-      defaultBgColor: '#8227b0'
+// 存储从后端获取的动态菜单模块
+const dynamicMenuModules = ref([])
+// 默认背景色（可根据需要修改）
+const defaultBgColor = '#8227b0'
+
+// 后端图标可能携带 icon- 前缀，统一转成 iconfont 的类名后缀
+function toIconName(icon) {
+  return icon ? String(icon).replace(/^icon-/, '') : ''
+}
+
+// 从后端获取菜单数据并格式化
+async function getMenus() {
+  const queryParams = { "platformType": "APP" };
+  try { // 增加错误处理
+    const res = await getRouters(queryParams);
+    if (res.code === 200 && res.data) {
+      // 格式化菜单数据
+      formatMenuData(res.data);
+    } else {
+      dynamicMenuModules.value = []; // 接口返回异常时清空
     }
-  },
-  onShow() {
-    this.getMenus();
-  },
-  methods: {
-    // 从后端获取菜单数据并格式化
-    async getMenus() {
-      const queryParams = { "platformType": "APP" };
-      try { // 增加错误处理
-        const res = await getRouters(queryParams);
-        if (res.code === 200 && res.data) {
-          // 格式化菜单数据
-          this.formatMenuData(res.data);
-        } else {
-          this.dynamicMenuModules = []; // 接口返回异常时清空
-        }
-      } catch (error) {
-        console.error('获取菜单数据失败:', error);
-        this.dynamicMenuModules = []; // 请求失败时清空
-      }
-    },
-
-    // 格式化后端返回的菜单数据
-    formatMenuData(rawData) {
-      const formattedModules = [];
-
-      rawData.forEach((module) => {
-        // 1. 过滤掉隐藏的模块
-        if (module.hidden) return;
-
-        // 2. 过滤掉没有子菜单的顶级模块
-        if (!module.children || module.children.length === 0) return;
-
-        // 3. 格式化子菜单并过滤隐藏项
-        const formattedChildren = module.children?.map((child) => {
-          if (child.hidden) return null;
-          return {
-            menuId: child.menuId,
-            name: child.meta?.title || '',        // 菜单名称
-            icon: child.meta?.icon || '',         // 图标类名
-            path: child.component || '',          // 跳转路径
-            bgColor: child.iconBgColor || this.defaultBgColor // 背景色
-          };
-        }).filter(Boolean); // 过滤掉null项
-
-        // 4. 只保留有有效子菜单的模块
-        if (formattedChildren.length > 0) {
-          formattedModules.push({
-            moduleTitle: module.meta?.title || '未命名模块',
-            children: formattedChildren
-          });
-        }
-      });
-
-      this.dynamicMenuModules = formattedModules;
-    },
-
-    // 菜单点击跳转
-    async handleMenu(item) {
-      if (!item.path) {
-        return;
-      }
-      try {
-        await reportMenuClick(item);
-      } catch (error) {
-        console.error('菜单埋点上报失败:', error);
-      }
-      // 构建带标题参数的URL
-      let url = item.path;
-      if (item.name) {
-        // 如果URL已经有参数，使用&，否则使用?
-        const separator = url.includes('?') ? '&' : '?';
-        url += `${separator}pageTitle=${encodeURIComponent(item.name)}`;
-      }
-      uni.navigateTo({
-        url: url
-      });
-    }
+  } catch (error) {
+    console.error('获取菜单数据失败:', error);
+    dynamicMenuModules.value = []; // 请求失败时清空
   }
 }
+
+// 格式化后端返回的菜单数据
+function formatMenuData(rawData) {
+  const formattedModules = [];
+
+  rawData.forEach((module) => {
+    // 1. 过滤掉隐藏的模块
+    if (module.hidden) return;
+
+    // 2. 过滤掉没有子菜单的顶级模块
+    if (!module.children || module.children.length === 0) return;
+
+    // 3. 格式化子菜单并过滤隐藏项
+    const formattedChildren = module.children?.map((child) => {
+      if (child.hidden) return null;
+      return {
+        menuId: child.menuId,
+        name: child.meta?.title || '',        // 菜单名称
+        icon: child.meta?.icon || '',         // 图标类名
+        path: child.component || '',          // 跳转路径
+        bgColor: child.iconBgColor || defaultBgColor // 背景色
+      };
+    }).filter(Boolean); // 过滤掉null项
+
+    // 4. 只保留有有效子菜单的模块
+    if (formattedChildren.length > 0) {
+      formattedModules.push({
+        moduleTitle: module.meta?.title || '未命名模块',
+        children: formattedChildren
+      });
+    }
+  });
+
+  dynamicMenuModules.value = formattedModules;
+}
+
+// 菜单点击跳转
+async function handleMenu(item) {
+  if (!item.path) {
+    return;
+  }
+  try {
+    await reportMenuClick(item);
+  } catch (error) {
+    console.error('菜单埋点上报失败:', error);
+  }
+  // 构建带标题参数的URL
+  let url = item.path;
+  if (item.name) {
+    // 如果URL已经有参数，使用&，否则使用?
+    const separator = url.includes('?') ? '&' : '?';
+    url += `${separator}pageTitle=${encodeURIComponent(item.name)}`;
+  }
+  uni.navigateTo({
+    url: url
+  });
+}
+
+onShow(() => {
+  getMenus();
+})
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
+:deep(.work-icon) {
+  font-family: 'iconfont' !important;
+}
+
 .work-container {
   min-height: 100vh;
   background-color: #f5f7fa;

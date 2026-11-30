@@ -2,24 +2,24 @@
   <view class="user-online-container" :class="{ 'select-mode': selectionMode }">
     <view class="top-bar">
       <view class="search-input-wrap">
-        <uni-icons type="search" size="16" color="#909399"></uni-icons>
-        <input
+        <wd-icon name="search-line" size="32rpx" color="#909399" />
+        <wd-input
             v-model="queryParams.username"
-            type="text"
+            custom-class="search-inner"
             placeholder="搜索账号"
             confirm-type="search"
             @confirm="handleQuery"
         />
-        <uni-icons
+        <wd-icon
             v-if="queryParams.username"
-            type="clear"
-            size="14"
+            name="close-circle"
+            size="28rpx"
             color="#c0c4cc"
-            @tap="queryParams.username = ''; handleQuery()"
-        ></uni-icons>
+            @click="clearUsername"
+        />
       </view>
       <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <uni-icons type="list" size="18" color="#606266"></uni-icons>
+        <wd-icon name="list" size="36rpx" color="#606266" />
       </view>
       <view
           v-if="checkPermi(['monitor:online:exit'])"
@@ -29,12 +29,17 @@
       >{{ selectionMode ? '取消' : '多选' }}</view>
     </view>
 
-    <view class="filter-drawer" v-if="showFilter" @tap="showFilter = false">
-      <view class="drawer-mask"></view>
-      <view class="drawer-content" @tap.stop="">
+    <wd-popup
+        v-model="showFilter"
+        position="bottom"
+        round
+        :z-index="2000"
+        custom-style="max-height: 70vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="drawer-content">
         <view class="drawer-header">
           <text class="drawer-title">筛选条件</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showFilter = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="filter-group">
@@ -60,7 +65,7 @@
           <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
     <view class="user-online-list" v-if="userOnlineList.length > 0">
       <view
@@ -72,7 +77,7 @@
           @longpress="enterSelectionMode"
       >
         <view v-if="selectionMode" class="select-check" :class="{ checked: isSelected(item) }">
-          <uni-icons v-if="isSelected(item)" type="checkmarkempty" size="13" color="#fff"></uni-icons>
+          <wd-icon v-if="isSelected(item)" name="check" size="26rpx" color="#fff" />
         </view>
         <view class="user-online-info">
           <view class="info-row">
@@ -84,15 +89,13 @@
           </view>
           <view class="info-row">
             <text class="label">登录地点：</text>
-            <uni-tooltip placement="top" :content="`${item.loginLocation}(${item.ipaddr})`">
-              <text class="value text-ellipsis">
-                {{ item.loginLocation }}({{item.ipaddr}})
-              </text>
-            </uni-tooltip>
+            <text class="value text-ellipsis">
+              {{ item.loginLocation }}({{item.ipaddr}})
+            </text>
           </view>
           <view class="info-row">
             <text class="label">登录时间：</text>
-            <uni-dateformat class="value" :date="item.loginTime" format="yyyy-MM-dd hh:mm:ss"></uni-dateformat>
+            <text class="value">{{ formatTime(item.loginTime) }}</text>
           </view>
           <view class="info-row">
             <text class="label">登录系统：</text>
@@ -106,25 +109,33 @@
           </view>
         </view>
         <view class="user-online-actions" v-if="!selectionMode">
-          <button class="action-btn kick-btn" @tap.stop="handleDelete(item)" v-if="checkPermi(['monitor:online:exit'])">
-            <uni-icons type="forward" size="13" color="#f56c6c"></uni-icons>
+          <wd-button
+              v-if="checkPermi(['monitor:online:exit'])"
+              custom-class="kick-btn"
+              size="mini"
+              icon="arrow-right"
+              @click.stop="handleDelete(item)"
+          >
             <text class="kick-text">踢出</text>
-          </button>
+          </wd-button>
         </view>
       </view>
 
-      <uni-load-more :status="loadMoreStatus" :icon-size="16" :content-text="contentText" />
+      <wd-loadmore
+          v-if="loadMoreStatus !== 'more'"
+          :state="loadmoreState"
+          loading-text="正在加载..."
+          finished-text="没有更多数据了"
+      />
+      <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <view v-else class="empty-box">
-      <uni-icons type="info" size="50" color="#999"></uni-icons>
-      <text class="empty-text">暂无数据</text>
-    </view>
+    <wd-empty v-else custom-class="page-empty" tip="暂无数据" />
 
     <view class="batch-bar" v-if="selectionMode">
       <view class="batch-all" @tap="toggleSelectAll">
         <view class="select-check" :class="{ checked: allSelected }">
-          <uni-icons v-if="allSelected" type="checkmarkempty" size="13" color="#fff"></uni-icons>
+          <wd-icon v-if="allSelected" name="check" size="26rpx" color="#fff" />
         </view>
         <text class="batch-all-text">全选（已选 {{ selectedCount }} 项）</text>
       </view>
@@ -132,196 +143,216 @@
         批量踢出{{ selectedCount > 0 ? `(${selectedCount})` : '' }}
       </view>
     </view>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { useStore } from 'vuex'
 import { queryUserOnlinePage, forceLogout } from '@/api/monitor/user-online'
 import { checkPermi } from '@/utils/permission'
 import { getDictData, getDictLabel } from '@/utils/dict'
+import { formatTime } from '@/utils/dateFormat'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  data() {
-    return {
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        username: undefined,
-        loginType: undefined
-      },
-      userOnlineList: [],
-      loading: false,
-      hasMore: true,
-      total: 0,
-      loadMoreStatus: 'more',
-      contentText: {
-        contentdown: '上拉显示更多',
-        contentrefresh: '正在加载...',
-        contentnomore: '没有更多数据了'
-      },
-      loginTypeOptions: [],
-      showFilter: false,
-      selectionMode: false,
-      selectedTokens: []
-    }
-  },
-  computed: {
-    hasFilter() {
-      return !!(this.queryParams.loginType)
-    },
-    selectedCount() {
-      return this.selectedTokens.length
-    },
-    allSelected() {
-      return this.userOnlineList.length > 0 &&
-          this.userOnlineList.every(item => !!item.token && this.selectedTokens.includes(item.token))
-    }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.initDictData()
-    this.getList()
-  },
-  onPullDownRefresh() {
-    this.exitSelectionMode()
-    this.queryParams.pageNum = 1
-    this.userOnlineList = []
-    this.hasMore = true
-    this.getList('refresh')
-  },
-  onReachBottom() {
-    if (this.hasMore && !this.loading) {
-      this.queryParams.pageNum++
-      this.getList('more')
-    }
-  },
-  methods: {
-    async initDictData() {
-      this.loginTypeOptions = await getDictData('sys_user_login_type') || []
-    },
-    getDictLabel,
-    checkPermi,
-    selectLoginType(val) {
-      this.queryParams.loginType = val || undefined
-    },
-    handleFilterConfirm() {
-      this.showFilter = false
-      this.handleQuery()
-    },
-    async handleDelete(item) {
-      const res = await this.$modal.confirm(`确定踢出【${item.username}】吗？`)
-      if (res) {
-        let tokenLists = [item.token]
-        const result = await forceLogout(tokenLists)
-        if (result.code === 200) {
-          this.$modal.msgSuccess('踢出成功')
-          this.handleQuery()
-        }
-      }
-    },
-    isSelected(item) {
-      return !!item.token && this.selectedTokens.includes(item.token)
-    },
-    toggleSelectionMode() {
-      if (this.selectionMode) {
-        this.exitSelectionMode()
-      } else {
-        this.selectionMode = true
-      }
-    },
-    enterSelectionMode() {
-      if (!this.checkPermi(['monitor:online:exit'])) return
-      this.selectionMode = true
-    },
-    exitSelectionMode() {
-      this.selectionMode = false
-      this.selectedTokens = []
-    },
-    handleItemTap(item) {
-      if (!this.selectionMode) return
-      const index = this.selectedTokens.indexOf(item.token)
-      if (index > -1) {
-        this.selectedTokens.splice(index, 1)
-      } else if (item.token) {
-        this.selectedTokens.push(item.token)
-      }
-    },
-    toggleSelectAll() {
-      if (this.allSelected) {
-        this.selectedTokens = []
-      } else {
-        this.selectedTokens = this.userOnlineList.map(item => item.token).filter(Boolean)
-      }
-    },
-    async handleBatchDelete() {
-      if (this.selectedCount === 0) {
-        this.$modal.msg('请先选择要踢出的用户')
-        return
-      }
-      const res = await this.$modal.confirm(`确定踢出选中的 ${this.selectedCount} 个用户吗？`)
-      if (!res) return
-      try {
-        const result = await forceLogout([...this.selectedTokens])
-        if (result.code === 200) {
-          this.$modal.msgSuccess('踢出成功')
-          this.exitSelectionMode()
-          this.handleQuery()
-        }
-      } catch (error) {
-        this.$modal.msgError('踢出失败')
-      }
-    },
-    isCurrentDevice(item) {
-      if (!item?.token || !this.$store.getters.token) return false
-      return item.token === this.$store.getters.token;
-    },
-    async getList(type = 'more') {
-      if (this.loading) return
-      this.loading = true
-      try {
-        const response = await queryUserOnlinePage(this.queryParams);
-        if (response.code === 200) {
-          const list = response.data
-          const total = response.total
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
+const store = useStore()
 
-          if (type === 'refresh' || this.queryParams.pageNum === 1) {
-            this.userOnlineList = list
-          } else {
-            this.userOnlineList = [...this.userOnlineList, ...list]
-          }
-          this.total = total
-          this.hasMore = this.userOnlineList.length < total
-          this.loadMoreStatus = this.hasMore ? 'more' : 'noMore'
-        }
-      } catch (error) {
-        this.loadMoreStatus = 'more'
-      } finally {
-        this.loading = false
-        if (type === 'refresh') {
-          uni.stopPullDownRefresh()
-        }
-      }
-    },
-    handleQuery() {
-      this.exitSelectionMode()
-      this.queryParams.pageNum = 1
-      this.userOnlineList = []
-      this.hasMore = true
-      this.loadMoreStatus = 'more'
-      this.getList('refresh')
-    },
-    resetQuery() {
-      this.queryParams = {
-        pageNum: 1,
-        pageSize: 10,
-        username: undefined,
-        loginType: undefined
-      }
-      this.showFilter = false
-      this.handleQuery()
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  username: undefined,
+  loginType: undefined
+})
+const userOnlineList = ref([])
+const loading = ref(false)
+const hasMore = ref(true)
+const total = ref(0)
+const loadMoreStatus = ref('more')
+const loginTypeOptions = ref([])
+const showFilter = ref(false)
+const selectionMode = ref(false)
+const selectedTokens = ref([])
+
+const hasFilter = computed(() => !!queryParams.loginType)
+const selectedCount = computed(() => selectedTokens.value.length)
+const allSelected = computed(() =>
+    userOnlineList.value.length > 0 &&
+    userOnlineList.value.every(item => !!item.token && selectedTokens.value.includes(item.token))
+)
+const loadmoreState = computed(() => {
+  if (loadMoreStatus.value === 'noMore') return 'finished'
+  if (loadMoreStatus.value === 'loading') return 'loading'
+  return ''
+})
+
+const initDictData = async () => {
+  loginTypeOptions.value = (await getDictData('sys_user_login_type')) || []
+}
+
+const selectLoginType = (val) => {
+  queryParams.loginType = val || undefined
+}
+
+const handleFilterConfirm = () => {
+  showFilter.value = false
+  handleQuery()
+}
+
+const handleDelete = async (item) => {
+  const res = await dialog.confirm({ msg: `确定踢出【${item.username}】吗？` }).catch(() => false)
+  if (res) {
+    const tokenLists = [item.token]
+    const result = await forceLogout(tokenLists)
+    if (result.code === 200) {
+      toast.success('踢出成功')
+      handleQuery()
     }
   }
 }
+
+const isSelected = (item) => !!item.token && selectedTokens.value.includes(item.token)
+
+const toggleSelectionMode = () => {
+  if (selectionMode.value) {
+    exitSelectionMode()
+  } else {
+    selectionMode.value = true
+  }
+}
+
+const enterSelectionMode = () => {
+  if (!checkPermi(['monitor:online:exit'])) return
+  selectionMode.value = true
+}
+
+const exitSelectionMode = () => {
+  selectionMode.value = false
+  selectedTokens.value = []
+}
+
+const handleItemTap = (item) => {
+  if (!selectionMode.value) return
+  const index = selectedTokens.value.indexOf(item.token)
+  if (index > -1) {
+    selectedTokens.value.splice(index, 1)
+  } else if (item.token) {
+    selectedTokens.value.push(item.token)
+  }
+}
+
+const toggleSelectAll = () => {
+  if (allSelected.value) {
+    selectedTokens.value = []
+  } else {
+    selectedTokens.value = userOnlineList.value.map(item => item.token).filter(Boolean)
+  }
+}
+
+const handleBatchDelete = async () => {
+  if (selectedCount.value === 0) {
+    toast.info('请先选择要踢出的用户')
+    return
+  }
+  const res = await dialog.confirm({ msg: `确定踢出选中的 ${selectedCount.value} 个用户吗？` }).catch(() => false)
+  if (!res) return
+  try {
+    const result = await forceLogout([...selectedTokens.value])
+    if (result.code === 200) {
+      toast.success('踢出成功')
+      exitSelectionMode()
+      handleQuery()
+    }
+  } catch (error) {
+    toast.error('踢出失败')
+  }
+}
+
+const isCurrentDevice = (item) => {
+  if (!item?.token || !store.getters.token) return false
+  return item.token === store.getters.token
+}
+
+const getList = async (type = 'more') => {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const response = await queryUserOnlinePage(queryParams)
+    if (response.code === 200) {
+      const list = response.data
+      const totalNum = response.total
+
+      if (type === 'refresh' || queryParams.pageNum === 1) {
+        userOnlineList.value = list
+      } else {
+        userOnlineList.value = [...userOnlineList.value, ...list]
+      }
+      total.value = totalNum
+      hasMore.value = userOnlineList.value.length < totalNum
+      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
+    }
+  } catch (error) {
+    loadMoreStatus.value = 'more'
+  } finally {
+    loading.value = false
+    if (type === 'refresh') {
+      uni.stopPullDownRefresh()
+    }
+  }
+}
+
+const handleQuery = () => {
+  exitSelectionMode()
+  queryParams.pageNum = 1
+  userOnlineList.value = []
+  hasMore.value = true
+  loadMoreStatus.value = 'more'
+  getList('refresh')
+}
+
+const clearUsername = () => {
+  queryParams.username = ''
+  handleQuery()
+}
+
+const resetQuery = () => {
+  Object.assign(queryParams, {
+    pageNum: 1,
+    pageSize: 10,
+    username: undefined,
+    loginType: undefined
+  })
+  showFilter.value = false
+  handleQuery()
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  initDictData()
+  getList()
+})
+
+onPullDownRefresh(() => {
+  exitSelectionMode()
+  queryParams.pageNum = 1
+  userOnlineList.value = []
+  hasMore.value = true
+  getList('refresh')
+})
+
+onReachBottom(() => {
+  if (hasMore.value && !loading.value) {
+    queryParams.pageNum++
+    getList('more')
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -366,15 +397,23 @@ $color-card: #fff;
       background-color: #f5f7fa;
       border-radius: 36rpx;
 
-      input {
+      /* wd-input 外观：融入搜索胶囊 */
+      :deep(.search-inner) {
         flex: 1;
-        font-size: 28rpx;
-        color: $color-text;
-        background: transparent;
+        min-width: 0;
         height: 100%;
+        padding: 0;
+        background: transparent;
 
-        &::placeholder {
+        .wd-input__inner {
+          height: 100%;
+          font-size: 28rpx;
+          color: $color-text;
+        }
+
+        .wd-input__placeholder {
           color: #c0c4cc;
+          font-size: 28rpx;
         }
       }
     }
@@ -432,126 +471,102 @@ $color-card: #fff;
     }
   }
 
-  .filter-drawer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2000;
+  /* 筛选弹层内容 */
+  .drawer-content {
+    display: flex;
+    flex-direction: column;
+    background-color: $color-card;
 
-    .drawer-mask {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.45);
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 32rpx;
+      border-bottom: 1rpx solid $color-border;
+      flex-shrink: 0;
+
+      .drawer-title {
+        font-size: 32rpx;
+        font-weight: 600;
+        color: $color-text;
+      }
     }
 
-    .drawer-content {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background-color: $color-card;
-      border-radius: 24rpx 24rpx 0 0;
-      display: flex;
-      flex-direction: column;
-      max-height: 70vh;
+    .drawer-body {
+      max-height: 50vh;
+      padding: 24rpx 32rpx;
 
-      .drawer-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 32rpx;
-        border-bottom: 1rpx solid $color-border;
-        flex-shrink: 0;
+      .filter-group {
+        margin-bottom: 32rpx;
 
-        .drawer-title {
-          font-size: 32rpx;
-          font-weight: 600;
-          color: $color-text;
+        &:last-child {
+          margin-bottom: 0;
         }
-      }
 
-      .drawer-body {
-        flex: 1;
-        height: 0;
-        padding: 24rpx 32rpx;
-
-        .filter-group {
-          margin-bottom: 32rpx;
-
-          &:last-child {
-            margin-bottom: 0;
-          }
-
-          .filter-label {
-            font-size: 28rpx;
-            color: $color-text-light;
-            margin-bottom: 20rpx;
-          }
-
-          .chip-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16rpx;
-
-            .chip {
-              padding: 14rpx 32rpx;
-              background-color: #f5f7fa;
-              border-radius: 8rpx;
-              font-size: 26rpx;
-              color: $color-text-light;
-              transition: all 0.2s;
-
-              &.active {
-                background-color: rgba($color-main, 0.1);
-                color: $color-main;
-                border: 1rpx solid $color-main;
-              }
-
-              &:active {
-                opacity: 0.7;
-              }
-            }
-          }
+        .filter-label {
+          font-size: 28rpx;
+          color: $color-text-light;
+          margin-bottom: 20rpx;
         }
-      }
 
-      .drawer-footer {
-        display: flex;
-        gap: 24rpx;
-        padding: 24rpx 32rpx;
-        padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-        border-top: 1rpx solid $color-border;
-        flex-shrink: 0;
+        .chip-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16rpx;
 
-        .drawer-btn {
-          flex: 1;
-          height: 84rpx;
-          line-height: 84rpx;
-          text-align: center;
-          border-radius: 12rpx;
-          font-size: 30rpx;
-
-          &.reset {
+          .chip {
+            padding: 14rpx 32rpx;
             background-color: #f5f7fa;
+            border-radius: 8rpx;
+            font-size: 26rpx;
             color: $color-text-light;
+            transition: all 0.2s;
+
+            &.active {
+              background-color: rgba($color-main, 0.1);
+              color: $color-main;
+              border: 1rpx solid $color-main;
+            }
 
             &:active {
-              background-color: #e9e9eb;
+              opacity: 0.7;
             }
           }
+        }
+      }
+    }
 
-          &.confirm {
-            background-color: $color-main;
-            color: #fff;
+    .drawer-footer {
+      display: flex;
+      gap: 24rpx;
+      padding: 24rpx 32rpx;
+      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+      border-top: 1rpx solid $color-border;
+      flex-shrink: 0;
 
-            &:active {
-              background-color: darken($color-main, 5%);
-            }
+      .drawer-btn {
+        flex: 1;
+        height: 84rpx;
+        line-height: 84rpx;
+        text-align: center;
+        border-radius: 12rpx;
+        font-size: 30rpx;
+
+        &.reset {
+          background-color: #f5f7fa;
+          color: $color-text-light;
+
+          &:active {
+            background-color: #e9e9eb;
+          }
+        }
+
+        &.confirm {
+          background-color: $color-main;
+          color: #fff;
+
+          &:active {
+            background-color: darken($color-main, 5%);
           }
         }
       }
@@ -560,6 +575,13 @@ $color-card: #fff;
 
   .user-online-list {
     padding: 20rpx 24rpx 40rpx;
+
+    .load-more-tip {
+      text-align: center;
+      font-size: 24rpx;
+      color: $color-gray;
+      padding: 24rpx 0;
+    }
 
     .user-online-item {
       position: relative;
@@ -656,21 +678,37 @@ $color-card: #fff;
         display: flex;
         gap: 16rpx;
 
-        .action-btn {
-          height: 52rpx;
-          padding: 0 20rpx;
+        /* wd-button 还原原「踢出」胶囊按钮 */
+        :deep(.kick-btn) {
+          height: 52rpx !important;
+          min-height: 52rpx;
+          padding: 0 20rpx !important;
+          margin: 0;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 6rpx;
-          border-radius: 26rpx;
-          background-color: #fef0f0;
+          border-radius: 26rpx !important;
+          background-color: #fef0f0 !important;
           border: none;
           box-sizing: border-box;
 
-          /* 去掉小程序/uni 默认按钮边框 */
           &::after {
             border: none;
+          }
+
+          .wd-button__content {
+            gap: 6rpx;
+          }
+
+          .wd-button__icon {
+            font-size: 26rpx;
+            color: #f56c6c;
+            margin-right: 4rpx;
+          }
+
+          .wd-button__text {
+            color: #f56c6c;
           }
 
           .kick-text {
@@ -678,10 +716,6 @@ $color-card: #fff;
             line-height: 1;
             color: #f56c6c;
             font-weight: 500;
-          }
-
-          &:active {
-            background-color: #fde2e2;
           }
         }
       }
@@ -692,7 +726,8 @@ $color-card: #fff;
     }
   }
 
-  .empty-box {
+  /* wd-empty 还原原空态卡片 */
+  :deep(.page-empty) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -702,7 +737,14 @@ $color-card: #fff;
     border-radius: 16rpx;
     margin: 24rpx;
 
-    .empty-text {
+    .wd-empty__icon {
+      font-size: 100rpx;
+      color: #999;
+      width: auto;
+      height: auto;
+    }
+
+    .wd-empty__text {
       margin-top: 24rpx;
       font-size: 28rpx;
       color: $color-gray;

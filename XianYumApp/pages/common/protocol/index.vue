@@ -2,13 +2,13 @@
   <view class="agreement-page">
     <!-- 顶部导航栏 -->
     <view class="nav-bar">
-      <uni-icons
-          type="left"
-          size="20"
+      <wd-icon
+          name="left"
+          :size="20"
           color="#333"
+          custom-class="back-icon"
           @click="handleBack"
-          class="back-icon"
-      ></uni-icons>
+      />
       <text class="nav-title">{{ pageTitle }}</text>
     </view>
 
@@ -135,30 +135,27 @@
   </view>
 </template>
 
-<script>
-export default {
-  name: 'XianYumAgreement',
-  data() {
-    return {
-      type: 'user', // 协议类型：user-用户协议，privacy-隐私协议
-      pageTitle: '用户协议'
-    }
-  },
-  onLoad(options) {
-    // 接收跳转参数，切换协议类型（如从注册页传 type=privacy）
-    if (options?.type) {
-      this.type = options.type;
-      this.pageTitle = options.type === 'user' ? '用户协议' : '隐私协议';
-    }
-  },
-  methods: {
-    // 返回上一页
-    handleBack() {
-      uni.navigateBack({
-        delta: 1
-      });
-    }
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+
+// 协议类型：user-用户协议，privacy-隐私协议
+const type = ref('user')
+const pageTitle = ref('用户协议')
+
+onLoad((options) => {
+  // 接收跳转参数，切换协议类型（如从注册页传 type=privacy）
+  if (options?.type) {
+    type.value = options.type
+    pageTitle.value = options.type === 'user' ? '用户协议' : '隐私协议'
   }
+})
+
+// 返回上一页
+function handleBack() {
+  uni.navigateBack({
+    delta: 1
+  })
 }
 </script>
 
@@ -181,7 +178,7 @@ export default {
   top: 0;
   z-index: 99;
 }
-.back-icon {
+:deep(.back-icon) {
   margin-right: 10px;
 }
 .nav-title {

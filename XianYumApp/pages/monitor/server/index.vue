@@ -4,7 +4,7 @@
     <view class="card">
       <view class="card-header">
         <view class="icon-box" :style="{ backgroundColor: '#943ce6' }">
-          <uni-icons custom-prefix="iconfont" type="icon-cpu2" size="24" color="#fff"></uni-icons>
+          <wd-icon class-prefix="icon" name="cpu2" size="48rpx" color="#fff" custom-class="server-icon" />
         </view>
         <text class="card-title">CPU</text>
       </view>
@@ -34,7 +34,7 @@
       <view class="card card-col">
         <view class="card-header">
           <view class="icon-box" :style="{ backgroundColor: '#67c23a' }">
-            <uni-icons custom-prefix="iconfont" type="icon-neicun-copy" size="24" color="#fff"></uni-icons>
+            <wd-icon class-prefix="icon" name="neicun-copy" size="48rpx" color="#fff" custom-class="server-icon" />
           </view>
           <text class="card-title">物理内存</text>
         </view>
@@ -64,7 +64,7 @@
       <view class="card card-col">
         <view class="card-header">
           <view class="icon-box" :style="{ backgroundColor: '#909399' }">
-            <uni-icons custom-prefix="iconfont" type="icon-jvm" size="24" color="#fff"></uni-icons>
+            <wd-icon class-prefix="icon" name="jvm" size="48rpx" color="#fff" custom-class="server-icon" />
           </view>
           <text class="card-title">JVM内存</text>
         </view>
@@ -95,7 +95,7 @@
     <view class="card">
       <view class="card-header">
         <view class="icon-box" :style="{ backgroundColor: '#e6a23c' }">
-          <uni-icons custom-prefix="iconfont" type="icon-fuwuqi" size="24" color="#fff"></uni-icons>
+          <wd-icon class-prefix="icon" name="fuwuqi" size="48rpx" color="#fff" custom-class="server-icon" />
         </view>
         <text class="card-title">服务器信息</text>
       </view>
@@ -127,7 +127,7 @@
     <view class="card">
       <view class="card-header">
         <view class="icon-box" :style="{ backgroundColor: '#ffd240' }">
-          <uni-icons custom-prefix="iconfont" type="icon-jvm1" size="24" color="#fff"></uni-icons>
+          <wd-icon class-prefix="icon" name="jvm1" size="48rpx" color="#fff" custom-class="server-icon" />
         </view>
         <text class="card-title">Java虚拟机信息</text>
       </view>
@@ -158,15 +158,9 @@
         </view>
         <view class="info-row">
           <text class="label">运行参数</text>
-          <uni-tooltip
-              :content="server.jvm && server.jvm.inputArgs ? server.jvm.inputArgs : '-'"
-              placement="top"
-              :disabled="!(server.jvm && server.jvm.inputArgs)"
-          >
-            <text class="value long-text">
-              {{ server.jvm && server.jvm.inputArgs ? server.jvm.inputArgs : '-' }}
-            </text>
-          </uni-tooltip>
+          <text class="value long-text">
+            {{ server.jvm && server.jvm.inputArgs ? server.jvm.inputArgs : '-' }}
+          </text>
         </view>
       </view>
     </view>
@@ -175,7 +169,7 @@
     <view class="card">
       <view class="card-header">
         <view class="icon-box" :style="{ backgroundColor: '#f56c6c' }">
-          <uni-icons custom-prefix="iconfont" type="icon-cipanzhuangtai" size="24" color="#fff"></uni-icons>
+          <wd-icon class-prefix="icon" name="cipanzhuangtai" size="48rpx" color="#fff" custom-class="server-icon" />
         </view>
         <text class="card-title">磁盘状态</text>
       </view>
@@ -192,47 +186,51 @@
         <view v-else class="empty-text">暂无磁盘数据</view>
       </view>
     </view>
+
+    <wd-toast />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import { getServer } from '@/api/monitor/server.js'
-export default {
-  name: 'ServerMonitor',
-  data() {
-    return {
-      server: {}
-    }
-  },
-  onPullDownRefresh() {
-    this.refreshData();
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.getServerInfo()
-  },
-  methods: {
-    refreshData(){
-      try {
-        this.getServerInfo();
-        uni.stopPullDownRefresh();
-        this.$modal.msgSuccess("刷新成功")
-      }catch (error) {
-        uni.stopPullDownRefresh();
-        this.$modal.msgError("刷新失败")
-      }
-    },
-    async getServerInfo() {
-      uni.showLoading({ title: '加载中...' })
-      try {
-        const res = await getServer()
-        this.server = res.data || {}
-      }finally {
-        uni.hideLoading()
-      }
-    }
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+
+const server = ref({})
+
+const getServerInfo = async () => {
+  toast.loading('加载中...')
+  try {
+    const res = await getServer()
+    server.value = res.data || {}
+  } finally {
+    toast.close()
   }
 }
+
+const refreshData = () => {
+  try {
+    getServerInfo()
+    uni.stopPullDownRefresh()
+    toast.success('刷新成功')
+  } catch (error) {
+    uni.stopPullDownRefresh()
+    toast.error('刷新失败')
+  }
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  getServerInfo()
+})
+
+onPullDownRefresh(() => {
+  refreshData()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -261,6 +259,11 @@ $color-card: #fff;
   padding: $base-padding;
   background: $color-bg;
   min-height: 100vh;
+
+  /* 项目 iconfont 覆盖 */
+  :deep(.server-icon) {
+    font-family: 'iconfont' !important;
+  }
 
   // 并排卡片容器
   .card-row {

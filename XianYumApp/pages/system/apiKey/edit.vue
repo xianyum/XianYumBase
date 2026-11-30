@@ -7,16 +7,22 @@
           <text class="readonly-text">{{ form.apiKey || '-' }}</text>
           <view class="copy-btn" @tap="copyApiKey">复制</view>
         </view>
-        <view v-else class="input-box">
-          <input v-model="form.apiKey" class="input" placeholder="留空则由系统自动生成" />
-        </view>
+        <wd-input
+            v-else
+            v-model="form.apiKey"
+            custom-class="form-input"
+            placeholder="留空则由系统自动生成"
+        />
       </view>
 
       <view class="form-group">
         <view class="form-label required">名称</view>
-        <view class="input-box">
-          <input v-model="form.title" class="input" placeholder="请输入名称" maxlength="64" />
-        </view>
+        <wd-input
+            v-model="form.title"
+            custom-class="form-input"
+            placeholder="请输入名称"
+            :maxlength="64"
+        />
       </view>
 
       <view class="form-group">
@@ -25,21 +31,19 @@
           <text class="select-text" :class="{ placeholder: !selectedUserLabel }">
             {{ selectedUserLabel || '请选择归属账号' }}
           </text>
-          <uni-icons type="right" size="14" color="#c0c4cc"></uni-icons>
+          <wd-icon name="right" size="14px" color="#c0c4cc" />
         </view>
       </view>
 
       <view class="form-group">
         <view class="form-label">介绍</view>
-        <view class="textarea-box">
-          <textarea
-              v-model="form.intro"
-              class="textarea"
-              placeholder="请输入用途描述"
-              maxlength="200"
-          />
-          <text class="word-count">{{ (form.intro || '').length }}/200</text>
-        </view>
+        <wd-textarea
+            v-model="form.intro"
+            :maxlength="200"
+            placeholder="请输入用途描述"
+            custom-class="form-textarea"
+        />
+        <text class="word-count">{{ (form.intro || '').length }}/200</text>
       </view>
 
       <view class="form-group">
@@ -55,103 +59,93 @@
         </view>
         <view class="scope-toggle" v-if="hasMoreScopes" @tap="scopeExpanded = !scopeExpanded">
           <text>{{ scopeToggleText }}</text>
-          <uni-icons
-              :type="scopeExpanded ? 'top' : 'bottom'"
-              size="12"
-              color="#409eff"
-          ></uni-icons>
+          <wd-icon :name="scopeExpanded ? 'up' : 'down'" size="12px" color="#409eff" />
         </view>
         <view class="scope-add">
-          <view class="input-box flex-1">
-            <input
-                v-model="scopeInput"
-                class="input"
-                placeholder="自定义授权范围，如 chat"
-                confirm-type="done"
-                @confirm="addCustomScope"
-            />
-          </view>
-          <view class="add-scope-btn" @tap="addCustomScope">添加</view>
+          <wd-input
+              v-model="scopeInput"
+              class="flex-1"
+              custom-class="form-input"
+              placeholder="自定义授权范围，如 chat"
+              confirm-type="done"
+              @confirm="addCustomScope"
+          />
+          <wd-button size="medium" custom-class="add-scope-btn" @click="addCustomScope">添加</wd-button>
         </view>
       </view>
 
       <view class="form-group">
         <view class="form-label">到期时间</view>
-        <view class="segment">
-          <view
-              class="segment-item"
-              :class="{ active: form.expiresType === 'never' }"
-              @tap="setExpiresType('never')"
-          >永不过期</view>
-          <view
-              class="segment-item"
-              :class="{ active: form.expiresType === 'custom' }"
-              @tap="setExpiresType('custom')"
-          >指定时间</view>
-        </view>
-        <view v-if="form.expiresType === 'custom'" class="datetime-row">
-          <view class="datetime-col">
-            <picker mode="date" :value="expireDate" :start="minDate" @change="handleExpireDateChange">
-              <view class="picker-box">
-                <text class="picker-text" :class="{ placeholder: !expireDate }">
-                  {{ expireDate || '选择日期' }}
-                </text>
-                <uni-icons type="calendar" size="16" color="#c0c4cc"></uni-icons>
-              </view>
-            </picker>
+        <wd-segmented
+            v-model:value="form.expiresType"
+            :options="expireOptions"
+            custom-class="expire-segment"
+            @change="handleExpiresTypeChange"
+        >
+          <template #label="{ option }">{{ option.label }}</template>
+        </wd-segmented>
+        <view v-if="form.expiresType === 'custom'" class="expire-picker">
+          <view class="picker-box" @tap="expirePickerVisible = true">
+            <text class="picker-text">{{ expireDisplay }}</text>
+            <wd-icon name="calendar-line" size="16px" color="#c0c4cc" />
           </view>
-          <view class="datetime-col">
-            <picker mode="time" :value="expireTime" @change="handleExpireTimeChange">
-              <view class="picker-box">
-                <text class="picker-text">{{ expireTime || '选择时间' }}</text>
-                <uni-icons type="calendar" size="16" color="#c0c4cc"></uni-icons>
-              </view>
-            </picker>
-          </view>
+          <wd-datetime-picker
+              v-model="expireTs"
+              v-model:visible="expirePickerVisible"
+              type="datetime"
+              title="选择到期时间"
+              :min-date="minDateTs"
+          />
         </view>
       </view>
 
       <view class="form-group">
         <view class="form-label">状态</view>
-        <view class="switch-box" :class="{ 'is-on': form.isValid }" @tap="toggleStatus">
-          <view class="status-info">
-            <view class="status-dot"></view>
-            <text class="switch-text">{{ form.isValid ? '生效' : '禁用' }}</text>
-          </view>
-          <view class="custom-switch" :class="{ on: form.isValid }">
-            <view class="switch-knob"></view>
-          </view>
-        </view>
+        <wd-radio-group v-model="form.isValid" type="button" direction="horizontal" custom-class="status-group">
+          <wd-radio :value="true" custom-class="status-radio is-enable">
+            <wd-icon name="check-circle" size="14px" custom-class="status-icon" />
+            <text>生效</text>
+          </wd-radio>
+          <wd-radio :value="false" custom-class="status-radio is-disable">
+            <wd-icon name="close-circle" size="14px" custom-class="status-icon" />
+            <text>禁用</text>
+          </wd-radio>
+        </wd-radio-group>
       </view>
     </view>
 
     <view class="form-actions">
-      <button class="submit-btn" type="primary" @click="submitForm">提 交</button>
-      <button class="cancel-btn" @click="cancel">取 消</button>
+      <wd-button custom-class="submit-btn" @click="submitForm">提 交</wd-button>
+      <wd-button custom-class="cancel-btn" @click="cancel">取 消</wd-button>
     </view>
 
-    <view v-if="showUserPicker" class="picker-modal" @tap="showUserPicker = false">
-      <view class="picker-panel" @tap.stop="">
+    <wd-popup
+        v-model="showUserPicker"
+        position="bottom"
+        custom-style="height: 76vh; border-radius: 24rpx 24rpx 0 0; overflow: hidden;"
+    >
+      <view class="picker-panel">
         <view class="picker-header">
           <text class="picker-title">选择归属账号</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showUserPicker = false"></uni-icons>
+          <wd-icon name="close" size="20px" color="#909399" @click="showUserPicker = false" />
         </view>
         <view class="user-search">
-          <uni-icons type="search" size="16" color="#909399"></uni-icons>
-          <input
+          <wd-icon name="search-line" size="16px" color="#909399" />
+          <wd-input
               v-model="userKeyword"
-              type="text"
+              class="search-input"
+              custom-class="search-input-inner"
               placeholder="搜索账号"
               confirm-type="search"
               @confirm="loadUsers(true)"
           />
-          <uni-icons
+          <wd-icon
               v-if="userKeyword"
-              type="clear"
-              size="14"
+              name="close-circle"
+              size="14px"
               color="#c0c4cc"
-              @tap="userKeyword = ''; loadUsers(true)"
-          ></uni-icons>
+              @click="userKeyword = ''; loadUsers(true)"
+          />
         </view>
         <scroll-view scroll-y class="user-list" @scrolltolower="loadMoreUsers">
           <view
@@ -164,335 +158,353 @@
               <text class="user-name">{{ user.username }}</text>
               <text v-if="user.nickName" class="user-nick">{{ user.nickName }}</text>
             </view>
-            <uni-icons
+            <wd-icon
                 v-if="String(form.loginId) === String(user.id)"
-                type="checkmarkempty"
-                size="18"
+                name="check"
+                size="18px"
                 color="#409eff"
-            ></uni-icons>
+            />
           </view>
           <view v-if="userOptions.length === 0 && !userLoading" class="user-empty">暂无匹配账号</view>
           <view v-if="userLoading" class="user-loading">加载中...</view>
         </scroll-view>
       </view>
-    </view>
+    </wd-popup>
+    <wd-toast />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { getApiKey, addApiKey, updateApiKey, getScopeList } from '@/api/system/apiKey'
 import { listUser, getUser } from '@/api/system/user'
 import { formatTime } from '@/utils/dateFormat'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
-export default {
-  data() {
-    return {
-      id: undefined,
-      isEdit: false,
-      form: {
-        apiKey: '',
-        title: '',
-        intro: '',
-        loginId: undefined,
-        scopes: [],
-        expiresType: 'never',
-        isValid: true
-      },
-      scopeOptions: [],
-      scopeInput: '',
-      scopeExpanded: false,
-      selectedUserLabel: '',
-      userOptions: [],
-      userKeyword: '',
-      userPageNum: 1,
-      userHasMore: true,
-      userLoading: false,
-      showUserPicker: false,
-      expireDate: '',
-      expireTime: '23:59',
-      minDate: '',
-      submitting: false
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+
+const id = ref(undefined)
+const isEdit = ref(false)
+const form = reactive({
+  apiKey: '',
+  title: '',
+  intro: '',
+  loginId: undefined,
+  scopes: [],
+  expiresType: 'never',
+  isValid: true
+})
+
+const expireOptions = [
+  { value: 'never', label: '永不过期' },
+  { value: 'custom', label: '指定时间' }
+]
+
+const scopeOptions = ref([])
+const scopeInput = ref('')
+const scopeExpanded = ref(false)
+const selectedUserLabel = ref('')
+const userOptions = ref([])
+const userKeyword = ref('')
+const userPageNum = ref(1)
+const userHasMore = ref(true)
+const userLoading = ref(false)
+const showUserPicker = ref(false)
+// 到期时间：wd-datetime-picker 只接受时间戳
+const expireTs = ref(null)
+const expirePickerVisible = ref(false)
+const minDateTs = ref(Date.now())
+const submitting = ref(false)
+
+const expireDisplay = computed(() => {
+  if (!expireTs.value) return '请选择日期时间'
+  return formatTime(new Date(expireTs.value), '{y}-{m}-{d} {h}:{i}')
+})
+
+const visibleScopes = computed(() => {
+  const selected = []
+  const unselected = []
+  scopeOptions.value.forEach(scope => {
+    if (form.scopes.includes(scope)) {
+      selected.push(scope)
+    } else {
+      unselected.push(scope)
     }
-  },
-  computed: {
-    visibleScopes() {
-      const selected = []
-      const unselected = []
-      this.scopeOptions.forEach(scope => {
-        if (this.form.scopes.includes(scope)) {
-          selected.push(scope)
-        } else {
-          unselected.push(scope)
-        }
-      })
-      const orderedScopes = [...selected, ...unselected]
-      return this.scopeExpanded ? orderedScopes : orderedScopes.slice(0, 6)
-    },
-    hasMoreScopes() {
-      return this.scopeOptions.length > 6
-    },
-    scopeToggleText() {
-      if (this.scopeExpanded) {
-        return '收起'
+  })
+  const orderedScopes = [...selected, ...unselected]
+  return scopeExpanded.value ? orderedScopes : orderedScopes.slice(0, 6)
+})
+
+const hasMoreScopes = computed(() => scopeOptions.value.length > 6)
+
+const scopeToggleText = computed(() => {
+  if (scopeExpanded.value) {
+    return '收起'
+  }
+  return `展开更多（+${scopeOptions.value.length - visibleScopes.value.length}）`
+})
+
+function isNeverExpires(value) {
+  if (value === null || value === undefined || value === '') {
+    return true
+  }
+  return Number(value) === -1
+}
+
+async function loadScopeOptions() {
+  try {
+    const response = await getScopeList()
+    scopeOptions.value = response.data || []
+  } catch (error) {
+    scopeOptions.value = []
+  }
+}
+
+async function loadDetail() {
+  toast.loading('加载中...')
+  try {
+    const response = await getApiKey(id.value)
+    const data = response.data || {}
+    const neverExpires = isNeverExpires(data.expiresTime)
+    Object.assign(form, {
+      apiKey: data.apiKey,
+      title: data.title || '',
+      intro: data.intro || '',
+      loginId: data.loginId ? String(data.loginId) : undefined,
+      scopes: data.scopes || [],
+      expiresType: neverExpires ? 'never' : 'custom',
+      isValid: data.isValid !== false
+    })
+    mergeScopes()
+    if (!neverExpires) {
+      const timestamp = Number(data.expiresTime)
+      if (!isNaN(timestamp)) {
+        expireTs.value = timestamp
       }
-      return `展开更多（+${this.scopeOptions.length - this.visibleScopes.length}）`
     }
-  },
-  onLoad(options) {
-    this.minDate = formatTime(new Date(), '{y}-{m}-{d}')
-    this.loadScopeOptions()
-    if (options.id) {
-      this.id = options.id
-      this.isEdit = true
-      this.$setPageTitle('修改ApiKey')
-      this.loadDetail()
+    if (form.loginId) {
+      loadUserLabel(form.loginId)
     }
-  },
-  methods: {
-    isNeverExpires(value) {
-      if (value === null || value === undefined || value === '') {
-        return true
+  } catch (error) {
+    // 请求异常已由拦截器提示
+  } finally {
+    toast.close()
+  }
+}
+
+function mergeScopes() {
+  form.scopes.forEach(scope => {
+    if (!scopeOptions.value.includes(scope)) {
+      scopeOptions.value.push(scope)
+    }
+  })
+}
+
+async function loadUserLabel(userId) {
+  try {
+    const response = await getUser(userId)
+    selectedUserLabel.value = formatUserLabel(response.data || {})
+  } catch (error) {
+    selectedUserLabel.value = String(userId)
+  }
+}
+
+function formatUserLabel(user) {
+  if (!user.username) return ''
+  return user.nickName ? `${user.username}（${user.nickName}）` : user.username
+}
+
+function openUserPicker() {
+  if (isEdit.value) return
+  showUserPicker.value = true
+  userKeyword.value = ''
+  loadUsers(true)
+}
+
+async function loadUsers(reset = false) {
+  if (reset) {
+    userPageNum.value = 1
+    userOptions.value = []
+    userHasMore.value = true
+  }
+  if (userLoading.value || !userHasMore.value) return
+  userLoading.value = true
+  try {
+    const response = await listUser({
+      pageNum: userPageNum.value,
+      pageSize: 20,
+      username: userKeyword.value || undefined
+    })
+    const listData = response.data || []
+    const total = response.total || 0
+    userOptions.value = userPageNum.value === 1 ? listData : [...userOptions.value, ...listData]
+    userHasMore.value = userOptions.value.length < total
+  } catch (error) {
+    userOptions.value = []
+    userHasMore.value = false
+  } finally {
+    userLoading.value = false
+  }
+}
+
+function loadMoreUsers() {
+  if (userHasMore.value && !userLoading.value) {
+    userPageNum.value++
+    loadUsers()
+  }
+}
+
+function selectUser(user) {
+  form.loginId = String(user.id)
+  selectedUserLabel.value = formatUserLabel(user)
+  userHasMore.value = false
+  showUserPicker.value = false
+}
+
+function toggleScope(scope) {
+  const index = form.scopes.indexOf(scope)
+  if (index > -1) {
+    form.scopes.splice(index, 1)
+  } else {
+    form.scopes.push(scope)
+  }
+}
+
+function addCustomScope() {
+  const inputValue = (scopeInput.value || '').trim()
+  if (!inputValue) {
+    toast.show('请输入授权范围')
+    return
+  }
+  inputValue.split(/[,，\s]+/).filter(Boolean).forEach(scope => {
+    if (!scopeOptions.value.includes(scope)) {
+      scopeOptions.value.push(scope)
+    }
+    if (!form.scopes.includes(scope)) {
+      form.scopes.unshift(scope)
+    }
+  })
+  scopeInput.value = ''
+}
+
+function handleExpiresTypeChange(e) {
+  const type = e && e.value
+  if (type === 'custom' && !expireTs.value) {
+    // 默认今天 23:59，若已过则顺延到明天
+    const today = new Date()
+    today.setHours(23, 59, 0, 0)
+    expireTs.value = today.getTime() > Date.now()
+      ? today.getTime()
+      : today.getTime() + 24 * 60 * 60 * 1000
+    minDateTs.value = Date.now()
+  }
+}
+
+function getExpiresTimestamp() {
+  if (!expireTs.value) return null
+  // 选择器只到分钟，提交时补齐到该分钟的最后一秒
+  const date = new Date(expireTs.value)
+  date.setSeconds(59, 999)
+  return date.getTime()
+}
+
+function copyApiKey() {
+  if (!form.apiKey) return
+  uni.setClipboardData({
+    data: form.apiKey,
+    success: () => {
+      toast.success('复制成功')
+    }
+  })
+}
+
+function validate() {
+  if (!(form.title || '').trim()) {
+    toast.show('请输入名称')
+    return false
+  }
+  if (!form.loginId) {
+    toast.show('请选择归属账号')
+    return false
+  }
+  if (form.expiresType === 'custom') {
+    const timestamp = getExpiresTimestamp()
+    if (!timestamp) {
+      toast.show('请选择到期时间')
+      return false
+    }
+    if (timestamp <= Date.now()) {
+      toast.show('到期时间必须晚于当前时间')
+      return false
+    }
+  }
+  return true
+}
+
+async function submitForm() {
+  if (submitting.value) return
+  if (!validate()) return
+  submitting.value = true
+  toast.loading('提交中...')
+  let success = false
+  try {
+    const payload = {
+      title: (form.title || '').trim(),
+      intro: (form.intro || '').trim(),
+      scopes: form.scopes,
+      expiresTime: form.expiresType === 'never' ? -1 : getExpiresTimestamp(),
+      isValid: form.isValid
+    }
+    let response
+    if (isEdit.value) {
+      payload.id = id.value
+      response = await updateApiKey(payload)
+    } else {
+      const apiKey = (form.apiKey || '').trim()
+      if (apiKey) {
+        payload.apiKey = apiKey
       }
-      return Number(value) === -1
-    },
-    async loadScopeOptions() {
-      try {
-        const response = await getScopeList()
-        this.scopeOptions = response.data || []
-      } catch (error) {
-        this.scopeOptions = []
-      }
-    },
-    async loadDetail() {
-      uni.showLoading({
-        title: '加载中...',
-        mask: true
-      })
-      try {
-        const response = await getApiKey(this.id)
-        const data = response.data || {}
-        const neverExpires = this.isNeverExpires(data.expiresTime)
-        this.form = {
-          apiKey: data.apiKey,
-          title: data.title || '',
-          intro: data.intro || '',
-          loginId: data.loginId ? String(data.loginId) : undefined,
-          scopes: data.scopes || [],
-          expiresType: neverExpires ? 'never' : 'custom',
-          isValid: data.isValid !== false
+      payload.loginId = form.loginId
+      response = await addApiKey(payload)
+    }
+    if (response.code === 200) {
+      success = true
+      toast.success(isEdit.value ? '修改成功' : '新增成功')
+      setTimeout(() => {
+        const pages = getCurrentPages()
+        const prevPage = pages[pages.length - 2]
+        if (prevPage && prevPage.$vm && prevPage.$vm.handleQuery) {
+          prevPage.$vm.handleQuery()
         }
-        this.mergeScopes()
-        if (!neverExpires) {
-          const expiresDate = new Date(Number(data.expiresTime))
-          if (!isNaN(expiresDate.getTime())) {
-            this.expireDate = formatTime(expiresDate, '{y}-{m}-{d}')
-            this.expireTime = formatTime(expiresDate, '{h}:{i}')
-          }
-        }
-        if (this.form.loginId) {
-          this.loadUserLabel(this.form.loginId)
-        }
-      } catch (error) {
-        // 请求异常已由拦截器提示
-      } finally {
-        uni.hideLoading()
-      }
-    },
-    mergeScopes() {
-      this.form.scopes.forEach(scope => {
-        if (!this.scopeOptions.includes(scope)) {
-          this.scopeOptions.push(scope)
-        }
-      })
-    },
-    async loadUserLabel(id) {
-      try {
-        const response = await getUser(id)
-        this.selectedUserLabel = this.formatUserLabel(response.data || {})
-      } catch (error) {
-        this.selectedUserLabel = String(id)
-      }
-    },
-    formatUserLabel(user) {
-      if (!user.username) return ''
-      return user.nickName ? `${user.username}（${user.nickName}）` : user.username
-    },
-    openUserPicker() {
-      if (this.isEdit) return
-      this.showUserPicker = true
-      this.userKeyword = ''
-      this.loadUsers(true)
-    },
-    async loadUsers(reset = false) {
-      if (reset) {
-        this.userPageNum = 1
-        this.userOptions = []
-        this.userHasMore = true
-      }
-      if (this.userLoading || !this.userHasMore) return
-      this.userLoading = true
-      try {
-        const response = await listUser({
-          pageNum: this.userPageNum,
-          pageSize: 20,
-          username: this.userKeyword || undefined
-        })
-        const listData = response.data || []
-        const total = response.total || 0
-        this.userOptions = this.userPageNum === 1 ? listData : [...this.userOptions, ...listData]
-        this.userHasMore = this.userOptions.length < total
-      } catch (error) {
-        this.userOptions = []
-        this.userHasMore = false
-      } finally {
-        this.userLoading = false
-      }
-    },
-    loadMoreUsers() {
-      if (this.userHasMore && !this.userLoading) {
-        this.userPageNum++
-        this.loadUsers()
-      }
-    },
-    selectUser(user) {
-      this.form.loginId = String(user.id)
-      this.selectedUserLabel = this.formatUserLabel(user)
-      this.userHasMore = false
-      this.showUserPicker = false
-    },
-    toggleScope(scope) {
-      const index = this.form.scopes.indexOf(scope)
-      if (index > -1) {
-        this.form.scopes.splice(index, 1)
-      } else {
-        this.form.scopes.push(scope)
-      }
-    },
-    addCustomScope() {
-      const inputValue = (this.scopeInput || '').trim()
-      if (!inputValue) {
-        this.$modal.msg('请输入授权范围')
-        return
-      }
-      inputValue.split(/[,，\s]+/).filter(Boolean).forEach(scope => {
-        if (!this.scopeOptions.includes(scope)) {
-          this.scopeOptions.push(scope)
-        }
-        if (!this.form.scopes.includes(scope)) {
-          this.form.scopes.unshift(scope)
-        }
-      })
-      this.scopeInput = ''
-    },
-    setExpiresType(type) {
-      if (this.form.expiresType === type) return
-      this.form.expiresType = type
-      if (type === 'custom' && !this.expireDate) {
-        this.expireDate = formatTime(new Date(Date.now() + 24 * 60 * 60 * 1000), '{y}-{m}-{d}')
-        this.expireTime = this.expireTime || '23:59'
-      }
-    },
-    handleExpireDateChange(e) {
-      this.expireDate = e.detail.value
-    },
-    handleExpireTimeChange(e) {
-      this.expireTime = e.detail.value
-    },
-    getExpiresTimestamp() {
-      if (!this.expireDate) return null
-      const origin = `${this.expireDate.replace(/-/g, '/')} ${this.expireTime || '23:59'}:00`
-      const timestamp = new Date(origin).getTime()
-      return isNaN(timestamp) ? null : timestamp
-    },
-    toggleStatus() {
-      this.form.isValid = !this.form.isValid
-    },
-    copyApiKey() {
-      if (!this.form.apiKey) return
-      uni.setClipboardData({
-        data: this.form.apiKey,
-        success: () => {
-          this.$modal.msgSuccess('复制成功')
-        }
-      })
-    },
-    validate() {
-      if (!(this.form.title || '').trim()) {
-        this.$modal.msg('请输入名称')
-        return false
-      }
-      if (!this.form.loginId) {
-        this.$modal.msg('请选择归属账号')
-        return false
-      }
-      if (this.form.expiresType === 'custom') {
-        const timestamp = this.getExpiresTimestamp()
-        if (!timestamp) {
-          this.$modal.msg('请选择到期时间')
-          return false
-        }
-        if (timestamp <= Date.now()) {
-          this.$modal.msg('到期时间必须晚于当前时间')
-          return false
-        }
-      }
-      return true
-    },
-    async submitForm() {
-      if (this.submitting) return
-      if (!this.validate()) return
-      this.submitting = true
-      uni.showLoading({
-        title: '提交中...',
-        mask: true
-      })
-      let success = false
-      try {
-        const payload = {
-          title: (this.form.title || '').trim(),
-          intro: (this.form.intro || '').trim(),
-          scopes: this.form.scopes,
-          expiresTime: this.form.expiresType === 'never' ? -1 : this.getExpiresTimestamp(),
-          isValid: this.form.isValid
-        }
-        let response
-        if (this.isEdit) {
-          payload.id = this.id
-          response = await updateApiKey(payload)
-        } else {
-          const apiKey = (this.form.apiKey || '').trim()
-          if (apiKey) {
-            payload.apiKey = apiKey
-          }
-          payload.loginId = this.form.loginId
-          response = await addApiKey(payload)
-        }
-        if (response.code === 200) {
-          success = true
-          this.$modal.msgSuccess(this.isEdit ? '修改成功' : '新增成功')
-          setTimeout(() => {
-            const pages = getCurrentPages()
-            const prevPage = pages[pages.length - 2]
-            if (prevPage && prevPage.$vm && prevPage.$vm.handleQuery) {
-              prevPage.$vm.handleQuery()
-            }
-            uni.navigateBack()
-          }, 800)
-        }
-      } catch (error) {
-        // 请求异常已由拦截器提示
-      } finally {
-        uni.hideLoading()
-        if (!success) {
-          this.submitting = false
-        }
-      }
-    },
-    cancel() {
-      uni.navigateBack()
+        uni.navigateBack()
+      }, 800)
+    }
+  } catch (error) {
+    // 请求异常已由拦截器提示
+  } finally {
+    if (!success) {
+      toast.close()
+      submitting.value = false
     }
   }
 }
+
+function cancel() {
+  uni.navigateBack()
+}
+
+onLoad((options) => {
+  minDateTs.value = Date.now()
+  loadScopeOptions()
+  if (options.id) {
+    id.value = options.id
+    isEdit.value = true
+    proxy.$setPageTitle('修改ApiKey')
+    loadDetail()
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -535,27 +547,6 @@ $color-card: #fff;
           content: '*';
           color: $color-danger;
           margin-right: 8rpx;
-        }
-      }
-
-      .input-box {
-        display: flex;
-        align-items: center;
-        height: 88rpx;
-        padding: 0 28rpx;
-        background-color: #f8f9fa;
-        border-radius: 12rpx;
-
-        .input {
-          flex: 1;
-          height: 100%;
-          font-size: 28rpx;
-          color: #2c3e50;
-          background: transparent;
-
-          &::placeholder {
-            color: $color-gray;
-          }
         }
       }
 
@@ -623,27 +614,12 @@ $color-card: #fff;
         }
       }
 
-      .textarea-box {
-        position: relative;
-        padding: 20rpx 24rpx 40rpx;
-        background-color: #f8f9fa;
-        border-radius: 12rpx;
-
-        .textarea {
-          width: 100%;
-          height: 150rpx;
-          font-size: 28rpx;
-          color: #2c3e50;
-          line-height: 1.5;
-        }
-
-        .word-count {
-          position: absolute;
-          right: 24rpx;
-          bottom: 12rpx;
-          font-size: 22rpx;
-          color: #c0c4cc;
-        }
+      .word-count {
+        display: block;
+        margin-top: 8rpx;
+        text-align: right;
+        font-size: 22rpx;
+        color: #c0c4cc;
       }
 
       .scope-list {
@@ -663,7 +639,7 @@ $color-card: #fff;
 
           &.active {
             color: $color-main;
-            background-color: rgba($color-main, 0.1);
+            background-color: rgba(64, 158, 255, 0.1);
             border-color: $color-main;
           }
 
@@ -694,61 +670,12 @@ $color-card: #fff;
 
         .flex-1 {
           flex: 1;
-        }
-
-        .add-scope-btn {
-          flex-shrink: 0;
-          height: 88rpx;
-          line-height: 88rpx;
-          padding: 0 32rpx;
-          font-size: 26rpx;
-          color: $color-main;
-          background-color: #ecf5ff;
-          border-radius: 12rpx;
-
-          &:active {
-            opacity: 0.7;
-          }
-        }
-      }
-
-      .segment {
-        display: flex;
-        padding: 6rpx;
-        background-color: #eef0f7;
-        border-radius: 999rpx;
-
-        .segment-item {
-          flex: 1;
-          height: 64rpx;
-          line-height: 64rpx;
-          text-align: center;
-          font-size: 26rpx;
-          color: $color-text-light;
-          border-radius: 999rpx;
-
-          &.active {
-            color: $color-main;
-            font-weight: 600;
-            background-color: $color-card;
-            box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-          }
-        }
-      }
-
-      .datetime-row {
-        display: flex;
-        gap: 20rpx;
-        margin-top: 20rpx;
-
-        .datetime-col {
-          flex: 1;
           min-width: 0;
         }
+      }
 
-        picker {
-          flex: 1;
-        }
+      .expire-picker {
+        margin-top: 20rpx;
 
         .picker-box {
           display: flex;
@@ -758,94 +685,75 @@ $color-card: #fff;
           padding: 0 24rpx;
           background-color: #f8f9fa;
           border-radius: 12rpx;
+          box-sizing: border-box;
 
           .picker-text {
             font-size: 28rpx;
             color: #2c3e50;
+          }
 
-            &.placeholder {
-              color: $color-gray;
-            }
+          &:active {
+            opacity: 0.8;
           }
         }
       }
 
-      .switch-box {
+      :deep(.status-group) {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        height: 88rpx;
-        padding: 0 28rpx;
-        background-color: #f8f9fa;
-        border: 1rpx solid transparent;
-        border-radius: 12rpx;
-        transition: all 0.25s;
+        flex-wrap: wrap;
+        gap: 20rpx;
 
-        &.is-on {
-          background-color: #f6fbf3;
-          border-color: rgba(103, 194, 58, 0.35);
-        }
+        .status-radio {
+          flex: 1;
+          min-width: 0;
+          height: 66rpx;
+          margin: 0;
+          padding: 0;
+          border: 2rpx solid #e9edf5;
+          border-radius: 12rpx;
+          background-color: #f8f9fa;
+          box-shadow: none;
 
-        .status-info {
-          display: flex;
-          align-items: center;
-          gap: 12rpx;
-
-          .status-dot {
-            width: 14rpx;
-            height: 14rpx;
-            border-radius: 50%;
-            background-color: #c0c4cc;
-            transition: all 0.25s;
+          .wd-radio__label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            font-size: 26rpx;
+            color: #606266;
           }
 
-          .switch-text {
-            font-size: 28rpx;
-            color: $color-gray;
-            transition: all 0.25s;
-          }
-        }
-
-        &.is-on {
-          .status-dot {
-            background-color: $color-success;
+          .wd-radio__shape {
+            display: none;
           }
 
-          .switch-text {
-            color: $color-success;
-            font-weight: 600;
-          }
-        }
-
-        .custom-switch {
-          width: 96rpx;
-          height: 56rpx;
-          padding: 4rpx;
-          box-sizing: border-box;
-          border-radius: 28rpx;
-          background-color: #dcdfe6;
-          transition: background-color 0.25s;
-
-          .switch-knob {
-            width: 48rpx;
-            height: 48rpx;
-            border-radius: 50%;
-            background-color: #fff;
-            box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.18);
-            transition: transform 0.25s;
+          /* 图标继承文字颜色，随选中态变色 */
+          .status-icon {
+            margin-right: 8rpx;
+            vertical-align: -2rpx;
           }
 
-          &.on {
-            background-color: $color-success;
+          &.is-enable.is-checked {
+            background-color: #f0f9eb;
+            border-color: #67c23a;
 
-            .switch-knob {
-              transform: translateX(40rpx);
+            .wd-radio__label {
+              color: #529b2e;
+              font-weight: 500;
             }
           }
-        }
 
-        &:active {
-          opacity: 0.85;
+          &.is-disable.is-checked {
+            background-color: #fef0f0;
+            border-color: #f56c6c;
+
+            .wd-radio__label {
+              color: #f56c6c;
+              font-weight: 500;
+            }
+          }
         }
       }
     }
@@ -858,140 +766,223 @@ $color-card: #fff;
     margin-top: 48rpx;
     padding: 0 30rpx;
     margin-bottom: 48rpx;
+  }
 
-    button {
-      flex: 1;
-      height: 88rpx;
-      line-height: 88rpx;
+  /* wd-input 外观 */
+  :deep(.form-input) {
+    height: 88rpx;
+    padding: 0 28rpx;
+    background-color: #f8f9fa;
+    border-radius: 12rpx;
+    box-sizing: border-box;
+
+    .wd-input__inner {
+      height: 100%;
+      font-size: 28rpx;
+      color: #2c3e50;
+    }
+
+    .wd-input__placeholder {
+      color: $color-gray;
+      font-size: 28rpx;
+    }
+  }
+
+  /* wd-textarea 外观 */
+  :deep(.form-textarea) {
+    --wot-textarea-inner-min-height: 120rpx;
+    padding: 14rpx 24rpx;
+    background-color: #f8f9fa;
+    border-radius: 12rpx;
+
+    /* uni-app 的 textarea 自带 150px 高度，min-height 压不下去，必须显式 height */
+    .wd-textarea__inner {
+      height: 120rpx !important;
+      min-height: 120rpx !important;
+      font-size: 28rpx;
+      color: #2c3e50;
+      line-height: 1.5;
+    }
+  }
+
+  /* wd-segmented 外观 */
+  :deep(.expire-segment) {
+    width: 100%;
+    padding: 6rpx;
+    box-sizing: border-box;
+    /* 覆盖组件变量：容器底色、滑块圆角/渐变、选中文字色 */
+    --wot-segmented-bg: #eef0f7;
+    --wot-segmented-padding: 6rpx;
+    --wot-segmented-radius: 32rpx;
+    --wot-segmented-item-bg-active: linear-gradient(135deg, #667eea, #764ba2);
+    --wot-segmented-item-color: #7a8499;
+    --wot-segmented-item-color-active: #ffffff;
+    --wot-segmented-item-font-size: 26rpx;
+    --wot-segmented-item-line-height: 56rpx;
+    --wot-segmented-item-padding: 0 40rpx;
+    --wot-segmented-item-font-weight-active: 500;
+
+    .wd-segmented__slider {
+      box-shadow: 0 6rpx 14rpx rgba(102, 126, 234, 0.28);
+    }
+  }
+
+  /* 操作按钮 */
+  :deep(.submit-btn) {
+    flex: 1;
+    height: 88rpx;
+    border: none;
+    border-radius: 44rpx;
+    background-color: $color-main !important;
+    box-shadow: 0 8rpx 16rpx rgba(64, 158, 255, 0.2);
+
+    &::after {
+      border: none;
+    }
+
+    .wd-button__text {
       font-size: 30rpx;
       font-weight: 500;
-      border-radius: 44rpx;
-      transition: all 0.3s;
+      color: #ffffff;
+    }
+  }
 
-      &:active {
-        transform: scale(0.98);
-        opacity: 0.9;
-      }
+  :deep(.cancel-btn) {
+    flex: 1;
+    height: 88rpx;
+    border: 2rpx solid #dcdfe6;
+    border-radius: 44rpx;
+    background-color: #f5f7fa !important;
 
-      &.submit-btn {
-        background-color: $color-main;
-        color: #fff;
-        box-shadow: 0 8rpx 16rpx rgba(64, 158, 255, 0.2);
-      }
+    &::after {
+      border: none;
+    }
 
-      &.cancel-btn {
-        background-color: #f5f7fa;
-        color: $color-text-light;
-        border: 2rpx solid #dcdfe6;
-      }
+    .wd-button__text {
+      font-size: 30rpx;
+      font-weight: 500;
+      color: $color-text-light;
+    }
+  }
+
+  :deep(.add-scope-btn) {
+    flex-shrink: 0;
+    height: 88rpx;
+    border-radius: 12rpx;
+    background-color: #ecf5ff !important;
+
+    &::after {
+      border: none;
+    }
+
+    .wd-button__text {
+      font-size: 26rpx;
+      color: $color-main;
     }
   }
 }
 
-.picker-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.45);
-  z-index: 3000;
+/* 用户选择弹层 */
+.picker-panel {
+  height: 100%;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  background-color: $color-card;
+  overflow: hidden;
 
-  .picker-panel {
-    width: 100%;
-    height: 76vh;
-    background-color: $color-card;
-    border-radius: 24rpx 24rpx 0 0;
+  .picker-header {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32rpx;
+    border-bottom: 1rpx solid $color-border;
+    flex-shrink: 0;
 
-    .picker-header {
+    .picker-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: $color-text;
+    }
+  }
+
+  .user-search {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    height: 72rpx;
+    margin: 24rpx 32rpx;
+    padding: 0 24rpx;
+    background-color: #f5f7fa;
+    border-radius: 36rpx;
+    flex-shrink: 0;
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  :deep(.search-input-inner) {
+    height: 72rpx;
+    padding: 0;
+    background: transparent;
+
+    .wd-input__inner {
+      height: 100%;
+      font-size: 28rpx;
+      color: $color-text;
+    }
+
+    .wd-input__placeholder {
+      color: #c0c4cc;
+      font-size: 28rpx;
+    }
+  }
+
+  .user-list {
+    flex: 1;
+    height: 0;
+
+    .user-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 32rpx;
-      border-bottom: 1rpx solid $color-border;
-      flex-shrink: 0;
+      padding: 26rpx 32rpx;
+      border-bottom: 1rpx solid #f5f5f5;
 
-      .picker-title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $color-text;
-      }
-    }
-
-    .user-search {
-      display: flex;
-      align-items: center;
-      gap: 12rpx;
-      height: 72rpx;
-      margin: 24rpx 32rpx;
-      padding: 0 24rpx;
-      background-color: #f5f7fa;
-      border-radius: 36rpx;
-      flex-shrink: 0;
-
-      input {
+      .user-info {
         flex: 1;
-        height: 100%;
-        font-size: 28rpx;
-        color: $color-text;
-        background: transparent;
+        min-width: 0;
+        display: flex;
+        align-items: baseline;
+        gap: 16rpx;
 
-        &::placeholder {
-          color: #c0c4cc;
+        .user-name {
+          font-size: 28rpx;
+          color: $color-text;
+          font-weight: 500;
         }
+
+        .user-nick {
+          font-size: 24rpx;
+          color: $color-gray;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+
+      &:active {
+        background-color: #fafafa;
       }
     }
 
-    .user-list {
-      flex: 1;
-      height: 0;
-
-      .user-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 26rpx 32rpx;
-        border-bottom: 1rpx solid #f5f5f5;
-
-        .user-info {
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          align-items: baseline;
-          gap: 16rpx;
-
-          .user-name {
-            font-size: 28rpx;
-            color: $color-text;
-            font-weight: 500;
-          }
-
-          .user-nick {
-            font-size: 24rpx;
-            color: $color-gray;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-        }
-
-        &:active {
-          background-color: #fafafa;
-        }
-      }
-
-      .user-empty,
-      .user-loading {
-        text-align: center;
-        padding: 60rpx 0;
-        font-size: 26rpx;
-        color: $color-gray;
-      }
+    .user-empty,
+    .user-loading {
+      text-align: center;
+      padding: 60rpx 0;
+      font-size: 26rpx;
+      color: $color-gray;
     }
   }
 }

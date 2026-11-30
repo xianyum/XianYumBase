@@ -133,334 +133,336 @@
     >AI分析
     </liu-drag-button>
 
+    <wd-toast />
   </view>
 </template>
 
-<script>
-import {getAppSummaryData, getEvDriveRecordsReportLineData, evDriveRecordsDoAiAnalysis} from "@/api/ev-drive/list";
+<script setup>
+import { ref, nextTick, getCurrentInstance } from 'vue'
+import { onLoad, onReady, onPullDownRefresh } from '@dcloudio/uni-app'
+import {getAppSummaryData as fetchAppSummaryData, getEvDriveRecordsReportLineData, evDriveRecordsDoAiAnalysis} from "@/api/ev-drive/list";
 import { getPublicSystemConstant} from "@/api/system/config";
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
+const { proxy } = getCurrentInstance()
+const toast = useToast()
 
-export default {
-  name: 'DrivingRecord',
-  data() {
-    return {
-      stats: {
+const stats = ref({
+  currentMonthResponse: {},
+  lastMonthResponse: {},
+  lastYearResponse: {}
+})
+const chartDataType = ref('mileagePower')
+const dateType = ref('day')
+const electricityPrice = ref(1) // 每度电价（元）
+const mileagePowerChartData = ref({})
+const avgPowerChartData = ref({})
+const mileagePowerChartRef = ref(null)
+const avgPowerChartRef = ref(null)
+
+// 里程&电量图表配置 - 开启X轴滚动
+const mileagePowerOpts = ref({
+  color: ["#1890FF", "#EE6666"],
+  padding: [15, 0, 0, 0],
+  enableScroll: true, // 核心：开启滚动功能
+  legend: {
+    orient: "horizontal",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    itemGap: 8,
+    textStyle: {
+      fontSize: 11,
+      color: "#666"
+    }
+  },
+  xAxis: {
+    disableGrid: true,
+    scrollShow: true, // 显示滚动条
+    itemCount: 7, // 一屏显示7个数据点
+    scrollAlign: 'right', // 滚动对齐到右侧（最新数据）
+    scrollable: true, // 开启X轴滚动
+    bounce: false // 关闭回弹效果
+  },
+  yAxis: {
+    gridType: "dash",
+    dashLength: 2,
+    data: [{min: 0, max: 0, step: 0, precision: 0}]
+  },
+  extra: {
+    line: {type: "straight", width: 2, activeType: "hollow"},
+    scroll: {
+      type: 'horizontal', // 横向滚动
+      threshold: 10 // 滚动触发阈值
+    }
+  }
+})
+
+// 平均电耗图表配置 - 开启X轴滚动
+const avgPowerOpts = ref({
+  color: ["#52c41a"],
+  padding: [15, 0, 0, 0],
+  enableScroll: true, // 核心：开启滚动功能
+  legend: {
+    orient: "horizontal",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    itemGap: 8,
+    textStyle: {
+      fontSize: 11,
+      color: "#666"
+    }
+  },
+  xAxis: {
+    disableGrid: true,
+    scrollShow: true, // 显示滚动条
+    itemCount: 7, // 一屏显示7个数据点
+    scrollAlign: 'right', // 滚动对齐到右侧（最新数据）
+    scrollable: true, // 开启X轴滚动
+    bounce: false // 关闭回弹效果
+    // ,format: 'xAxisDemo1'
+  },
+  yAxis: {
+    gridType: "dash",
+    dashLength: 2,
+    data: [{min: 0, max: 0, step: 0, precision: 2}]
+  },
+  extra: {
+    line: {type: "straight", width: 2, activeType: "hollow"},
+    scroll: {
+      type: 'horizontal', // 横向滚动
+      threshold: 10 // 滚动触发阈值
+    }
+  }
+})
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  getElectricityPrice()
+})
+
+onReady(() => {
+  getAppSummaryData()
+  getEvDriveChartData()
+})
+
+onPullDownRefresh(() => {
+  refreshData()
+})
+
+function getElectricityPrice() {
+  // 获取系统配置的电价参数
+  getPublicSystemConstant('vehicle_charging_unit_price').then(response => {
+    if (response.code === 200) {
+      electricityPrice.value = response.data.constantValue;
+    }
+  });
+}
+
+/**
+ * 计算花费：电耗总量 × 电价
+ */
+function calculateExpense(electricity) {
+  if (!electricity || !electricityPrice.value) return '0.00';
+  return (electricity * electricityPrice.value).toFixed(2);
+}
+
+/**
+ * 处理图表触摸事件，阻止事件穿透
+ */
+function handleChartTouch() {
+  return false;
+}
+
+/**
+ * 滚动图表到最新数据位置
+ */
+function scrollToLatestData() {
+  nextTick(() => {
+    const categoryLength = mileagePowerChartData.value.categories?.length || 0;
+    // 根据当前选中的图表类型滚动对应图表
+    if (chartDataType.value === 'mileagePower' && mileagePowerChartRef.value && mileagePowerChartRef.value.scrollTo) {
+      mileagePowerChartRef.value.scrollTo({
+        x: categoryLength - 8,
+        y: 0,
+        animate: false
+      });
+    } else if (chartDataType.value === 'avgPower' && avgPowerChartRef.value && avgPowerChartRef.value.scrollTo) {
+      avgPowerChartRef.value.scrollTo({
+        x: categoryLength - 8,
+        y: 0,
+        animate: false
+      });
+    }
+  });
+}
+
+/**
+ * 刷新页面数据
+ */
+async function refreshData() {
+  try {
+    await Promise.all([getAppSummaryData(), getEvDriveChartData()]);
+    uni.stopPullDownRefresh();
+    toast.success("刷新成功");
+  } catch (error) {
+    uni.stopPullDownRefresh();
+    toast.error("刷新失败");
+  }
+}
+
+/**
+ * 获取统计数据
+ */
+async function getAppSummaryData() {
+  try {
+    const response = await fetchAppSummaryData();
+    if (response.code === 200) {
+      stats.value = {
+        currentMonthResponse: typeof response.data.currentMonthResponse === 'object' && response.data.currentMonthResponse !== null
+            ? response.data.currentMonthResponse
+            : {},
+        lastMonthResponse: typeof response.data.lastMonthResponse === 'object' && response.data.lastMonthResponse !== null
+            ? response.data.lastMonthResponse
+            : {},
+        lastYearResponse: typeof response.data.lastYearResponse === 'object' && response.data.lastYearResponse !== null
+            ? response.data.lastYearResponse
+            : {}
+      };
+    } else {
+      stats.value = {
         currentMonthResponse: {},
         lastMonthResponse: {},
         lastYearResponse: {}
-      },
-      chartDataType: 'mileagePower',
-      dateType: 'day',
-      electricityPrice: 1, // 每度电价（元）
-      mileagePowerChartData: {},
-      avgPowerChartData: {},
-      // 里程&电量图表配置 - 开启X轴滚动
-      mileagePowerOpts: {
-        color: ["#1890FF", "#EE6666"],
-        padding: [15, 0, 0, 0],
-        enableScroll: true, // 核心：开启滚动功能
-        legend: {
-          orient: "horizontal",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          itemGap: 8,
-          textStyle: {
-            fontSize: 11,
-            color: "#666"
-          }
-        },
-        xAxis: {
-          disableGrid: true,
-          scrollShow: true, // 显示滚动条
-          itemCount: 7, // 一屏显示7个数据点
-          scrollAlign: 'right', // 滚动对齐到右侧（最新数据）
-          scrollable: true, // 开启X轴滚动
-          bounce: false // 关闭回弹效果
-        },
-        yAxis: {
-          gridType: "dash",
-          dashLength: 2,
-          data: [{min: 0, max: 0, step: 0, precision: 0}]
-        },
-        extra: {
-          line: {type: "straight", width: 2, activeType: "hollow"},
-          scroll: {
-            type: 'horizontal', // 横向滚动
-            threshold: 10 // 滚动触发阈值
-          }
-        }
-      },
-      // 平均电耗图表配置 - 开启X轴滚动
-      avgPowerOpts: {
-        color: ["#52c41a"],
-        padding: [15, 0, 0, 0],
-        enableScroll: true, // 核心：开启滚动功能
-        legend: {
-          orient: "horizontal",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          itemGap: 8,
-          textStyle: {
-            fontSize: 11,
-            color: "#666"
-          }
-        },
-        xAxis: {
-          disableGrid: true,
-          scrollShow: true, // 显示滚动条
-          itemCount: 7, // 一屏显示7个数据点
-          scrollAlign: 'right', // 滚动对齐到右侧（最新数据）
-          scrollable: true, // 开启X轴滚动
-          bounce: false // 关闭回弹效果
-          // ,format: 'xAxisDemo1'
-        },
-        yAxis: {
-          gridType: "dash",
-          dashLength: 2,
-          data: [{min: 0, max: 0, step: 0, precision: 2}]
-        },
-        extra: {
-          line: {type: "straight", width: 2, activeType: "hollow"},
-          scroll: {
-            type: 'horizontal', // 横向滚动
-            threshold: 10 // 滚动触发阈值
-          }
-        }
-      }
-    };
-  },
-  // 图表ref引用
-  refs: {
-    mileagePowerChartRef: null,
-    avgPowerChartRef: null
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.getElectricityPrice();
-  },
-  onReady() {
-    this.getAppSummaryData();
-    this.getEvDriveChartData();
-  },
-  onPullDownRefresh() {
-    this.refreshData();
-  },
-  methods: {
-    getElectricityPrice() {
-      // 获取系统配置的电价参数
-      getPublicSystemConstant('vehicle_charging_unit_price').then(response => {
-        if (response.code === 200) {
-          this.electricityPrice = response.data.constantValue;
-        }
-      });
-    },
-    /**
-     * 计算花费：电耗总量 × 电价
-     */
-    calculateExpense(electricity) {
-      if (!electricity || !this.electricityPrice) return '0.00';
-      return (electricity * this.electricityPrice).toFixed(2);
-    },
-
-    /**
-     * 处理图表触摸事件，阻止事件穿透
-     */
-    handleChartTouch() {
-      return false;
-    },
-
-    /**
-     * 滚动图表到最新数据位置
-     */
-    scrollToLatestData() {
-      this.$nextTick(() => {
-        const categoryLength = this.mileagePowerChartData.categories?.length || 0;
-        // 根据当前选中的图表类型滚动对应图表
-        if (this.chartDataType === 'mileagePower' && this.$refs.mileagePowerChartRef && this.$refs.mileagePowerChartRef.scrollTo) {
-          this.$refs.mileagePowerChartRef.scrollTo({
-            x: categoryLength - 8,
-            y: 0,
-            animate: false
-          });
-        } else if (this.chartDataType === 'avgPower' && this.$refs.avgPowerChartRef && this.$refs.avgPowerChartRef.scrollTo) {
-          this.$refs.avgPowerChartRef.scrollTo({
-            x: categoryLength - 8,
-            y: 0,
-            animate: false
-          });
-        }
-      });
-    },
-
-    /**
-     * 刷新页面数据
-     */
-    async refreshData() {
-      try {
-        await Promise.all([this.getAppSummaryData(), this.getEvDriveChartData()]);
-        uni.stopPullDownRefresh();
-        this.$modal.msgSuccess("刷新成功");
-      } catch (error) {
-        uni.stopPullDownRefresh();
-        this.$modal.msgError("刷新失败");
-      }
-    },
-
-    /**
-     * 获取统计数据
-     */
-    async getAppSummaryData() {
-      try {
-        const response = await getAppSummaryData();
-        if (response.code === 200) {
-          this.stats = {
-            currentMonthResponse: typeof response.data.currentMonthResponse === 'object' && response.data.currentMonthResponse !== null
-                ? response.data.currentMonthResponse
-                : {},
-            lastMonthResponse: typeof response.data.lastMonthResponse === 'object' && response.data.lastMonthResponse !== null
-                ? response.data.lastMonthResponse
-                : {},
-            lastYearResponse: typeof response.data.lastYearResponse === 'object' && response.data.lastYearResponse !== null
-                ? response.data.lastYearResponse
-                : {}
-          };
-        } else {
-          this.stats = {
-            currentMonthResponse: {},
-            lastMonthResponse: {},
-            lastYearResponse: {}
-          };
-        }
-      } catch (error) {
-        console.error('获取统计数据失败：', error);
-        this.stats = {
-          currentMonthResponse: {},
-          lastMonthResponse: {},
-          lastYearResponse: {}
-        };
-      }
-    },
-
-    /**
-     * 切换图表数据类型（里程&电量/平均电耗）
-     */
-    switchChartDataType(type) {
-      if (this.chartDataType === type) return;
-      this.chartDataType = type;
-      // 切换后滚动到最新数据
-      this.$nextTick(() => {
-        this.scrollToLatestData();
-      });
-    },
-
-    /**
-     * 切换时间范围（近一周/近半年）
-     */
-    switchChartType(type) {
-      if (this.dateType === type) return;
-      this.dateType = type;
-      this.getEvDriveChartData();
-    },
-
-    /**
-     * 获取图表数据
-     */
-    async getEvDriveChartData() {
-      try {
-        let queryParams = {'dateType': this.dateType === 'day' ? 0 : 1};
-        const response = await getEvDriveRecordsReportLineData(queryParams);
-        if (response.code === 200) {
-          const categories = [];
-          const mileageData = [];
-          const powerData = [];
-          const avgPowerData = [];
-
-          // 保留完整数据用于滚动（移除原有的数据截取）
-          let filteredData = [...response.data];
-          filteredData = this.dateType === 'day' ? filteredData.slice(-7) : filteredData.slice(-12);
-
-          filteredData.forEach(item => {
-            let dateLabel = '';
-            if (this.dateType === 'day') {
-              const date = new Date(item.driveDate);
-              dateLabel = `${date.getMonth() + 1}/${date.getDate()}`;
-            } else {
-              const dateParts = item.driveDate.split('-');
-              const year = dateParts[0].slice(-2);
-              const month = dateParts[1].padStart(2, '0');
-              dateLabel = `${year}/${month}`;
-            }
-            categories.push(dateLabel);
-            mileageData.push(Number(item.totalDistanceKm) || 0);
-            powerData.push(Number(item.totalElectricityConsumed) || 0);
-            avgPowerData.push(Number(item.electricityPerKm) || 0);
-          });
-
-          // 计算里程&电量Y轴范围
-          const maxMileagePower = Math.max(...mileageData, ...powerData);
-          const finalMaxMileage = maxMileagePower === 0 ? 10 : maxMileagePower * 1.2;
-          const mileageStep = finalMaxMileage / 5;
-          this.mileagePowerOpts.yAxis.data = [{
-            min: 0,
-            max: finalMaxMileage,
-            step: mileageStep,
-            precision: 0
-          }];
-
-          // 计算平均电耗Y轴范围
-          const maxAvgPower = Math.max(...avgPowerData);
-          const finalMaxAvg = maxAvgPower === 0 ? 0.1 : maxAvgPower * 1.2;
-          let avgStep = finalMaxAvg / 5;
-          avgStep = avgStep < 0.01 ? 0.01 : avgStep;
-          this.avgPowerOpts.yAxis.data = [{
-            min: 0,
-            max: finalMaxAvg,
-            step: avgStep,
-            precision: 2
-            // unit: '度/公里'
-          }];
-
-          // 组装图表数据
-          this.mileagePowerChartData = {
-            categories,
-            series: [{name: "行驶公里数", data: mileageData}, {name: "消耗电量", data: powerData}]
-          };
-          this.avgPowerChartData = {
-            categories,
-            series: [{name: "平均电耗", data: avgPowerData}]
-          };
-
-          // 数据加载完成后滚动到最新数据
-          this.scrollToLatestData();
-        }
-      } catch (error) {
-        console.error('获取图表数据失败：', error);
-      }
-    },
-    async goToAiReport() {
-      try {
-        const response = await evDriveRecordsDoAiAnalysis();
-        const content = response.msg || "";
-        if (!content) {
-          this.$modal.msg('AI分析中，请稍后重试');
-          return;
-        }
-        const title = "行驶数据AI分析报告";
-        uni.navigateTo({
-          url: `/pages/common/markdown/markdown-view?markdownTitle=${encodeURIComponent(title)}&markdownContent=${encodeURIComponent(content)}`
-        });
-      } catch (e) {
-        // 请求层已提示失败原因（AI 报告异步生成，稍后再点即可）
-      }
+      };
     }
+  } catch (error) {
+    console.error('获取统计数据失败：', error);
+    stats.value = {
+      currentMonthResponse: {},
+      lastMonthResponse: {},
+      lastYearResponse: {}
+    };
   }
-};
+}
+
+/**
+ * 切换图表数据类型（里程&电量/平均电耗）
+ */
+function switchChartDataType(type) {
+  if (chartDataType.value === type) return;
+  chartDataType.value = type;
+  // 切换后滚动到最新数据
+  nextTick(() => {
+    scrollToLatestData();
+  });
+}
+
+/**
+ * 切换时间范围（近一周/近半年）
+ */
+function switchChartType(type) {
+  if (dateType.value === type) return;
+  dateType.value = type;
+  getEvDriveChartData();
+}
+
+/**
+ * 获取图表数据
+ */
+async function getEvDriveChartData() {
+  try {
+    let queryParams = {'dateType': dateType.value === 'day' ? 0 : 1};
+    const response = await getEvDriveRecordsReportLineData(queryParams);
+    if (response.code === 200) {
+      const categories = [];
+      const mileageData = [];
+      const powerData = [];
+      const avgPowerData = [];
+
+      // 保留完整数据用于滚动（移除原有的数据截取）
+      let filteredData = [...response.data];
+      filteredData = dateType.value === 'day' ? filteredData.slice(-7) : filteredData.slice(-12);
+
+      filteredData.forEach(item => {
+        let dateLabel = '';
+        if (dateType.value === 'day') {
+          const date = new Date(item.driveDate);
+          dateLabel = `${date.getMonth() + 1}/${date.getDate()}`;
+        } else {
+          const dateParts = item.driveDate.split('-');
+          const year = dateParts[0].slice(-2);
+          const month = dateParts[1].padStart(2, '0');
+          dateLabel = `${year}/${month}`;
+        }
+        categories.push(dateLabel);
+        mileageData.push(Number(item.totalDistanceKm) || 0);
+        powerData.push(Number(item.totalElectricityConsumed) || 0);
+        avgPowerData.push(Number(item.electricityPerKm) || 0);
+      });
+
+      // 计算里程&电量Y轴范围
+      const maxMileagePower = Math.max(...mileageData, ...powerData);
+      const finalMaxMileage = maxMileagePower === 0 ? 10 : maxMileagePower * 1.2;
+      const mileageStep = finalMaxMileage / 5;
+      mileagePowerOpts.value.yAxis.data = [{
+        min: 0,
+        max: finalMaxMileage,
+        step: mileageStep,
+        precision: 0
+      }];
+
+      // 计算平均电耗Y轴范围
+      const maxAvgPower = Math.max(...avgPowerData);
+      const finalMaxAvg = maxAvgPower === 0 ? 0.1 : maxAvgPower * 1.2;
+      let avgStep = finalMaxAvg / 5;
+      avgStep = avgStep < 0.01 ? 0.01 : avgStep;
+      avgPowerOpts.value.yAxis.data = [{
+        min: 0,
+        max: finalMaxAvg,
+        step: avgStep,
+        precision: 2
+        // unit: '度/公里'
+      }];
+
+      // 组装图表数据
+      mileagePowerChartData.value = {
+        categories,
+        series: [{name: "行驶公里数", data: mileageData}, {name: "消耗电量", data: powerData}]
+      };
+      avgPowerChartData.value = {
+        categories,
+        series: [{name: "平均电耗", data: avgPowerData}]
+      };
+
+      // 数据加载完成后滚动到最新数据
+      scrollToLatestData();
+    }
+  } catch (error) {
+    console.error('获取图表数据失败：', error);
+  }
+}
+
+async function goToAiReport() {
+  try {
+    const response = await evDriveRecordsDoAiAnalysis();
+    const content = response.msg || "";
+    if (!content) {
+      toast.show('AI分析中，请稍后重试');
+      return;
+    }
+    const title = "行驶数据AI分析报告";
+    uni.navigateTo({
+      url: `/pages/common/markdown/markdown-view?markdownTitle=${encodeURIComponent(title)}&markdownContent=${encodeURIComponent(content)}`
+    });
+  } catch (e) {
+    // 请求层已提示失败原因（AI 报告异步生成，稍后再点即可）
+  }
+}
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .driving-record-page {
   padding: 15px;
   background-color: #f5f5f5;

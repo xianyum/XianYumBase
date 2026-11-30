@@ -2,7 +2,8 @@
   <view class="help-container">
     <view v-for="(item, findex) in list" :key="findex" :title="item.title" class="list-title">
       <view class="text-title">
-        <view :class="item.icon"></view>{{ item.title }}
+        <wd-icon :name="item.icon" size="16" custom-class="title-icon" />
+        <text>{{ item.title }}</text>
       </view>
       <view class="childList">
         <view v-for="(child, zindex) in item.childList" :key="zindex" class="question" hover-class="hover"
@@ -15,44 +16,44 @@
   </view>
 </template>
 
-<script>
-  export default {
-    data() {
-      return {
-        list: [{
-            icon: 'iconfont icon-people',
-            title: '网站问题',
-            childList: [{
-              title: '后台地址访问地址？',
-              content: 'https://base.xianyum.cn'
-            }]
-          },
-          {
-            icon: 'iconfont icon-help',
-            title: '其他问题',
-            childList: [{
-              title: '如何退出登录？',
-              content: '请点击[我的] - [退出登录]即可退出登录',
-            }, {
-              title: '如何修改用户头像？',
-              content: '请点击[我的] - [选择头像] - [点击提交]即可更换用户头像',
-            }, {
-              title: '如何修改登录密码？',
-              content: '请点击[我的] - [修改密码]即可修改登录密码',
-            }]
-          }
-        ]
-      }
-    },
-    methods: {
-      handleText(item) {
-        this.$tab.navigateTo(`/pages/common/textview/index?title=${item.title}&content=${item.content}`)
-      }
-    }
-  }
+<script setup>
+import { ref } from 'vue'
+import tab from '@/plugins/tab'
+
+const list = ref([{
+  icon: 'user',
+  title: '网站问题',
+  childList: [{
+    title: '后台地址访问地址？',
+    content: 'https://base.xianyum.cn'
+  }]
+},
+{
+  icon: 'question',
+  title: '其他问题',
+  childList: [{
+    title: '如何退出登录？',
+    content: '请点击[我的] - [退出登录]即可退出登录',
+  }, {
+    title: '如何修改用户头像？',
+    content: '请点击[我的] - [选择头像] - [点击提交]即可更换用户头像',
+  }, {
+    title: '如何修改登录密码？',
+    content: '请点击[我的] - [修改密码]即可修改登录密码',
+  }]
+}])
+
+function handleText(item) {
+  tab.navigateTo(`/pages/common/textview/index?title=${item.title}&content=${item.content}`)
+}
 </script>
 
 <style lang="scss" scoped>
+  :deep(.title-icon) {
+    font-size: 16px;
+    margin-right: 10rpx;
+  }
+
   page {
     background-color: #f8f8f8;
   }
@@ -84,11 +85,6 @@
     font-size: 32rpx;
     font-weight: bold;
     margin-left: 10rpx;
-
-    .iconfont {
-      font-size: 16px;
-      margin-right: 10rpx;
-    }
   }
 
   .text-item {

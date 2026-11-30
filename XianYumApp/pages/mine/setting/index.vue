@@ -1,30 +1,36 @@
 <template>
   <view class="page">
     <view class="menu-list">
-      <view class="list-cell list-cell-arrow" @click="handleToUpgrade">
-        <view class="menu-item-box">
-          <view class="iconfont icon-refresh menu-icon"></view>
-          <view>检查更新</view>
-        </view>
-      </view>
-      <view class="list-cell list-cell-arrow" @click="handleForceUpgrade">
-        <view class="menu-item-box">
-          <view class="iconfont icon-refresh menu-icon"></view>
-          <view>强制更新</view>
-        </view>
-      </view>
-      <view class="list-cell list-cell-arrow" @click="handleCleanTmp">
-        <view class="menu-item-box">
-          <view class="iconfont icon-clean menu-icon"></view>
-          <view>清理缓存</view>
-        </view>
-      </view>
-      <view class="list-cell list-cell-arrow" @click="shareApp">
-        <view class="menu-item-box">
-          <view class="iconfont icon-clean menu-icon"></view>
-          <view>分享APP</view>
-        </view>
-      </view>
+      <wd-cell-group custom-class="setting-group">
+        <wd-cell title="检查更新" is-link center @click="handleToUpgrade">
+          <template #prefix>
+            <view class="menu-icon-box icon-blue">
+              <wd-icon name="refresh" size="20" color="#ffffff" />
+            </view>
+          </template>
+        </wd-cell>
+        <wd-cell title="强制更新" is-link center border @click="handleForceUpgrade">
+          <template #prefix>
+            <view class="menu-icon-box icon-orange">
+              <wd-icon name="download" size="20" color="#ffffff" />
+            </view>
+          </template>
+        </wd-cell>
+        <wd-cell title="清理缓存" is-link center border @click="handleCleanTmp">
+          <template #prefix>
+            <view class="menu-icon-box icon-red">
+              <wd-icon name="deleteall" size="20" color="#ffffff" />
+            </view>
+          </template>
+        </wd-cell>
+        <wd-cell title="分享APP" is-link center border @click="shareApp">
+          <template #prefix>
+            <view class="menu-icon-box icon-cyan">
+              <wd-icon name="share-alt" size="20" color="#ffffff" />
+            </view>
+          </template>
+        </wd-cell>
+      </wd-cell-group>
     </view>
 
     <view class="logout-card" @click="handleLogout">
@@ -37,144 +43,147 @@
         :forceInstall="forceInstall"
         @close="showUpdatePopup = false"
     />
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+  import { ref } from 'vue'
+  import { useStore } from 'vuex'
+  import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+  import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
+  import tab from '@/plugins/tab'
   import UpdatePopup from '@/components/update-popup/update-popup.vue';
   import {getLastAppVersion} from "@/api/app/appVersionControl";
 
-  export default {
-    components: {
-      UpdatePopup
-    },
-    data() {
-      return {
-        showUpdatePopup: false,
-        windowHeight: uni.getSystemInfoSync().windowHeight,
-        updateInfo: {},
-        forceInstall: false
-      }
-    },
-    methods: {
+  const store = useStore()
+  const toast = useToast()
+  const dialog = useDialog()
 
-      shareApp(){
-        this.$tab.navigateTo('/pages/mine/share/index')
-      },
-      handleToUpgrade() {
-        // #ifdef APP-PLUS
-        this.$modal.loading('检查更新中...');
-        const systemInfo = uni.getSystemInfoSync();
-        const requestObject = {
-          appId: systemInfo.appId,
-          version: systemInfo.appWgtVersion
-        };
-        try{
-          getLastAppVersion(requestObject).then(response => {
-            this.$modal.closeLoading();
-            if (response && response.data) {
-              this.updateInfo = response.data;
-              this.forceInstall = false;
-              this.showUpdatePopup = true
-            }else{
-              this.$modal.msg('当前是最新版本，无需更新')
-            }
-          })
-        }catch(error){
-          this.$modal.closeLoading();
+  const showUpdatePopup = ref(false)
+  const windowHeight = ref(uni.getWindowInfo().windowHeight)
+  const updateInfo = ref({})
+  const forceInstall = ref(false)
+
+  function shareApp(){
+    tab.navigateTo('/pages/mine/share/index')
+  }
+
+  function handleToUpgrade() {
+    // #ifdef APP-PLUS
+    toast.loading('检查更新中...');
+    const appBaseInfo = uni.getAppBaseInfo();
+    const requestObject = {
+      appId: appBaseInfo.appId,
+      version: appBaseInfo.appWgtVersion
+    };
+    try{
+      getLastAppVersion(requestObject).then(response => {
+        toast.close();
+        if (response && response.data) {
+          updateInfo.value = response.data;
+          forceInstall.value = false;
+          showUpdatePopup.value = true
+        }else{
+          toast.show('当前是最新版本，无需更新')
         }
-
-        // #endif
-
-        // #ifndef APP-PLUS
-          this.$modal.msg('当前是最新版本，无需更新');
-        // #endif
-      },
-
-      handleForceUpgrade() {
-        // #ifdef APP-PLUS
-        this._doForceUpgrade();
-        // #endif
-
-        // #ifndef APP-PLUS
-        this.$modal.msg('仅支持App端强制更新');
-        // #endif
-      },
-
-      _doForceUpgrade() {
-        this.$modal.loading('获取最新版本信息...');
-        const systemInfo = uni.getSystemInfoSync();
-        getLastAppVersion({
-          appId: systemInfo.appId,
-          version: '0'
-        }).then(response => {
-          this.$modal.closeLoading();
-          if (!response || !response.data) {
-            this.$modal.msg('未获取到更新包');
-            return;
-          }
-          this.updateInfo = response.data;
-          this.forceInstall = true;
-          this.showUpdatePopup = true;
-        }).catch(() => {
-          this.$modal.closeLoading();
-          this.$modal.msg('获取更新失败');
-        });
-      },
-
-      formatSize(size) {
-        if (size < 1024) {
-          return size + "B";
-        } else if (size < 1024 * 1024) {
-          return (size / 1024).toFixed(2) + "KB";
-        } else if (size < 1024 * 1024 * 1024) {
-          return (size / (1024 * 1024)).toFixed(2) + "MB";
-        } else {
-          return (size / (1024 * 1024 * 1024)).toFixed(2) + "GB";
-        }
-      },
-
-      handleCleanTmp() {
-        if (uni.getSystemInfoSync().platform !== 'android') {
-          this.$modal.msg('仅支持App端清理缓存', 'none');
-          return;
-        }
-
-        // #ifdef APP-PLUS
-        this.$modal.loading('计算缓存大小中...');
-        
-        plus.cache.calculate((size) => {
-          this.$modal.closeLoading();
-          const cacheSize = this.formatSize(size);
-
-          this.$modal.confirm(`当前缓存大小：${cacheSize}\n确定要清除所有缓存吗？`, '清理缓存')
-              .then((confirm) => {
-                if (confirm) {
-                  this.$modal.loading('清除缓存中...');
-                  plus.cache.clear(() => {
-                    this.$modal.closeLoading();
-                    this.$modal.msg('缓存清除成功');
-                  }, (err) => {
-                    this.$modal.closeLoading();
-                    this.$modal.msg(`清除失败：${err.message}`, 'none');
-                  });
-                }
-              });
-        }, (err) => {
-          this.$modal.closeLoading();
-          this.$modal.msg(`计算缓存失败：${err.message}`, 'none');
-        });
-        // #endif
-      },
-
-      handleLogout() {
-        this.$modal.confirm('确定注销并退出系统吗？').then(() => {
-          this.$store.dispatch('LogOut').then(() => {}).finally(()=>{
-            this.$tab.reLaunch('/pages/index')
-          })
-        })
-      }
+      })
+    }catch(error){
+      toast.close();
     }
+
+    // #endif
+
+    // #ifndef APP-PLUS
+      toast.show('当前是最新版本，无需更新');
+    // #endif
+  }
+
+  function handleForceUpgrade() {
+    // #ifdef APP-PLUS
+    doForceUpgrade();
+    // #endif
+
+    // #ifndef APP-PLUS
+    toast.show('仅支持App端强制更新');
+    // #endif
+  }
+
+  function doForceUpgrade() {
+    toast.loading('获取最新版本信息...');
+    const appBaseInfo = uni.getAppBaseInfo();
+    getLastAppVersion({
+      appId: appBaseInfo.appId,
+      version: '0'
+    }).then(response => {
+      toast.close();
+      if (!response || !response.data) {
+        toast.show('未获取到更新包');
+        return;
+      }
+      updateInfo.value = response.data;
+      forceInstall.value = true;
+      showUpdatePopup.value = true;
+    }).catch(() => {
+      toast.close();
+      toast.show('获取更新失败');
+    });
+  }
+
+  function formatSize(size) {
+    if (size < 1024) {
+      return size + "B";
+    } else if (size < 1024 * 1024) {
+      return (size / 1024).toFixed(2) + "KB";
+    } else if (size < 1024 * 1024 * 1024) {
+      return (size / (1024 * 1024)).toFixed(2) + "MB";
+    } else {
+      return (size / (1024 * 1024 * 1024)).toFixed(2) + "GB";
+    }
+  }
+
+  function handleCleanTmp() {
+    if (uni.getDeviceInfo().platform !== 'android') {
+      toast.show('仅支持App端清理缓存');
+      return;
+    }
+
+    // #ifdef APP-PLUS
+    toast.loading('计算缓存大小中...');
+
+    plus.cache.calculate((size) => {
+      toast.close();
+      const cacheSize = formatSize(size);
+
+      dialog.confirm({
+            title: '清理缓存',
+            msg: `当前缓存大小：${cacheSize}\n确定要清除所有缓存吗？`
+          })
+          .then(() => {
+            toast.loading('清除缓存中...');
+            plus.cache.clear(() => {
+              toast.close();
+              toast.show('缓存清除成功');
+            }, (err) => {
+              toast.close();
+              toast.show(`清除失败：${err.message}`);
+            });
+          }).catch(() => {});
+    }, (err) => {
+      toast.close();
+      toast.show(`计算缓存失败：${err.message}`);
+    });
+    // #endif
+  }
+
+  function handleLogout() {
+    dialog.confirm({ msg: '确定注销并退出系统吗？' }).then(() => {
+      store.dispatch('LogOut').then(() => {}).finally(()=>{
+        tab.reLaunch('/pages/index')
+      })
+    })
   }
 </script>
 
@@ -184,20 +193,74 @@
     background-color: #f8f8f8;
   }
 
-  .logout-card {
+  .menu-list {
     margin: 15px;
+
+    :deep(.setting-group) {
+      border-radius: 28rpx;
+      overflow: hidden;
+      box-shadow: 0 8rpx 30rpx rgba(23, 43, 99, 0.05);
+    }
+
+    :deep(.wd-cell) {
+      padding: 24rpx 30rpx;
+      background: #ffffff;
+    }
+
+    :deep(.wd-cell__left) {
+      align-items: center;
+    }
+
+    :deep(.wd-cell__title) {
+      font-size: 27rpx;
+      color: #2b3240;
+    }
+  }
+
+  .menu-icon-box {
+    width: 68rpx;
+    height: 68rpx;
+    border-radius: 20rpx;
+    margin-right: 24rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .icon-blue {
+    background: linear-gradient(135deg, #5b8cff, #7c5cff);
+  }
+
+  .icon-orange {
+    background: linear-gradient(135deg, #ff9f43, #ffbe76);
+  }
+
+  .icon-red {
+    background: linear-gradient(135deg, #ff6b6b, #ff9a8b);
+  }
+
+  .icon-cyan {
+    background: linear-gradient(135deg, #22b8cf, #4dd4e8);
+  }
+
+  .logout-card {
+    margin: 40rpx 15px 0;
+    height: 104rpx;
     background-color: #fff;
-    border-radius: 8rpx;
-    padding: 26rpx 30rpx;
-    text-align: center;
+    border-radius: 28rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8rpx 30rpx rgba(23, 43, 99, 0.05);
 
     &:active {
-      background-color: #f5f5f5;
+      background-color: #fff5f3;
     }
   }
 
   .logout-text {
     font-size: 30rpx;
-    color: #e54d42;
+    font-weight: 500;
+    color: #f5522d;
   }
 </style>

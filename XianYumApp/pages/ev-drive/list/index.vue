@@ -2,23 +2,28 @@
   <view class="energy-consume-container">
     <view class="top-bar">
       <view class="search-input-wrap" @tap="showFilter = true">
-        <uni-icons type="calendar" size="16" color="#909399"></uni-icons>
+        <wd-icon name="calendar-line" size="32rpx" color="#909399" />
         <text class="filter-display">{{ dateRangeText || '驾驶日期筛选' }}</text>
       </view>
       <view class="add-btn" @tap="handleAdd">
-        <uni-icons type="plusempty" size="18" color="#67c23a"></uni-icons>
+        <wd-icon name="plus" size="36rpx" color="#67c23a" />
       </view>
       <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <uni-icons type="list" size="18" color="#606266"></uni-icons>
+        <wd-icon name="list" size="36rpx" color="#606266" />
       </view>
     </view>
 
-    <view class="filter-drawer" v-if="showFilter" @tap="showFilter = false">
-      <view class="drawer-mask"></view>
-      <view class="drawer-content" @tap.stop="">
+    <wd-popup
+        v-model="showFilter"
+        position="bottom"
+        round
+        :z-index="2000"
+        custom-style="max-height: 75vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="drawer-content">
         <view class="drawer-header">
           <text class="drawer-title">筛选条件</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showFilter = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="filter-group">
@@ -47,7 +52,7 @@
           <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
     <view class="energy-consume-list" v-if="energyConsumeList.length > 0">
       <view class="summary-card">
@@ -82,235 +87,249 @@
         </view>
       </view>
 
-      <view v-for="(item, index) in energyConsumeList" :key="index" class="record-item">
-        <view class="record-date-block">
-          <text class="date-month">
-            <uni-dateformat :date="item.driveDate" format="MM"></uni-dateformat>月
-          </text>
-          <text class="date-day">
-            <uni-dateformat :date="item.driveDate" format="dd"></uni-dateformat>
-          </text>
-        </view>
-        <view class="record-main-wrap">
-          <view class="record-main">
-            <text class="record-label">行驶里程：</text>
-            <text class="record-value">{{ item.distanceKm }}</text>
-            <text class="record-unit">公里</text>
+      <view v-for="(item, index) in energyConsumeList" :key="item.id || index" class="record-item">
+        <view class="record-head">
+          <view class="head-date">
+            <text class="date-text">{{ formatDateDisplay(item.driveDate) }}</text>
+            <text class="weekday">{{ getWeekday(item.driveDate) }}</text>
           </view>
-          <view class="record-bottom">
-            <view class="record-sub-card">
-              <view class="sub-top">
-                <text class="sub-value">{{ item.electricityConsumed }}</text>
-                <text class="sub-unit">度</text>
-              </view>
-              <text class="sub-label">总耗电</text>
-            </view>
-            <view class="record-sub-card">
-              <view class="sub-top">
-                <text class="sub-value">{{ item.electricityPerKm }}</text>
-                <text class="sub-unit">度/km</text>
-              </view>
-              <text class="sub-label">每公里能耗</text>
-            </view>
+          <view class="record-delete" v-if="checkPermi(['ev-drive-records:delete'])" @tap.stop="handleDelete(item)">
+            <wd-icon name="delete" size="28rpx" color="#c0c4cc" />
           </view>
         </view>
-        <view class="record-delete" v-if="checkPermi(['ev-drive-records:delete'])" @tap.stop="handleDelete(item)">
-          <uni-icons type="trash" size="14" color="#c0c4cc"></uni-icons>
+
+        <view class="record-line">
+          <text class="line-label">行驶里程</text>
+          <view class="line-value">
+            <text class="value-main">{{ item.distanceKm }}</text>
+            <text class="value-unit">公里</text>
+          </view>
+        </view>
+
+        <view class="record-line">
+          <text class="line-label">总耗电</text>
+          <view class="line-value energy">
+            <text class="value-sub">{{ item.electricityPerKm }} 度/km</text>
+            <text class="value-main energy-text">{{ item.electricityConsumed }}</text>
+            <text class="value-unit">度</text>
+          </view>
         </view>
       </view>
 
-      <uni-load-more :status="loadMoreStatus" :icon-size="16" :content-text="contentText" />
+      <wd-loadmore
+          v-if="loadMoreStatus !== 'more'"
+          :state="loadmoreState"
+          loading-text="正在加载..."
+          finished-text="没有更多数据了"
+      />
+      <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <view v-else class="empty-box">
-      <uni-icons type="info" size="50" color="#999"></uni-icons>
-      <text class="empty-text">暂无数据</text>
-    </view>
+    <wd-empty v-else custom-class="page-empty" tip="暂无数据" />
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
-import { formatTime } from "@/utils/dateFormat";
-import { getEvDriveRecordsPage,delEvDriveRecords } from "@/api/ev-drive/list";
+<script setup>
+import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import tab from '@/plugins/tab'
+import { formatTime } from '@/utils/dateFormat'
+import { getEvDriveRecordsPage, delEvDriveRecords } from '@/api/ev-drive/list'
 import { checkPermi } from '@/utils/permission'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-const DEFAULT_QUICK_DATE_TYPE = 'month';
+const DEFAULT_QUICK_DATE_TYPE = 'month'
 
-export default {
-  data() {
-    return {
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        params: {
-          beginTime: undefined,
-          endTime: undefined
-        }
-      },
-      dateRangeText: '',
-      quickDateType: DEFAULT_QUICK_DATE_TYPE,
-      pendingQuickDateType: DEFAULT_QUICK_DATE_TYPE,
-      energyConsumeList: [],
-      loading: false,
-      hasMore: true,
-      total: 0,
-      loadMoreStatus: 'more',
-      contentText: {
-        contentdown: '上拉显示更多',
-        contentrefresh: '正在加载...',
-        contentnomore: '没有更多数据了'
-      },
-      summaryInfo: {
-        totalDistanceKm: 0,
-        totalElectricityConsumed: 0,
-        electricityPerKm: 0
-      },
-      showFilter: false
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
+
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  params: {
+    beginTime: undefined,
+    endTime: undefined
+  }
+})
+const dateRangeText = ref('')
+const quickDateType = ref(DEFAULT_QUICK_DATE_TYPE)
+const pendingQuickDateType = ref(DEFAULT_QUICK_DATE_TYPE)
+const energyConsumeList = ref([])
+const loading = ref(false)
+const hasMore = ref(true)
+const total = ref(0)
+const loadMoreStatus = ref('more')
+const summaryInfo = ref({
+  totalDistanceKm: 0,
+  totalElectricityConsumed: 0,
+  electricityPerKm: 0
+})
+const showFilter = ref(false)
+
+const hasFilter = computed(() => quickDateType.value !== DEFAULT_QUICK_DATE_TYPE)
+const loadmoreState = computed(() => {
+  if (loadMoreStatus.value === 'noMore') return 'finished'
+  if (loadMoreStatus.value === 'loading') return 'loading'
+  return ''
+})
+
+
+watch(showFilter, (val) => {
+  if (val) {
+    pendingQuickDateType.value = quickDateType.value
+  }
+})
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+const formatDateDisplay = (date) => formatTime(date, '{m}月{d}日')
+const getWeekday = (date) => {
+  if (!date) return ''
+  return WEEKDAYS[new Date(String(date).replace(/-/g, '/')).getDay()]
+}
+
+const handleAdd = () => {
+  tab.navigateTo('/pages/ev-drive/list/add')
+}
+
+const formatDateTime = (date, isStart) => {
+  const fmt = isStart ? '{y}-{m}-{d} 00:00:00' : '{y}-{m}-{d} 23:59:59'
+  return formatTime(date, fmt)
+}
+
+const applyQuickDate = (type) => {
+  quickDateType.value = type
+  const now = new Date()
+  let beginTime, endTime, beginText, endText
+
+  switch (type) {
+    case 'month': {
+      const monthFirst = new Date(now.getFullYear(), now.getMonth(), 1)
+      const monthLast = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+      beginTime = formatDateTime(monthFirst, true)
+      endTime = formatDateTime(monthLast, false)
+      beginText = formatTime(monthFirst, '{y}-{m}-{d}')
+      endText = formatTime(monthLast, '{y}-{m}-{d}')
+      break
     }
-  },
-  computed: {
-    hasFilter() {
-      return this.quickDateType !== DEFAULT_QUICK_DATE_TYPE;
+    case 'lastMonth': {
+      const lastMonthFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const lastMonthLast = new Date(now.getFullYear(), now.getMonth(), 0)
+      beginTime = formatDateTime(lastMonthFirst, true)
+      endTime = formatDateTime(lastMonthLast, false)
+      beginText = formatTime(lastMonthFirst, '{y}-{m}-{d}')
+      endText = formatTime(lastMonthLast, '{y}-{m}-{d}')
+      break
     }
-  },
-  watch: {
-    showFilter(val) {
-      if (val) {
-        this.pendingQuickDateType = this.quickDateType;
-      }
+    case 'year': {
+      const lastYear = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
+      beginTime = formatDateTime(lastYear, true)
+      endTime = formatDateTime(now, false)
+      beginText = formatTime(lastYear, '{y}-{m}-{d}')
+      endText = formatTime(now, '{y}-{m}-{d}')
+      break
     }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.applyQuickDate(DEFAULT_QUICK_DATE_TYPE);
-    this.handleQuery();
-  },
-  onPullDownRefresh() {
-    this.queryParams.pageNum = 1;
-    this.energyConsumeList = [];
-    this.hasMore = true;
-    this.summaryInfo = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 };
-    this.getEnergyConsumeList('refresh');
-  },
-  onReachBottom() {
-    if (this.hasMore && !this.loading) {
-      this.queryParams.pageNum++;
-      this.getEnergyConsumeList('more');
+  }
+  queryParams.params.beginTime = beginTime
+  queryParams.params.endTime = endTime
+  dateRangeText.value = `${beginText} 至 ${endText}`
+}
+
+const handleFilterConfirm = () => {
+  showFilter.value = false
+  if (pendingQuickDateType.value !== quickDateType.value) {
+    applyQuickDate(pendingQuickDateType.value)
+    handleQuery()
+  }
+}
+
+const getEnergyConsumeList = async (type = 'more') => {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const response = await getEvDriveRecordsPage(queryParams)
+    if (response.code === 200) {
+      const list = response.data
+      const totalNum = response.total
+
+      summaryInfo.value = {
+        totalDistanceKm: response.otherInfo?.totalDistanceKm || 0,
+        totalElectricityConsumed: response.otherInfo?.totalElectricityConsumed || 0,
+        electricityPerKm: response.otherInfo?.electricityPerKm || 0
+      }
+
+      if (type === 'refresh' || queryParams.pageNum === 1) {
+        energyConsumeList.value = list
+      } else {
+        energyConsumeList.value = [...energyConsumeList.value, ...list]
+      }
+      total.value = totalNum
+      hasMore.value = energyConsumeList.value.length < totalNum
+      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
     }
-  },
-  methods: {
-    checkPermi,
-    handleAdd() {
-      this.$tab.navigateTo('/pages/ev-drive/list/add')
-    },
-    formatDateTime(date, isStart) {
-      const fmt = isStart ? '{y}-{m}-{d} 00:00:00' : '{y}-{m}-{d} 23:59:59';
-      return formatTime(date, fmt);
-    },
-    applyQuickDate(type) {
-      this.quickDateType = type;
-      const now = new Date();
-      let beginTime, endTime, beginText, endText;
-
-      switch(type) {
-        case 'month': {
-          const monthFirst = new Date(now.getFullYear(), now.getMonth(), 1);
-          const monthLast = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-          beginTime = this.formatDateTime(monthFirst, true);
-          endTime = this.formatDateTime(monthLast, false);
-          beginText = formatTime(monthFirst, '{y}-{m}-{d}');
-          endText = formatTime(monthLast, '{y}-{m}-{d}');
-          break;
-        }
-        case 'lastMonth': {
-          const lastMonthFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-          const lastMonthLast = new Date(now.getFullYear(), now.getMonth(), 0);
-          beginTime = this.formatDateTime(lastMonthFirst, true);
-          endTime = this.formatDateTime(lastMonthLast, false);
-          beginText = formatTime(lastMonthFirst, '{y}-{m}-{d}');
-          endText = formatTime(lastMonthLast, '{y}-{m}-{d}');
-          break;
-        }
-        case 'year': {
-          const lastYear = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-          beginTime = this.formatDateTime(lastYear, true);
-          endTime = this.formatDateTime(now, false);
-          beginText = formatTime(lastYear, '{y}-{m}-{d}');
-          endText = formatTime(now, '{y}-{m}-{d}');
-          break;
-        }
-      }
-      this.queryParams.params.beginTime = beginTime;
-      this.queryParams.params.endTime = endTime;
-      this.dateRangeText = `${beginText} 至 ${endText}`;
-    },
-    handleFilterConfirm() {
-      this.showFilter = false;
-      if (this.pendingQuickDateType !== this.quickDateType) {
-        this.applyQuickDate(this.pendingQuickDateType);
-        this.handleQuery();
-      }
-    },
-    async getEnergyConsumeList(type = 'more') {
-      if (this.loading) return;
-      this.loading = true;
-      try {
-        const response = await getEvDriveRecordsPage(this.queryParams);
-        if (response.code === 200) {
-          const list = response.data;
-          const total = response.total;
-
-          this.summaryInfo = {
-            totalDistanceKm: response.otherInfo?.totalDistanceKm || 0,
-            totalElectricityConsumed: response.otherInfo?.totalElectricityConsumed || 0,
-            electricityPerKm: response.otherInfo?.electricityPerKm || 0
-          };
-
-          if (type === 'refresh' || this.queryParams.pageNum === 1) {
-            this.energyConsumeList = list;
-          } else {
-            this.energyConsumeList = [...this.energyConsumeList, ...list];
-          }
-          this.total = total;
-          this.hasMore = this.energyConsumeList.length < total;
-          this.loadMoreStatus = this.hasMore ? 'more' : 'noMore';
-        }
-      } catch (error) {
-        this.loadMoreStatus = 'more';
-        this.$modal.msg('获取能耗数据错误');
-      } finally {
-        this.loading = false;
-        if (type === 'refresh') {
-          uni.stopPullDownRefresh();
-        }
-      }
-    },
-    async handleDelete(row) {
-      const ids = [row.id]
-      this.$modal.confirm('确定要删除这条能耗记录吗？').then(function() {
-        return delEvDriveRecords(ids)
-      }).then(() => {
-        this.$modal.msgSuccess('删除成功')
-        this.getEnergyConsumeList('refresh');
-      }).catch(() => {
-      })
-    },
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.energyConsumeList = [];
-      this.hasMore = true;
-      this.loadMoreStatus = 'more';
-      this.summaryInfo = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 };
-      this.getEnergyConsumeList('refresh');
-    },
-    resetQuery() {
-      this.pendingQuickDateType = DEFAULT_QUICK_DATE_TYPE;
-      this.applyQuickDate(DEFAULT_QUICK_DATE_TYPE);
-      this.showFilter = false;
-      this.handleQuery();
+  } catch (error) {
+    loadMoreStatus.value = 'more'
+    toast.info('获取能耗数据错误')
+  } finally {
+    loading.value = false
+    if (type === 'refresh') {
+      uni.stopPullDownRefresh()
     }
   }
 }
+
+const handleDelete = (row) => {
+  const ids = [row.id]
+  dialog.confirm({ msg: '确定要删除这条能耗记录吗？' }).then(function () {
+    return delEvDriveRecords(ids)
+  }).then(() => {
+    toast.success('删除成功')
+    getEnergyConsumeList('refresh')
+  }).catch(() => {
+  })
+}
+
+const handleQuery = () => {
+  queryParams.pageNum = 1
+  energyConsumeList.value = []
+  hasMore.value = true
+  loadMoreStatus.value = 'more'
+  summaryInfo.value = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 }
+  getEnergyConsumeList('refresh')
+}
+
+const resetQuery = () => {
+  pendingQuickDateType.value = DEFAULT_QUICK_DATE_TYPE
+  applyQuickDate(DEFAULT_QUICK_DATE_TYPE)
+  showFilter.value = false
+  handleQuery()
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  applyQuickDate(DEFAULT_QUICK_DATE_TYPE)
+  handleQuery()
+})
+
+onPullDownRefresh(() => {
+  queryParams.pageNum = 1
+  energyConsumeList.value = []
+  hasMore.value = true
+  summaryInfo.value = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 }
+  getEnergyConsumeList('refresh')
+})
+
+onReachBottom(() => {
+  if (hasMore.value && !loading.value) {
+    queryParams.pageNum++
+    getEnergyConsumeList('more')
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -405,126 +424,101 @@ $color-card: #fff;
     }
   }
 
-  .filter-drawer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2000;
+  .drawer-content {
+    display: flex;
+    flex-direction: column;
+    background-color: $color-card;
 
-    .drawer-mask {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.45);
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 32rpx;
+      border-bottom: 1rpx solid $color-border;
+      flex-shrink: 0;
+
+      .drawer-title {
+        font-size: 32rpx;
+        font-weight: 600;
+        color: $color-text;
+      }
     }
 
-    .drawer-content {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background-color: $color-card;
-      border-radius: 24rpx 24rpx 0 0;
-      display: flex;
-      flex-direction: column;
-      max-height: 75vh;
+    .drawer-body {
+      max-height: 55vh;
+      padding: 24rpx 32rpx;
 
-      .drawer-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 32rpx;
-        border-bottom: 1rpx solid $color-border;
-        flex-shrink: 0;
+      .filter-group {
+        margin-bottom: 32rpx;
 
-        .drawer-title {
-          font-size: 32rpx;
-          font-weight: 600;
-          color: $color-text;
+        &:last-child {
+          margin-bottom: 0;
         }
-      }
 
-      .drawer-body {
-        flex: 1;
-        height: 0;
-        padding: 24rpx 32rpx;
-
-        .filter-group {
-          margin-bottom: 32rpx;
-
-          &:last-child {
-            margin-bottom: 0;
-          }
-
-          .filter-label {
-            font-size: 28rpx;
-            color: $color-text-light;
-            margin-bottom: 20rpx;
-          }
-
-          .chip-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16rpx;
-
-            .chip {
-              padding: 14rpx 32rpx;
-              background-color: #f5f7fa;
-              border-radius: 8rpx;
-              font-size: 26rpx;
-              color: $color-text-light;
-              transition: all 0.2s;
-
-              &.active {
-                background-color: rgba($color-main, 0.1);
-                color: $color-main;
-                border: 1rpx solid $color-main;
-              }
-
-              &:active {
-                opacity: 0.7;
-              }
-            }
-          }
+        .filter-label {
+          font-size: 28rpx;
+          color: $color-text-light;
+          margin-bottom: 20rpx;
         }
-      }
 
-      .drawer-footer {
-        display: flex;
-        gap: 24rpx;
-        padding: 24rpx 32rpx;
-        padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-        border-top: 1rpx solid $color-border;
-        flex-shrink: 0;
+        .chip-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16rpx;
 
-        .drawer-btn {
-          flex: 1;
-          height: 84rpx;
-          line-height: 84rpx;
-          text-align: center;
-          border-radius: 12rpx;
-          font-size: 30rpx;
-
-          &.reset {
+          .chip {
+            padding: 14rpx 32rpx;
             background-color: #f5f7fa;
+            border-radius: 8rpx;
+            font-size: 26rpx;
             color: $color-text-light;
+            transition: all 0.2s;
+
+            &.active {
+              background-color: rgba($color-main, 0.1);
+              color: $color-main;
+              border: 1rpx solid $color-main;
+            }
 
             &:active {
-              background-color: #e9e9eb;
+              opacity: 0.7;
             }
           }
+        }
+      }
+    }
 
-          &.confirm {
-            background-color: $color-main;
-            color: #fff;
+    .drawer-footer {
+      display: flex;
+      gap: 24rpx;
+      padding: 24rpx 32rpx;
+      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+      border-top: 1rpx solid $color-border;
+      flex-shrink: 0;
 
-            &:active {
-              background-color: darken($color-main, 5%);
-            }
+      .drawer-btn {
+        flex: 1;
+        height: 84rpx;
+        line-height: 84rpx;
+        text-align: center;
+        border-radius: 12rpx;
+        font-size: 30rpx;
+
+        &.reset {
+          background-color: #f5f7fa;
+          color: $color-text-light;
+
+          &:active {
+            background-color: #e9e9eb;
+          }
+        }
+
+        &.confirm {
+          background-color: $color-main;
+          color: #fff;
+
+          &:active {
+            background-color: darken($color-main, 5%);
           }
         }
       }
@@ -533,6 +527,13 @@ $color-card: #fff;
 
   .energy-consume-list {
     padding: 20rpx;
+
+    .load-more-tip {
+      text-align: center;
+      font-size: 24rpx;
+      color: $color-gray;
+      padding: 24rpx 0;
+    }
 
     .summary-card {
       margin-bottom: 20rpx;
@@ -604,136 +605,100 @@ $color-card: #fff;
     }
 
     .record-item {
-      position: relative;
-      padding: 28rpx 24rpx;
-      padding-right: 88rpx;
+      padding: 26rpx 28rpx;
       background-color: $color-card;
-      border-radius: 12rpx;
-      box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.04);
-      display: flex;
-      align-items: center;
-      gap: 24rpx;
+      border-radius: 20rpx;
+      box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
       margin-bottom: 20rpx;
+      transition: transform 0.2s ease, opacity 0.2s ease;
 
       &:last-child { margin-bottom: 0; }
-      &:active { opacity: 0.85; }
 
-      .record-date-block {
-        width: 110rpx;
-        padding: 14rpx 0;
-        background-color: #ecf5ff;
-        border-radius: 12rpx;
-        border-left: 4rpx solid $color-main;
+      &:active {
+        transform: scale(0.985);
+        opacity: 0.94;
+      }
+
+      .record-head {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
+        justify-content: space-between;
+        margin-bottom: 16rpx;
+      }
 
-        .date-month {
-          font-size: 22rpx;
-          color: $color-main;
-          line-height: 1;
+      .head-date {
+        display: flex;
+        align-items: baseline;
+        gap: 10rpx;
+
+        .date-text {
+          font-size: 28rpx;
+          font-weight: 600;
+          color: $color-text;
         }
 
-        .date-day {
-          font-size: 40rpx;
-          font-weight: 700;
-          color: $color-main;
-          line-height: 1.2;
-          margin-top: 4rpx;
+        .weekday {
+          font-size: 22rpx;
+          color: $color-gray;
         }
       }
 
       .record-delete {
-        position: absolute;
-        top: 20rpx;
-        right: 20rpx;
-        width: 56rpx;
-        height: 56rpx;
+        width: 48rpx;
+        height: 48rpx;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 28rpx;
-        background-color: #f8f9fa;
+        border-radius: 50%;
 
-        &:active { opacity: 0.6; }
+        &:active { background-color: #f5f7fa; }
       }
 
-      .record-main-wrap {
-        flex: 1;
-        min-width: 0;
+      .record-line {
         display: flex;
-        flex-direction: column;
-        gap: 14rpx;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16rpx;
+        padding: 6rpx 0;
 
-        .record-main {
+        .line-label {
+          font-size: 26rpx;
+          color: $color-gray;
+          flex-shrink: 0;
+        }
+
+        .line-value {
           display: flex;
           align-items: baseline;
           gap: 4rpx;
 
-          .record-label {
-            font-size: 28rpx;
-            color: $color-gray;
-          }
-
-          .record-value {
-            font-size: 36rpx;
+          .value-main {
+            font-size: 32rpx;
             font-weight: 700;
             color: $color-text;
+            line-height: 1.2;
           }
 
-          .record-unit {
-            font-size: 24rpx;
+          .value-unit {
+            font-size: 22rpx;
             color: $color-gray;
           }
-        }
 
-        .record-bottom {
-          display: flex;
-          gap: 12rpx;
+          .value-sub {
+            margin-right: 12rpx;
+            font-size: 22rpx;
+            color: #b0b6c3;
+          }
 
-          .record-sub-card {
-            flex: 1;
-            padding: 14rpx 16rpx;
-            background-color: #f5f7fa;
-            border-radius: 10rpx;
-            display: flex;
-            align-items: center;
-            gap: 8rpx;
-            white-space: nowrap;
-
-            .sub-top {
-              display: flex;
-              align-items: baseline;
-              gap: 4rpx;
-              flex-shrink: 0;
-
-              .sub-value {
-                font-size: 26rpx;
-                font-weight: 600;
-                color: $color-text;
-              }
-
-              .sub-unit {
-                font-size: 18rpx;
-                color: $color-gray;
-              }
-            }
-
-            .sub-label {
-              font-size: 18rpx;
-              color: $color-gray;
-              margin-left: auto;
-              flex-shrink: 0;
-            }
+          .energy-text {
+            color: #f59f0a;
           }
         }
       }
     }
   }
 
-  .empty-box {
+  :deep(.page-empty) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -743,7 +708,14 @@ $color-card: #fff;
     border-radius: 16rpx;
     margin: 24rpx;
 
-    .empty-text {
+    .wd-empty__icon {
+      font-size: 100rpx;
+      color: #999;
+      width: auto;
+      height: auto;
+    }
+
+    .wd-empty__text {
       margin-top: 24rpx;
       font-size: 28rpx;
       color: $color-gray;

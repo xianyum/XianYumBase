@@ -41,13 +41,13 @@
       <view class="action-grid">
         <view class="action-item" v-for="(item, index) in quickActions" :key="index" @tap="handleQuickAction(item)">
           <view class="icon-box" :style="{ backgroundColor: item.bgColor || defaultBgColor }">
-            <uni-icons custom-prefix="iconfont" :type="item.icon" size="26" color="#fff"></uni-icons>
+            <wd-icon class-prefix="icon" :name="toIconName(item.icon)" size="26" color="#fff" custom-class="home-icon" />
           </view>
           <text class="action-name">{{ item.name }}</text>
         </view>
         <view class="action-item placeholder" v-if="quickActions.length === 0">
           <view class="icon-box empty-box">
-            <uni-icons type="help" size="26" color="#c0c4cc"></uni-icons>
+            <wd-icon name="question" size="26" color="#c0c4cc" />
           </view>
           <text class="action-name">暂无数据</text>
         </view>
@@ -84,12 +84,12 @@
                 <view class="version-header">
                   <text class="version-title">{{ item.updateTitle }}</text>
                   <view class="version-badge">
-                    <uni-icons type="right" size="12" color="#409eff"></uni-icons>
+                    <wd-icon name="right" size="12" color="#409eff" />
                   </view>
                 </view>
                 <view class="version-meta">
                   <view class="meta-item">
-                    <uni-icons type="calendar" size="12" color="#909399"></uni-icons>
+                    <wd-icon name="calendar-line" size="12" color="#909399" />
                     <text>{{ formatTime(item.createTime) }}</text>
                   </view>
                 </view>
@@ -97,7 +97,7 @@
             </view>
 
             <view class="load-more" v-if="loading">
-              <uni-load-more status="loading" />
+              <wd-loadmore state="loading" />
             </view>
 
             <view class="no-more" v-if="!loading && pageNum >= totalPage && versionList.length > 0">
@@ -128,14 +128,14 @@
       </scroll-view>
     </view>
 
-    <uni-popup ref="versionPopup" type="bottom" :mask-click="true" @change="handleVersionPopupChange">
+    <wd-popup v-model="versionPopupVisible" position="bottom" :z-index="999" custom-class="version-popup">
       <view class="version-detail-sheet" @touchmove.stop="handlePopupTouch">
         <view class="sheet-handle"></view>
 
         <view class="sheet-header">
           <view class="sheet-title-row">
             <view class="sheet-icon-box">
-              <uni-icons type="info-filled" size="20" color="#fff"></uni-icons>
+              <wd-icon name="info-circle" size="20" color="#fff" />
             </view>
             <view class="sheet-title-wrap">
               <text class="sheet-title">{{ currentVersion.updateTitle || '版本详情' }}</text>
@@ -167,20 +167,26 @@
         </scroll-view>
 
         <view class="sheet-footer">
-          <button class="close-btn" @tap="closeVersionPopup">知道了</button>
+          <wd-button custom-class="close-btn" block @click="closeVersionPopup">知道了</wd-button>
         </view>
       </view>
-    </uni-popup>
+    </wd-popup>
 
     <UpdatePopup
         :updateInfo="updateInfo"
         :showPopup="showUpdatePopup"
         @close="showUpdatePopup = false"
     />
+
+    <wd-toast />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, computed, watch, nextTick } from 'vue'
+import { onLoad, onShow, onPullDownRefresh, onPageScroll } from '@dcloudio/uni-app'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import tab from '@/plugins/tab'
 import {getUserProfile} from "@/api/system/user";
 import defaultAvatar from '@/static/images/profile.jpg'
 import {getMessageLogCount} from "@/api/message/monitor"
@@ -191,276 +197,298 @@ import UpdatePopup from '@/components/update-popup/update-popup.vue';
 import {getLastAppVersion, getAppVersionControlPage} from "@/api/app/appVersionControl";
 import {getMenuClickRank, reportMenuClick} from "@/api/system/menu/menu";
 
-export default {
-  components: {
-    UpdatePopup
-  },
-  data() {
-    return {
-      avatarSrc: '',
-      statusBarHeight: 0,
-      defaultAvatar,
-      user: {},
-      showUpdatePopup: false,
-      updateInfo: {},
-      overviewData: [
-        { label: '操作日志', value: 0 },
-        { label: 'IOT上报', value: 0 },
-        { label: '消息发送', value: 0 },
-        { label: '任务调度', value: 0 },
-      ],
-      quickActions: [],
-      defaultBgColor: '#607d8b',
-      versionList: [],
-      pageNum: 1,
-      pageSize: 5,
-      total: 0,
-      totalPage: 0,
-      loading: false,
-      touchStartX: 0,
-      touchEndX: 0,
-      swipeThreshold: 50,
-      currentVersion: {},
-      pageLocked: false,
-      pageScrollTop: 0,
-      lockedScrollTop: 0,
-    }
-  },
-  computed: {
-    greeting() {
-      const hour = new Date().getHours()
-      if (hour < 6) return '凌晨好'
-      if (hour < 9) return '早上好'
-      if (hour < 12) return '上午好'
-      if (hour < 14) return '中午好'
-      if (hour < 17) return '下午好'
-      if (hour < 19) return '傍晚好'
-      return '晚上好'
-    },
-    currentDate() {
-      const now = new Date()
-      const month = now.getMonth() + 1
-      const day = now.getDate()
-      const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-      return `${month}月${day}日 ${weekDays[now.getDay()]}`
-    }
-  },
-  onLoad() {
-    this.getAllLogCounts()
-    this.getVersionList()
-    this.handleToUpgrade()
-  },
-  async onShow() {
-    const systemInfo = uni.getSystemInfoSync()
-    this.statusBarHeight = systemInfo.statusBarHeight
-    await this.getUser()
-    this.getQuickActions()
-  },
-  onPullDownRefresh() {
-    this.refreshData();
-  },
-  onPageScroll(e) {
-    this.pageScrollTop = e.scrollTop
-  },
-  methods: {
-    handleTouchStart(e) {
-      this.touchStartX = e.changedTouches[0].clientX;
-    },
-    handleTouchEnd(e) {
-      this.touchEndX = e.changedTouches[0].clientX;
-      this.judgeSwipeDirection();
-    },
-    judgeSwipeDirection() {
-      const diffX = this.touchEndX - this.touchStartX;
-      if (diffX < -this.swipeThreshold && this.pageNum < this.totalPage) {
-        this.pageNum++;
-        this.getVersionList();
-      } else if (diffX > this.swipeThreshold && this.pageNum > 1) {
-        this.pageNum--;
-        this.getVersionList();
-      }
-    },
-    handlePopupTouch(e) {
-      e.stopPropagation();
-    },
-    // 弹窗打开时锁定页面滚动，避免滚动穿透；关闭后恢复原滚动位置
-    handleVersionPopupChange(e) {
-      if (e.show) {
-        this.lockedScrollTop = this.pageScrollTop
-        this.pageLocked = true
-      } else {
-        const scrollTop = this.lockedScrollTop
-        this.pageLocked = false
-        this.currentVersion = {}
-        this.$nextTick(() => {
-          uni.pageScrollTo({ scrollTop, duration: 0 })
-        })
-      }
-    },
-    formatNumber(value) {
-      if (value >= 10000) {
-        return (value / 10000).toFixed(1) + 'w'
-      }
-      if (value >= 1000) {
-        return (value / 1000).toFixed(1) + 'k'
-      }
-      return String(value)
-    },
-    async getQuickActions() {
-      const res = await getMenuClickRank();
-      if (res.code === 200 && res.data) {
-        this.quickActions = res.data.map((item, idx) => ({
-          name: item.menuName,
-          icon: item.icon,
-          bgColor: item.iconBgColor || this.defaultBgColor,
-          path: item.component,
-          menuId: item.menuId
-        }));
-      }
-    },
-    async getVersionList() {
-      if (this.loading) return
-      this.loading = true
-      try {
-        const systemInfo = uni.getSystemInfoSync();
-        const queryParams = {
-          pageNum: this.pageNum,
-          pageSize: this.pageSize,
-          appId: systemInfo.appId
-        }
-        const response = await getAppVersionControlPage(queryParams)
-        if (response.code === 200) {
-          this.versionList = response.data || [];
-          this.total = response.total || 0;
-          this.totalPage = Math.ceil(this.total / this.pageSize);
-        }
-      } catch (error) {
-        this.versionList = [];
-      } finally {
-        this.loading = false;
-        uni.stopPullDownRefresh();
-      }
-    },
-    async showVersionDetail(version) {
-      this.currentVersion = version;
-      this.$refs.versionPopup.open();
-    },
-    formatTime(timeStr) {
-      if (!timeStr) return '';
-      const date = new Date(timeStr);
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      const hour = String(date.getHours()).padStart(2, '0');
-      const minute = String(date.getMinutes()).padStart(2, '0');
-      return `${year}-${month}-${day} ${hour}:${minute}`;
-    },
-    formatUpdateLog(log) {
-      if (!log) return ['暂无更新日志'];
-      return log.split('\n').filter(line => line.trim());
-    },
-    closeVersionPopup() {
-      this.$refs.versionPopup.close();
-      this.currentVersion = {};
-    },
-    handleToUpgrade() {
-      // #ifdef APP-PLUS
-      const systemInfo = uni.getSystemInfoSync();
-      const requestObject = {
-        appId: systemInfo.appId,
-        version: systemInfo.appWgtVersion
-      };
-      try{
-        getLastAppVersion(requestObject).then(response => {
-          this.$modal.closeLoading();
-          if (response && response.data) {
-            this.updateInfo = response.data;
-            this.showUpdatePopup = true;
-          }
-        });
-      }catch(error){
-        this.$modal.closeLoading();
-      }
-      // #endif
-    },
-    async getAllLogCounts() {
-      try {
-        const [operLogRes, messageLogRes, jobLogRes,mqttRes] = await Promise.all([
-          getOperLogCount(),
-          getMessageLogCount(),
-          getJobLogCount(),
-          queryMqttTotalCount()
-        ]);
-        this.overviewData = [
-          { label: '操作日志', value: operLogRes.data || 0 },
-          { label: 'IOT上报', value: mqttRes.data || 0 },
-          { label: '消息发送', value: messageLogRes.data || 0 },
-          { label: '任务调度', value: jobLogRes.data || 0 }
-        ];
-      } catch (error) {
-        console.error('获取统计数据失败：', error);
-      }
-    },
-    refreshData(){
-      try {
-        this.pageNum = 1;
-        this.getVersionList();
-        this.getUser();
-        this.getAllLogCounts();
-        this.handleToUpgrade();
-        this.getQuickActions();
-        uni.stopPullDownRefresh();
-        this.$modal.msgSuccess("刷新成功");
-      }catch (error) {
-        uni.stopPullDownRefresh();
-        this.$modal.msgError("刷新失败");
-      }
-    },
-    handleToInfo() {
-      this.$tab.navigateTo('/pages/mine/info/index');
-    },
-    async getUser() {
-      await getUserProfile().then(response => {
-        if (response && response.data) {
-          this.user = response.data;
-          if (this.user.avatar) {
-            uni.getImageInfo({
-              src: this.user.avatar,
-              success: () => {
-                this.avatarSrc = this.user.avatar;
-              },
-              fail: () => {
-                this.avatarSrc = this.defaultAvatar;
-              }
-            });
-          } else {
-            this.avatarSrc = this.defaultAvatar;
-          }
-        }
-      }).catch(error => {
-        console.error('获取用户信息失败：', error);
-      });
-    },
-    async handleQuickAction(item) {
-      if (!item.path) {
-        return;
-      }
-      try {
-        await reportMenuClick(item);
-      } catch (error) {
-        console.error('菜单埋点上报失败:', error);
-      }
-      let url = item.path;
-      if (item.name) {
-        const separator = url.includes('?') ? '&' : '?';
-        url += `${separator}pageTitle=${encodeURIComponent(item.name)}`;
-      }
-      uni.navigateTo({
-        url: url
-      });
-    }
+const toast = useToast()
+
+const avatarSrc = ref('')
+const statusBarHeight = ref(0)
+const user = ref({})
+const showUpdatePopup = ref(false)
+const updateInfo = ref({})
+const overviewData = ref([
+  { label: '操作日志', value: 0 },
+  { label: 'IOT上报', value: 0 },
+  { label: '消息发送', value: 0 },
+  { label: '任务调度', value: 0 },
+])
+const quickActions = ref([])
+const defaultBgColor = '#607d8b'
+const versionList = ref([])
+const pageNum = ref(1)
+const pageSize = ref(5)
+const total = ref(0)
+const totalPage = ref(0)
+const loading = ref(false)
+const touchStartX = ref(0)
+const touchEndX = ref(0)
+const swipeThreshold = ref(50)
+const currentVersion = ref({})
+const pageLocked = ref(false)
+const pageScrollTop = ref(0)
+const lockedScrollTop = ref(0)
+const versionPopupVisible = ref(false)
+
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 6) return '凌晨好'
+  if (hour < 9) return '早上好'
+  if (hour < 12) return '上午好'
+  if (hour < 14) return '中午好'
+  if (hour < 17) return '下午好'
+  if (hour < 19) return '傍晚好'
+  return '晚上好'
+})
+
+const currentDate = computed(() => {
+  const now = new Date()
+  const month = now.getMonth() + 1
+  const day = now.getDate()
+  const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  return `${month}月${day}日 ${weekDays[now.getDay()]}`
+})
+
+// 后端图标可能携带 icon- 前缀，统一转成 iconfont 的类名后缀
+function toIconName(icon) {
+  return icon ? String(icon).replace(/^icon-/, '') : ''
+}
+
+function handleTouchStart(e) {
+  touchStartX.value = e.changedTouches[0].clientX;
+}
+
+function handleTouchEnd(e) {
+  touchEndX.value = e.changedTouches[0].clientX;
+  judgeSwipeDirection();
+}
+
+function judgeSwipeDirection() {
+  const diffX = touchEndX.value - touchStartX.value;
+  if (diffX < -swipeThreshold.value && pageNum.value < totalPage.value) {
+    pageNum.value++;
+    getVersionList();
+  } else if (diffX > swipeThreshold.value && pageNum.value > 1) {
+    pageNum.value--;
+    getVersionList();
   }
 }
+
+function handlePopupTouch(e) {
+  e.stopPropagation();
+}
+
+// 弹窗打开时锁定页面滚动，避免滚动穿透；关闭后恢复原滚动位置
+function handleVersionPopupChange(e) {
+  if (e.show) {
+    lockedScrollTop.value = pageScrollTop.value
+    pageLocked.value = true
+  } else {
+    const scrollTop = lockedScrollTop.value
+    pageLocked.value = false
+    currentVersion.value = {}
+    nextTick(() => {
+      uni.pageScrollTo({ scrollTop, duration: 0 })
+    })
+  }
+}
+
+watch(versionPopupVisible, (show) => {
+  handleVersionPopupChange({ show })
+})
+
+function formatNumber(value) {
+  if (value >= 10000) {
+    return (value / 10000).toFixed(1) + 'w'
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'k'
+  }
+  return String(value)
+}
+
+async function getQuickActions() {
+  const res = await getMenuClickRank();
+  if (res.code === 200 && res.data) {
+    quickActions.value = res.data.map((item, idx) => ({
+      name: item.menuName,
+      icon: item.icon,
+      bgColor: item.iconBgColor || defaultBgColor,
+      path: item.component,
+      menuId: item.menuId
+    }));
+  }
+}
+
+async function getVersionList() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const appBaseInfo = uni.getAppBaseInfo();
+    const queryParams = {
+      pageNum: pageNum.value,
+      pageSize: pageSize.value,
+      appId: appBaseInfo.appId
+    }
+    const response = await getAppVersionControlPage(queryParams)
+    if (response.code === 200) {
+      versionList.value = response.data || [];
+      total.value = response.total || 0;
+      totalPage.value = Math.ceil(total.value / pageSize.value);
+    }
+  } catch (error) {
+    versionList.value = [];
+  } finally {
+    loading.value = false;
+    uni.stopPullDownRefresh();
+  }
+}
+
+async function showVersionDetail(version) {
+  currentVersion.value = version;
+  versionPopupVisible.value = true;
+}
+
+function formatTime(timeStr) {
+  if (!timeStr) return '';
+  const date = new Date(timeStr);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${minute}`;
+}
+
+function formatUpdateLog(log) {
+  if (!log) return ['暂无更新日志'];
+  return log.split('\n').filter(line => line.trim());
+}
+
+function closeVersionPopup() {
+  versionPopupVisible.value = false;
+  currentVersion.value = {};
+}
+
+function handleToUpgrade() {
+  // #ifdef APP-PLUS
+  const appBaseInfo = uni.getAppBaseInfo();
+  const requestObject = {
+    appId: appBaseInfo.appId,
+    version: appBaseInfo.appWgtVersion
+  };
+  try{
+    getLastAppVersion(requestObject).then(response => {
+      toast.close();
+      if (response && response.data) {
+        updateInfo.value = response.data;
+        showUpdatePopup.value = true;
+      }
+    });
+  }catch(error){
+    toast.close();
+  }
+  // #endif
+}
+
+async function getAllLogCounts() {
+  try {
+    const [operLogRes, messageLogRes, jobLogRes,mqttRes] = await Promise.all([
+      getOperLogCount(),
+      getMessageLogCount(),
+      getJobLogCount(),
+      queryMqttTotalCount()
+    ]);
+    overviewData.value = [
+      { label: '操作日志', value: operLogRes.data || 0 },
+      { label: 'IOT上报', value: mqttRes.data || 0 },
+      { label: '消息发送', value: messageLogRes.data || 0 },
+      { label: '任务调度', value: jobLogRes.data || 0 }
+    ];
+  } catch (error) {
+    console.error('获取统计数据失败：', error);
+  }
+}
+
+function refreshData(){
+  try {
+    pageNum.value = 1;
+    getVersionList();
+    getUser();
+    getAllLogCounts();
+    handleToUpgrade();
+    getQuickActions();
+    uni.stopPullDownRefresh();
+    toast.success("刷新成功");
+  }catch (error) {
+    uni.stopPullDownRefresh();
+    toast.error("刷新失败");
+  }
+}
+
+function handleToInfo() {
+  tab.navigateTo('/pages/mine/info/index');
+}
+
+async function getUser() {
+  await getUserProfile().then(response => {
+    if (response && response.data) {
+      user.value = response.data;
+      if (user.value.avatar) {
+        uni.getImageInfo({
+          src: user.value.avatar,
+          success: () => {
+            avatarSrc.value = user.value.avatar;
+          },
+          fail: () => {
+            avatarSrc.value = defaultAvatar;
+          }
+        });
+      } else {
+        avatarSrc.value = defaultAvatar;
+      }
+    }
+  }).catch(error => {
+    console.error('获取用户信息失败：', error);
+  });
+}
+
+async function handleQuickAction(item) {
+  if (!item.path) {
+    return;
+  }
+  try {
+    await reportMenuClick(item);
+  } catch (error) {
+    console.error('菜单埋点上报失败:', error);
+  }
+  let url = item.path;
+  if (item.name) {
+    const separator = url.includes('?') ? '&' : '?';
+    url += `${separator}pageTitle=${encodeURIComponent(item.name)}`;
+  }
+  uni.navigateTo({
+    url: url
+  });
+}
+
+onLoad(() => {
+  getAllLogCounts()
+  getVersionList()
+  handleToUpgrade()
+})
+
+onShow(async () => {
+  const windowInfo = uni.getWindowInfo()
+  statusBarHeight.value = windowInfo.statusBarHeight
+  await getUser()
+  getQuickActions()
+})
+
+onPullDownRefresh(() => {
+  refreshData();
+})
+
+onPageScroll((e) => {
+  pageScrollTop.value = e.scrollTop
+})
 </script>
 
 <style lang="scss" scoped>
@@ -475,6 +503,10 @@ export default {
     left: 0;
     right: 0;
     overflow: hidden;
+  }
+
+  :deep(.home-icon) {
+    font-family: 'iconfont' !important;
   }
 
   .header {
@@ -1052,26 +1084,21 @@ export default {
       flex-shrink: 0;
       border-top: 2rpx solid #f5f6fa;
 
-      .close-btn {
+      :deep(.close-btn) {
         width: 100%;
         height: 88rpx;
         line-height: 88rpx;
-        padding: 0;
+        padding: 0 !important;
         margin: 0;
         border: none;
         border-radius: 24rpx;
-        background: linear-gradient(135deg, #7b8cf5 0%, #667eea 45%, #764ba2 100%);
-        color: #fff;
+        background: linear-gradient(135deg, #7b8cf5 0%, #667eea 45%, #764ba2 100%) !important;
+        color: #fff !important;
         font-size: 30rpx;
         font-weight: 600;
         letter-spacing: 4rpx;
         box-shadow: 0 12rpx 28rpx rgba(102, 126, 234, 0.32);
         transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-
-        /* 去掉小程序/uni 默认按钮边框 */
-        &::after {
-          border: none;
-        }
 
         &:active {
           transform: scale(0.97);

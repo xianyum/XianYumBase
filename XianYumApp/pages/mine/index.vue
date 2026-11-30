@@ -14,7 +14,7 @@
           </view>
         </view>
         <view class="scan-btn" @tap.stop="scanQRCode">
-          <uni-icons type="scan" size="22" color="#ffffff"></uni-icons>
+          <wd-icon name="scan" size="22" color="#ffffff" />
         </view>
       </view>
     </view>
@@ -25,31 +25,31 @@
       <view class="menu-item" hover-class="menu-item-hover" @tap="handleToEditInfo">
         <view class="menu-left">
           <view class="menu-icon-box icon-blue">
-            <uni-icons type="person-filled" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="user" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">编辑资料</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
 
       <view class="menu-item" hover-class="menu-item-hover" @tap="handleToPwd">
         <view class="menu-left">
           <view class="menu-icon-box icon-green">
-            <uni-icons type="locked-filled" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="lock" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">修改密码</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
 
       <view class="menu-item" hover-class="menu-item-hover" @tap="handleToThirdAuth">
         <view class="menu-left">
           <view class="menu-icon-box icon-orange">
-            <uni-icons type="link" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="link" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">三方授权</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
     </view>
 
@@ -59,31 +59,31 @@
       <view class="menu-item" hover-class="menu-item-hover" @tap="handleToSetting">
         <view class="menu-left">
           <view class="menu-icon-box icon-slate">
-            <uni-icons type="gear-filled" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="settings" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">应用设置</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
 
       <view class="menu-item" hover-class="menu-item-hover" @tap="shareApp">
         <view class="menu-left">
           <view class="menu-icon-box icon-cyan">
-            <uni-icons type="paperplane-filled" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="send" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">分享APP</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
 
       <view class="menu-item" hover-class="menu-item-hover" @tap="handleAbout">
         <view class="menu-left">
           <view class="menu-icon-box icon-red">
-            <uni-icons type="info-filled" size="20" color="#ffffff"></uni-icons>
+            <wd-icon name="info-circle" size="20" color="#ffffff" />
           </view>
           <text class="menu-name">关于我们</text>
         </view>
-        <uni-icons type="right" size="16" color="#c6ccd8"></uni-icons>
+        <wd-icon name="right" size="16" color="#c6ccd8" />
       </view>
     </view>
 
@@ -91,151 +91,172 @@
     <view class="logout-btn" hover-class="logout-hover" @tap="handleLogout">
       <text>退出登录</text>
     </view>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { useStore } from 'vuex'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
+import tab from '@/plugins/tab'
 import defaultAvatar from '@/static/images/profile.jpg'
 import { getUserProfile } from "@/api/system/user";
 import {confirmQrCode, scanQrCode} from "@/api/login";
 
-export default {
-  name: 'mine-page',
-  data() {
-    return {
-      user: {},
-      defaultAvatar,
-      avatarSrc: ''
-    }
-  },
-  onLoad() {
-    this.getUser()
-    uni.$on('refreshAvatar', this.getUser)
-  },
-  onUnload() {
-    // 页面卸载时解绑事件（关键！避免重复触发）
-    uni.$off('refreshAvatar', this.getUser)
-  },
-  methods: {
-    scanQRCode() {
-      uni.scanCode({
-        scanType: ['barCode', 'qrCode'],
-        success: (res) => {
-          const scanResult = res.result || '';
-          // 判断是否包含登录ticket
-          if (scanResult.includes('login?ticket=')) {
-            const ticket = this.extractTicket(scanResult);
-            this.showLoginConfirm(ticket);
-          } else {
-            // 原有逻辑：展示扫码结果
-            this.$modal.confirm(`码类型：${res.scanType}\n内容：${scanResult}`, '扫码结果', {
-              confirmText: '复制内容',
-              showCancel: true,
-              cancelText: '关闭'
-            }).then(() => {
-              uni.setClipboardData({
-                data: scanResult,
-                success: () => {
-                  this.$modal.msgSuccess('内容已复制');
-                }
-              })
-            });
-          }
-        },
-        fail: (err) => {
-          // 区分取消扫码和扫码失败
-          if (err.errMsg !== 'scanCode:fail cancel') {
-            this.$modal.msg('扫码失败，请重试');
-          }
-        }
-      })
-    },
-    // 提取ticket参数的辅助方法
-    extractTicket(url) {
-      if (!url) return '';
-      const regex = /ticket=([^&]*)/;
-      const match = url.match(regex);
-      return match ? match[1] : '';
-    },
-    // 展示确认登录弹窗
-    showLoginConfirm(ticket) {
-      const requestData = {
-        "ticket": ticket
+const store = useStore()
+const toast = useToast()
+const dialog = useDialog()
+
+const user = ref({})
+const avatarSrc = ref('')
+
+function scanQRCode() {
+  uni.scanCode({
+    scanType: ['barCode', 'qrCode'],
+    success: (res) => {
+      const scanResult = res.result || '';
+      // 判断是否包含登录ticket
+      if (scanResult.includes('login?ticket=')) {
+        const ticket = extractTicket(scanResult);
+        showLoginConfirm(ticket);
+      } else {
+        // 原有逻辑：展示扫码结果
+        dialog.confirm({
+          title: '扫码结果',
+          msg: `码类型：${res.scanType}\n内容：${scanResult}`,
+          confirmButtonText: '复制内容',
+          cancelButtonText: '关闭'
+        }).then(() => {
+          uni.setClipboardData({
+            data: scanResult,
+            success: () => {
+              toast.success('内容已复制');
+            }
+          })
+        }).catch(() => {});
       }
-      const userName = this.$store.getters.name || '当前用户';
-      scanQrCode(requestData).then((res) => {
-        this.$modal.confirm(`是否确认[${userName}]在PC端登录?`, "确认登录").then(() => {
-          // 点击确认登录后的逻辑
-          this.handleQrLogin(requestData);
-        })
-      });
     },
-    // 处理二维码登录逻辑
-    async handleQrLogin(requestData) {
-      confirmQrCode(requestData).then((res) => {
-        if (res.code === 200){
-          this.$modal.msgSuccess("登录成功")
-        }
-      })
-    },
-    handleToThirdAuth() {
-      this.$tab.navigateTo('/pages/mine/third/index')
-    },
-    shareApp() {
-      this.$tab.navigateTo('/pages/mine/share/index')
-    },
-    handleToAvatar() {
-      this.$tab.navigateTo('/pages/mine/avatar/index')
-    },
-    handleToEditInfo() {
-      this.$tab.navigateTo('/pages/mine/info/edit')
-    },
-    handleToInfo() {
-      this.$tab.navigateTo('/pages/mine/info/index')
-    },
-    handleToPwd() {
-      this.$tab.navigateTo('/pages/mine/pwd/index')
-    },
-    handleToSetting() {
-      this.$tab.navigateTo('/pages/mine/setting/index')
-    },
-    handleHelp() {
-      this.$tab.navigateTo('/pages/mine/help/index')
-    },
-    handleAbout() {
-      this.$tab.navigateTo('/pages/mine/about/index')
-    },
-    async getUser() {
-      getUserProfile().then(response => {
-        if (response && response.data) {
-          this.user = response.data;
-          if (this.user.avatar) {
-            uni.getImageInfo({
-              src: this.user.avatar,
-              success: (res) => {
-                this.avatarSrc = this.user.avatar;
-              },
-              fail: (err) => {
-                this.avatarSrc = this.defaultAvatar;
-              }
-            });
-          } else {
-            this.avatarSrc = this.defaultAvatar;
-          }
-        }
-      }).catch(error => {
-        console.error('获取用户信息失败：', error);
-      })
-    },
-    handleLogout() {
-      this.$modal.confirm('确定退出系统吗？').then(() => {
-        this.$store.dispatch('LogOut').then(() => {}).finally(() => {
-          this.$tab.reLaunch('/pages/index')
-        })
-      })
+    fail: (err) => {
+      // 区分取消扫码和扫码失败
+      if (err.errMsg !== 'scanCode:fail cancel') {
+        toast.show('扫码失败，请重试');
+      }
     }
-  }
+  })
 }
+
+// 提取ticket参数的辅助方法
+function extractTicket(url) {
+  if (!url) return '';
+  const regex = /ticket=([^&]*)/;
+  const match = url.match(regex);
+  return match ? match[1] : '';
+}
+
+// 展示确认登录弹窗
+function showLoginConfirm(ticket) {
+  const requestData = {
+    "ticket": ticket
+  }
+  const userName = store.getters.name || '当前用户';
+  scanQrCode(requestData).then((res) => {
+    dialog.confirm({ title: '确认登录', msg: `是否确认[${userName}]在PC端登录?` }).then(() => {
+      // 点击确认登录后的逻辑
+      handleQrLogin(requestData);
+    }).catch(() => {})
+  });
+}
+
+// 处理二维码登录逻辑
+async function handleQrLogin(requestData) {
+  confirmQrCode(requestData).then((res) => {
+    if (res.code === 200){
+      toast.success("登录成功")
+    }
+  })
+}
+
+function handleToThirdAuth() {
+  tab.navigateTo('/pages/mine/third/index')
+}
+
+function shareApp() {
+  tab.navigateTo('/pages/mine/share/index')
+}
+
+function handleToAvatar() {
+  tab.navigateTo('/pages/mine/avatar/index')
+}
+
+function handleToEditInfo() {
+  tab.navigateTo('/pages/mine/info/edit')
+}
+
+function handleToInfo() {
+  tab.navigateTo('/pages/mine/info/index')
+}
+
+function handleToPwd() {
+  tab.navigateTo('/pages/mine/pwd/index')
+}
+
+function handleToSetting() {
+  tab.navigateTo('/pages/mine/setting/index')
+}
+
+function handleHelp() {
+  tab.navigateTo('/pages/mine/help/index')
+}
+
+function handleAbout() {
+  tab.navigateTo('/pages/mine/about/index')
+}
+
+async function getUser() {
+  getUserProfile().then(response => {
+    if (response && response.data) {
+      user.value = response.data;
+      if (user.value.avatar) {
+        uni.getImageInfo({
+          src: user.value.avatar,
+          success: (res) => {
+            avatarSrc.value = user.value.avatar;
+          },
+          fail: (err) => {
+            avatarSrc.value = defaultAvatar;
+          }
+        });
+      } else {
+        avatarSrc.value = defaultAvatar;
+      }
+    }
+  }).catch(error => {
+    console.error('获取用户信息失败：', error);
+  })
+}
+
+function handleLogout() {
+  dialog.confirm({ msg: '确定退出系统吗？' }).then(() => {
+    store.dispatch('LogOut').then(() => {}).finally(() => {
+      tab.reLaunch('/pages/index')
+    })
+  })
+}
+
+onLoad((options) => {
+  getUser()
+  uni.$on('refreshAvatar', getUser)
+})
+
+onUnload(() => {
+  // 页面卸载时解绑事件（关键！避免重复触发）
+  uni.$off('refreshAvatar', getUser)
+})
 </script>
 
 <style lang="scss">

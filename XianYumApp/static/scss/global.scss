@@ -1,5 +1,33 @@
+/* 基础布局重置：全局 box-sizing 与图片默认规则，部分页面依赖 padding + 固定宽高，删除会变形 */
+view,
+scroll-view,
+swiper,
+button,
+input,
+textarea,
+label,
+navigator,
+image {
+  box-sizing: border-box;
+}
+
+image {
+  max-width: 100%;
+  display: inline-block;
+  position: relative;
+  z-index: 0;
+}
+
 .text-center {
 	text-align: center;
+}
+
+// 通用 image 性能优化：解决样式生效慢、闪烁问题
+image {
+  will-change: transform; // 告知浏览器提前优化transform属性
+  transform: translateZ(0); // 开启GPU硬件加速
+  backface-visibility: hidden; // 防止渲染闪烁
+  -webkit-backface-visibility: hidden; // 兼容webkit内核
 }
 
 .font-13 {

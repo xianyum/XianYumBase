@@ -12,19 +12,19 @@
         :show-location="false"
       ></map>
       <view class="map-loading" v-if="!mapReady">
-        <uni-icons type="spinner-cycle" size="24" color="#409eff"></uni-icons>
+        <wd-loading size="48rpx" color="#409eff" />
         <text class="loading-text">地图加载中...</text>
       </view>
       <view class="map-no-data" v-if="mapReady && !hasLocation">
         <view class="no-data-mask"></view>
         <view class="no-data-content">
-          <uni-icons type="info" size="40" color="#fff"></uni-icons>
+          <wd-icon name="info-circle" size="80rpx" color="#fff" />
           <text class="no-data-text">暂无位置数据</text>
         </view>
       </view>
       <view class="map-controls">
         <view class="control-btn" @tap="refreshData">
-          <uni-icons type="reload" size="18" color="#fff"></uni-icons>
+          <wd-icon name="refresh" size="36rpx" color="#fff" />
         </view>
       </view>
       <view class="status-badge" :class="statusClass">
@@ -52,28 +52,28 @@
         <view class="status-grid">
           <view class="status-item">
             <view class="status-icon temp">
-              <uni-icons type="fire" size="20" color="#fff"></uni-icons>
+              <wd-icon name="lightning-circle-fill" size="40rpx" color="#fff" />
             </view>
             <text class="status-value">{{ valOrDash(location.battTemp) }}°C</text>
             <text class="status-label">电池温度</text>
           </view>
           <view class="status-item">
             <view class="status-icon power">
-              <uni-icons type="heart" size="20" color="#fff"></uni-icons>
+              <wd-icon name="heart" size="40rpx" color="#fff" />
             </view>
             <text class="status-value">{{ valOrDash(location.power) }}</text>
             <text class="status-label">瞬时功率(kW)</text>
           </view>
           <view class="status-item">
             <view class="status-icon vehicle">
-              <uni-icons type="navigate" size="20" color="#fff"></uni-icons>
+              <wd-icon name="location" size="40rpx" color="#fff" />
             </view>
             <text class="status-value">{{ vehicleStatus }}</text>
             <text class="status-label">车辆状态</text>
           </view>
           <view class="status-item">
             <view class="status-icon odometer">
-              <uni-icons type="loop" size="20" color="#fff"></uni-icons>
+              <wd-icon name="loop" size="40rpx" color="#fff" />
             </view>
             <text class="status-value">{{ formatOdometer(location.odometer) }}</text>
             <text class="status-label">总里程(km)</text>
@@ -84,15 +84,15 @@
       <view class="info-card">
         <view class="card-title">位置信息</view>
         <view class="info-row">
-          <uni-icons type="clock" size="14" color="#409eff"></uni-icons>
+          <wd-icon name="time-line" size="28rpx" color="#409eff" />
           <text class="row-label">{{ formatDateTime(location.reportTime) }}</text>
         </view>
         <view class="info-row" v-if="location.formattedAddress">
-          <uni-icons type="location-filled" size="14" color="#67c23a"></uni-icons>
+          <wd-icon name="location" size="28rpx" color="#67c23a" />
           <text class="row-label address-text">{{ location.formattedAddress }}</text>
         </view>
         <view class="info-row" v-else>
-          <uni-icons type="location-filled" size="14" color="#c0c4cc"></uni-icons>
+          <wd-icon name="location" size="28rpx" color="#c0c4cc" />
           <text class="row-label">暂无位置信息</text>
         </view>
       </view>
@@ -121,149 +121,158 @@
 
       <view class="bottom-space"></view>
     </view>
+
+    <wd-toast />
   </view>
 </template>
 
-<script>
-import { getCurrentLocation } from "@/api/ev-drive/list";
+<script setup>
+import { ref, computed, getCurrentInstance } from 'vue'
+import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
+import { getCurrentLocation } from '@/api/ev-drive/list'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
-export default {
-  name: 'CurrentLocation',
-  data() {
-    return {
-      location: {},
-      mapReady: false,
-      mapCenter: { latitude: 34.24, longitude: 108.90 },
-      mapScale: 15,
-      isRefreshing: false
-    };
-  },
-  computed: {
-    hasLocation() {
-      return this.location.lat != null && this.location.lon != null;
-    },
-    markers() {
-      if (!this.hasLocation) return [];
-      return [{
-        id: 1,
-        latitude: Number(this.location.lat),
-        longitude: Number(this.location.lon),
-        width: 56,
-        height: 56,
-        iconPath: '/static/images/map/car.png',
-        rotate: this.location.heading || 0,
-        callout: {
-          content: '车辆当前位置',
-          color: '#fff',
-          fontSize: 12,
-          borderRadius: 8,
-          bgColor: '#409eff',
-          padding: 8,
-          display: 'ALWAYS'
-        }
-      }];
-    },
-    statusClass() {
-      if (this.location.isCharging === 1) return 'status-charging';
-      if (this.location.isParked === 1) return 'status-parked';
-      return 'status-driving';
-    },
-    statusText() {
-      if (this.location.isCharging === 1) return '充电中';
-      if (this.location.isParked === 1) return '已停车';
-      return '行驶中';
-    },
-    vehicleStatus() {
-      return this.location.isParked === 0 ? '行驶中' : '已驻车';
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+
+const location = ref({})
+const mapReady = ref(false)
+const mapCenter = ref({ latitude: 34.24, longitude: 108.90 })
+const mapScale = ref(15)
+const isRefreshing = ref(false)
+
+const hasLocation = computed(() => location.value.lat != null && location.value.lon != null)
+
+const markers = computed(() => {
+  if (!hasLocation.value) return []
+  return [{
+    id: 1,
+    latitude: Number(location.value.lat),
+    longitude: Number(location.value.lon),
+    width: 56,
+    height: 56,
+    iconPath: '/static/images/map/car.png',
+    rotate: location.value.heading || 0,
+    callout: {
+      content: '车辆当前位置',
+      color: '#fff',
+      fontSize: 12,
+      borderRadius: 8,
+      bgColor: '#409eff',
+      padding: 8,
+      display: 'ALWAYS'
     }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.loadData();
-  },
-  onShow() {
-    this.loadData();
-  },
-  onPullDownRefresh() {
-    this.loadData(false).finally(() => {
-      uni.stopPullDownRefresh();
-    });
-  },
-  methods: {
-    async loadData(showMask = true) {
-      try {
-        if (showMask) uni.showLoading({ title: '加载中...', mask: true });
-        const response = await getCurrentLocation();
-        if (response.code === 200) {
-          this.location = response.data || {};
-          this.initMap();
-        }
-      } catch (error) {
-        this.$modal.msg('加载位置信息失败');
-      } finally {
-        if (showMask) uni.hideLoading();
-      }
-    },
-    onRefresh() {
-      if (this.isRefreshing) return;
-      this.isRefreshing = true;
-      this.loadData().finally(() => {
-        setTimeout(() => {
-          this.isRefreshing = false;
-        }, 400);
-      });
-    },
-    initMap() {
-      this.mapReady = true;
-      if (this.hasLocation) {
-        this.mapCenter = {
-          latitude: Number(this.location.lat),
-          longitude: Number(this.location.lon)
-        };
-        this.$nextTick(() => {
-          setTimeout(() => {
-            const mapCtx = uni.createMapContext('locationMap', this);
-            mapCtx && mapCtx.moveToLocation({
-              latitude: Number(this.location.lat),
-              longitude: Number(this.location.lon)
-            });
-          }, 100);
-        });
-      }
-    },
-    refreshData() {
-      this.loadData();
-    },
-    formatDateTime(dateStr) {
-      if (!dateStr) return '--';
-      const d = new Date(dateStr);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const h = String(d.getHours()).padStart(2, '0');
-      const mi = String(d.getMinutes()).padStart(2, '0');
-      const s = String(d.getSeconds()).padStart(2, '0');
-      return `${y}-${m}-${day} ${h}:${mi}:${s}`;
-    },
-    formatOdometer(val) {
-      if (val == null) return '--';
-      return Number(val).toFixed(1);
-    },
-    getTireClass(val) {
-      if (val == null) return '';
-      if (val < 250) return 'tire-low';
-      if (val > 320) return 'tire-high';
-      return '';
-    },
-    valOrDash(val) {
-      if (val === null || val === undefined || val === '') return '--';
-      return val;
+  }]
+})
+
+const statusClass = computed(() => {
+  if (location.value.isCharging === 1) return 'status-charging'
+  if (location.value.isParked === 1) return 'status-parked'
+  return 'status-driving'
+})
+
+const statusText = computed(() => {
+  if (location.value.isCharging === 1) return '充电中'
+  if (location.value.isParked === 1) return '已停车'
+  return '行驶中'
+})
+
+const vehicleStatus = computed(() => (location.value.isParked === 0 ? '行驶中' : '已驻车'))
+
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '--'
+  const d = new Date(dateStr)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  const h = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  const s = String(d.getSeconds()).padStart(2, '0')
+  return `${y}-${m}-${day} ${h}:${mi}:${s}`
+}
+
+const formatOdometer = (val) => {
+  if (val == null) return '--'
+  return Number(val).toFixed(1)
+}
+
+const getTireClass = (val) => {
+  if (val == null) return ''
+  if (val < 250) return 'tire-low'
+  if (val > 320) return 'tire-high'
+  return ''
+}
+
+const valOrDash = (val) => {
+  if (val === null || val === undefined || val === '') return '--'
+  return val
+}
+
+const initMap = () => {
+  mapReady.value = true
+  if (hasLocation.value) {
+    mapCenter.value = {
+      latitude: Number(location.value.lat),
+      longitude: Number(location.value.lon)
     }
+    proxy.$nextTick(() => {
+      setTimeout(() => {
+        const mapCtx = uni.createMapContext('locationMap', proxy)
+        mapCtx && mapCtx.moveToLocation({
+          latitude: Number(location.value.lat),
+          longitude: Number(location.value.lon)
+        })
+      }, 100)
+    })
   }
-};
+}
+
+const loadData = async (showMask = true) => {
+  try {
+    if (showMask) toast.loading('加载中...')
+    const response = await getCurrentLocation()
+    if (response.code === 200) {
+      location.value = response.data || {}
+      initMap()
+    }
+  } catch (error) {
+    toast.info('加载位置信息失败')
+  } finally {
+    if (showMask) toast.close()
+  }
+}
+
+const onRefresh = () => {
+  if (isRefreshing.value) return
+  isRefreshing.value = true
+  loadData().finally(() => {
+    setTimeout(() => {
+      isRefreshing.value = false
+    }, 400)
+  })
+}
+
+const refreshData = () => {
+  loadData()
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  loadData()
+})
+
+onShow(() => {
+  loadData()
+})
+
+onPullDownRefresh(() => {
+  loadData(false).finally(() => {
+    uni.stopPullDownRefresh()
+  })
+})
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .location-page {
   min-height: 100vh;
   background-color: #f5f5f5;

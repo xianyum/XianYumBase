@@ -19,18 +19,22 @@
           <text class="content-body-version">v{{ updateInfo.version }}</text>
         </view>
 
-        <!-- 更新日志滚动区域 -->
+        <!-- 更新日志区域：内容少时自适应高度，内容多时滚动 -->
         <view class="body">
-          <scroll-view class="box-des-scroll" scroll-y="true">
-            <text class="box-des">
-              <text v-for="(item, index) in updateLogList" :key="index" class="log-item">• {{ item }}\n</text>
-            </text>
-          </scroll-view>
+          <view class="box-des" :style="{ height: logBoxHeight }">
+            <text v-for="(item, index) in updateLogList" :key="index" class="log-item">• {{ item }}</text>
+          </view>
         </view>
 
         <!-- 下载进度 -->
         <view class="progress-box flex-column" v-if="showProgress">
-          <progress class="progress" :percent="downloadProgress" activeColor="#3DA7FF" show-info stroke-width="10" />
+          <wd-progress
+              custom-class="progress"
+              :percentage="Math.round(downloadProgress)"
+              color="#3DA7FF"
+              :duration="0"
+              :percent-position="{ align: 'right', type: 'inner' }"
+          />
           <view style="width: 100%; font-size: 28rpx; display: flex; justify-content: space-around">
             <text>安装包下载中，请稍后</text>
             <text>({{ downloadedSize }}/{{ packageFileSize }}M)</text>
@@ -55,181 +59,201 @@
   </view>
 </template>
 
-<script>
-export default {
-  name: 'UpdatePopup',
-  props: {
-    updateInfo: {
-      type: Object,
-      required: true
-    },
-    showPopup: {
-      type: Boolean,
-      default: false
-    },
-    forceInstall: {
-      type: Boolean,
-      default: false
-    }
+<script setup>
+import { ref, computed } from 'vue'
+
+const props = defineProps({
+  updateInfo: {
+    type: Object,
+    required: true
   },
-  computed: {
-    // 是否强制更新
-    isForceUpdate() {
-      return this.updateInfo.isForceUpdate === 0;
-    },
-    // 格式化更新日志为数组
-    updateLogList() {
-      if (!this.updateInfo.updateLog) return ['优化体验，提升稳定性'];
-      // 将换行符分割成数组
-      return this.updateInfo.updateLog.split(/[\n\r]/).filter(item => item.trim());
-    }
+  showPopup: {
+    type: Boolean,
+    default: false
   },
-  data() {
-    return {
-      showProgress: false, // 是否显示下载进度
-      downloadProgress: 0, // 下载进度百分比
-      packageUrl: '', // 更新包下载地址
-      downloadedSize: 0, // 已下载大小
-      packageFileSize: 0 // 包总大小
-    };
-  },
-  methods: {
-    // 关闭弹窗
-    closePopup() {
-      this.$emit('close');
-    },
-    // 点击遮罩层（强制更新时不关闭）
-    handleMaskClick() {
-      if (!this.isForceUpdate) {
-        this.closePopup();
-      }
-    },
-    // 初始化下载地址
-    initPackageUrl() {
-      if (this.updateInfo.fileInfo && this.updateInfo.fileInfo.fileUrl) {
-        this.packageUrl = this.updateInfo.fileInfo.fileUrl;
-        return true;
+  forceInstall: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['close'])
+
+const showProgress = ref(false) // 是否显示下载进度
+const downloadProgress = ref(0) // 下载进度百分比
+const packageUrl = ref('') // 更新包下载地址
+const downloadedSize = ref(0) // 已下载大小
+const packageFileSize = ref(0) // 包总大小
+
+// 是否强制更新
+const isForceUpdate = computed(() => {
+  return props.updateInfo.isForceUpdate === 0;
+})
+
+// 格式化更新日志为数组
+const updateLogList = computed(() => {
+  if (!props.updateInfo.updateLog) return ['优化体验，提升稳定性'];
+  // 将换行符分割成数组
+  return props.updateInfo.updateLog.split(/[\n\r]/).filter(item => item.trim());
+})
+
+// 按日志行数动态计算日志区高度（超过上限后由 CSS max-height 接管并滚动）
+const LOG_LINE_HEIGHT = 34 // 与 .box-des 的 line-height 保持一致（rpx）
+const LOG_ITEM_GAP = 2 // 与 .log-item 的 margin-bottom 保持一致（rpx）
+const CHARS_PER_LINE = 20 // 24rpx 字号下每行大约可容纳的字符数
+
+const logBoxHeight = computed(() => {
+  const list = updateLogList.value
+  if (!list.length) return '0rpx'
+  // 长文本按每行字符数估算折行后的实际行数
+  const lineCount = list.reduce((total, item) => {
+    const len = Array.from(`• ${item}`).length
+    return total + Math.max(1, Math.ceil(len / CHARS_PER_LINE))
+  }, 0)
+  const height = lineCount * LOG_LINE_HEIGHT + (list.length - 1) * LOG_ITEM_GAP
+  return `${height}rpx`
+})
+
+// 关闭弹窗
+function closePopup() {
+  emit('close');
+}
+
+// 点击遮罩层（强制更新时不关闭）
+function handleMaskClick() {
+  if (!isForceUpdate.value) {
+    closePopup();
+  }
+}
+
+// 初始化下载地址
+function initPackageUrl() {
+  if (props.updateInfo.fileInfo && props.updateInfo.fileInfo.fileUrl) {
+    packageUrl.value = props.updateInfo.fileInfo.fileUrl;
+    return true;
+  } else {
+    uni.showToast({
+      title: '更新包地址为空',
+      icon: 'none'
+    });
+    return false;
+  }
+}
+
+// 开始更新
+function startUpdate() {
+  // 初始化下载地址
+  if (!initPackageUrl()) return;
+
+  // 显示进度条
+  showProgress.value = true;
+  downloadProgress.value = 0;
+
+  // 开始下载更新包
+  downloadPackage();
+}
+
+// 下载更新包
+function downloadPackage() {
+  const downloadTask = uni.downloadFile({
+    url: packageUrl.value,
+    success: (res) => {
+      showProgress.value = false;
+
+      if (res.statusCode === 200) {
+        // 下载成功，安装更新包
+        installPackage(res.tempFilePath);
       } else {
-        uni.showToast({
-          title: '更新包地址为空',
-          icon: 'none'
-        });
-        return false;
+        handleUpdateError('更新包下载失败');
       }
     },
-    // 开始更新
-    startUpdate() {
-      // 初始化下载地址
-      if (!this.initPackageUrl()) return;
+    fail: (err) => {
+      showProgress.value = false;
+      handleUpdateError(`下载失败：${err.errMsg}`);
+    }
+  });
 
-      // 显示进度条
-      this.showProgress = true;
-      this.downloadProgress = 0;
+  // 监听下载进度
+  downloadTask.onProgressUpdate((progress) => {
+    downloadProgress.value = progress.progress;
+    // 计算文件大小
+    downloadedSize.value = (progress.totalBytesWritten / Math.pow(1024, 2)).toFixed(2);
+    packageFileSize.value = (progress.totalBytesExpectedToWrite / Math.pow(1024, 2)).toFixed(2);
+  });
+}
 
-      // 开始下载更新包
-      this.downloadPackage();
-    },
-    // 下载更新包
-    downloadPackage() {
-      const downloadTask = uni.downloadFile({
-        url: this.packageUrl,
-        success: (res) => {
-          this.showProgress = false;
+// 安装更新包
+function installPackage(tempFilePath) {
+  uni.showLoading({
+    title: '安装中...',
+    mask: true
+  });
 
-          if (res.statusCode === 200) {
-            // 下载成功，安装更新包
-            this.installPackage(res.tempFilePath);
-          } else {
-            this.handleUpdateError('更新包下载失败');
+  const packageType = props.updateInfo.packageType;
+  const forceUpdate = isForceUpdate.value;
+  const installOptions = { force: props.forceInstall };
+
+  // WGT热更新包安装
+  if (packageType === 1) {
+    plus.runtime.install(
+        tempFilePath,
+        installOptions,
+        () => {
+          uni.hideLoading();
+          uni.showToast({
+            title: '重启中',
+            icon: 'success'
+          });
+          setTimeout(() => {
+            plus.runtime.restart();
+          }, 1500);
+        },
+        (err) => {
+          uni.hideLoading();
+          handleUpdateError(`安装失败：${err.message}`);
+        }
+    );
+  }
+  // APK整包安装
+  else if (packageType === 2) {
+    plus.runtime.install(
+        tempFilePath,
+        installOptions,
+        () => {
+          uni.hideLoading();
+          uni.showToast({
+            title: '安装包已准备好',
+            icon: 'success'
+          });
+          // 非强制更新：关闭弹窗
+          if (!forceUpdate) {
+            closePopup();
           }
         },
-        fail: (err) => {
-          this.showProgress = false;
-          this.handleUpdateError(`下载失败：${err.errMsg}`);
+        (err) => {
+          uni.hideLoading();
+          handleUpdateError(`安装失败：${err.message}`);
         }
-      });
-
-      // 监听下载进度
-      downloadTask.onProgressUpdate((progress) => {
-        this.downloadProgress = progress.progress;
-        // 计算文件大小
-        this.downloadedSize = (progress.totalBytesWritten / Math.pow(1024, 2)).toFixed(2);
-        this.packageFileSize = (progress.totalBytesExpectedToWrite / Math.pow(1024, 2)).toFixed(2);
-      });
-    },
-    // 安装更新包
-    installPackage(tempFilePath) {
-      uni.showLoading({
-        title: '安装中...',
-        mask: true
-      });
-
-      const packageType = this.updateInfo.packageType;
-      const isForceUpdate = this.isForceUpdate;
-      const installOptions = { force: this.forceInstall };
-
-      // WGT热更新包安装
-      if (packageType === 1) {
-        plus.runtime.install(
-            tempFilePath,
-            installOptions,
-            () => {
-              uni.hideLoading();
-              uni.showToast({
-                title: '重启中',
-                icon: 'success'
-              });
-              setTimeout(() => {
-                plus.runtime.restart();
-              }, 1500);
-            },
-            (err) => {
-              uni.hideLoading();
-              this.handleUpdateError(`安装失败：${err.message}`);
-            }
-        );
-      }
-      // APK整包安装
-      else if (packageType === 2) {
-        plus.runtime.install(
-            tempFilePath,
-            installOptions,
-            () => {
-              uni.hideLoading();
-              uni.showToast({
-                title: '安装包已准备好',
-                icon: 'success'
-              });
-              // 非强制更新：关闭弹窗
-              if (!isForceUpdate) {
-                this.closePopup();
-              }
-            },
-            (err) => {
-              uni.hideLoading();
-              this.handleUpdateError(`安装失败：${err.message}`);
-            }
-        );
-      }
-    },
-    // 处理更新错误
-    handleUpdateError(msg) {
-      uni.showModal({
-        title: '更新失败',
-        content: msg,
-        showCancel: !this.isForceUpdate,
-        confirmText: '重新更新',
-        success: (res) => {
-          if (res.confirm) {
-            this.startUpdate();
-          } else if (!this.isForceUpdate) {
-            this.closePopup();
-          }
-        }
-      });
-    }
+    );
   }
-};
+}
+
+// 处理更新错误
+function handleUpdateError(msg) {
+  uni.showModal({
+    title: '更新失败',
+    content: msg,
+    showCancel: !isForceUpdate.value,
+    confirmText: '重新更新',
+    success: (res) => {
+      if (res.confirm) {
+        startUpdate();
+      } else if (!isForceUpdate.value) {
+        closePopup();
+      }
+    }
+  });
+}
 </script>
 
 <style scoped>
@@ -329,21 +353,23 @@ page {
   margin-top: 20rpx;
 }
 
-.box-des-scroll {
+.box-des {
   box-sizing: border-box;
   padding: 0 10rpx;
-  height: 200rpx;
   text-align: left;
-}
-
-.box-des {
-  font-size: 26rpx;
-  color: #000000;
-  line-height: 48rpx;
+  max-height: 45vh; /* 兜底：超过屏幕安全高度时内部滚动 */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  font-size: 24rpx;
+  color: #333333;
+  line-height: 34rpx;
 }
 
 .log-item {
   display: block;
+  margin-bottom: 2rpx;
+  word-break: break-all;
+  white-space: pre-wrap;
 }
 
 /* 进度条区域 */
@@ -357,7 +383,7 @@ page {
   align-items: center;
 }
 
-.progress {
+:deep(.progress) {
   width: 90%;
   height: 40rpx;
 }

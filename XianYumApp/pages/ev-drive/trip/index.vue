@@ -2,15 +2,15 @@
   <view class="trip-list-page">
     <view class="top-bar">
       <view class="search-input-wrap" @tap="showFilter = true">
-        <uni-icons type="calendar" size="16" color="#909399"></uni-icons>
+        <wd-icon name="calendar-line" size="32rpx" color="#909399" />
         <text class="filter-display">{{ dateRangeText }}</text>
       </view>
       <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <uni-icons type="list" size="18" color="#606266"></uni-icons>
+        <wd-icon name="list" size="36rpx" color="#606266" />
       </view>
       <view class="summary-btn" :class="{ loading: summaryLoading }" @tap="handleSummary">
-        <uni-icons v-if="!summaryLoading" type="reload" size="16" color="#409eff"></uni-icons>
-        <uni-icons v-else type="spinner" size="16" color="#409eff"></uni-icons>
+        <wd-icon v-if="!summaryLoading" name="refresh" size="32rpx" color="#409eff" />
+        <wd-loading v-else size="32rpx" color="#409eff" />
         <text class="summary-text">同步</text>
       </view>
       <view class="filter-total" v-if="total > 0">
@@ -19,12 +19,17 @@
       </view>
     </view>
 
-    <view class="filter-drawer" v-if="showFilter" @tap="showFilter = false">
-      <view class="drawer-mask"></view>
-      <view class="drawer-content" @tap.stop="">
+    <wd-popup
+        v-model="showFilter"
+        position="bottom"
+        round
+        :z-index="2000"
+        custom-style="max-height: 75vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="drawer-content">
         <view class="drawer-header">
           <text class="drawer-title">筛选条件</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showFilter = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="filter-group">
@@ -45,7 +50,7 @@
           <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
     <view class="trip-content" v-if="state === 'loading'">
       <view class="skeleton-card" v-for="i in 4" :key="i">
@@ -76,7 +81,7 @@
               </view>
               <view class="consume-info">
                 <view class="consume-badge">
-                  <uni-icons type="bolt" size="12" color="#fa8c16"></uni-icons>
+                  <wd-icon name="lightning-circle-fill" size="24rpx" color="#fa8c16" />
                   <text class="consume-value">{{ item.consumeKwh }}</text>
                   <text class="consume-unit">kWh</text>
                 </view>
@@ -84,310 +89,328 @@
             </view>
             <view class="info-row">
               <view class="info-item">
-                <uni-icons type="clock" size="12" color="#999"></uni-icons>
+                <wd-icon name="time-line" size="24rpx" color="#999" />
                 <text class="info-text">{{ item.timeRange }}</text>
               </view>
               <view class="info-item">
-                <uni-icons type="loop" size="12" color="#999"></uni-icons>
+                <wd-icon name="loop" size="24rpx" color="#999" />
                 <text class="info-text">{{ item.durationText }}</text>
               </view>
               <view class="info-item">
-                <uni-icons type="heart" size="12" color="#999"></uni-icons>
+                <wd-icon name="heart" size="24rpx" color="#999" />
                 <text class="info-text">{{ item.avgSpeed }} km/h</text>
               </view>
             </view>
             <view class="device-row" v-if="item.deviceInfo">
-              <uni-icons type="location" size="12" color="#bbb"></uni-icons>
+              <wd-icon name="location" size="24rpx" color="#bbb" />
               <text class="device-text">{{ item.deviceInfo }}</text>
             </view>
           </view>
           <view class="card-arrow">
-            <uni-icons type="right" size="16" color="#ccc"></uni-icons>
+            <wd-icon name="right" size="32rpx" color="#ccc" />
           </view>
         </view>
       </view>
 
       <view class="load-more">
-        <uni-load-more :status="loadMoreStatus" :content-text="loadMoreText" />
+        <wd-loadmore
+            v-if="loadMoreStatus !== 'more'"
+            :state="loadmoreState"
+            loading-text="加载中..."
+            finished-text="— 没有更多了 —"
+        />
+        <view v-else class="load-more-tip">上拉加载更多</view>
       </view>
     </view>
 
-    <view v-else class="empty-box">
-      <image class="empty-image" src="https://a0ai.marscode.cn/api/ide/v1/text_to_image?prompt=empty%20trip%20list%20illustration%2C%20a%20car%20with%20dashed%20route%20line%20on%20minimalist%20background%2C%20flat%20design%2C%20blue%20and%20gray%20tones&image_size=square_hd"></image>
-      <text class="empty-title">暂无轨迹数据</text>
-      <text class="empty-desc">快去驾驶爱车，开启你的第一次旅程吧</text>
-    </view>
+    <wd-empty v-else custom-class="trip-empty" tip="暂无轨迹数据">
+      <template #bottom>
+        <text class="empty-desc">快去驾驶爱车，开启你的第一次旅程吧</text>
+      </template>
+    </wd-empty>
+
+    <wd-toast />
   </view>
 </template>
 
-<script>
-import { getTripPage, tripSummary } from "@/api/ev-drive/list";
+<script setup>
+import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { getTripPage, tripSummary } from '@/api/ev-drive/list'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
-const DEFAULT_DATE_FILTER_TYPE = 'all';
+const DEFAULT_DATE_FILTER_TYPE = 'all'
 
 const DATE_FILTER_OPTIONS = [
   { value: 'all', label: '全部' },
   { value: 'yesterday', label: '昨天' },
   { value: 'lastWeek', label: '上一周' },
   { value: 'lastMonth', label: '上一月' }
-];
+]
 
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export default {
-  name: 'TripList',
-  data() {
-    return {
-      state: 'loading',
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        params: {
-          beginTime: undefined,
-          endTime: undefined
-        }
-      },
-      dateFilterType: DEFAULT_DATE_FILTER_TYPE,
-      pendingDateFilterType: DEFAULT_DATE_FILTER_TYPE,
-      dateRangeText: '全部',
-      tripList: [],
-      loading: false,
-      hasMore: true,
-      total: 0,
-      loadMoreStatus: 'more',
-      loadMoreText: {
-        contentdown: '上拉加载更多',
-        contentrefresh: '加载中...',
-        contentnomore: '— 没有更多了 —'
-      },
-      dateOptions: DATE_FILTER_OPTIONS,
-      showFilter: false,
-      summaryLoading: false
-    };
-  },
-  computed: {
-    groupedTrips() {
-      const map = new Map();
-      for (const item of this.tripList) {
-        const date = this._formatDate(item.tripStartTime);
-        if (!map.has(date)) {
-          map.set(date, []);
-        }
-        map.get(date).push(this._processItem(item));
-      }
-      const groups = [];
-      map.forEach((trips, date) => {
-        groups.push({
-          date,
-          weekday: this._getWeekday(trips[0].startTime || date),
-          trips
-        });
-      });
-      return groups;
-    },
-    hasFilter() {
-      return this.dateFilterType !== DEFAULT_DATE_FILTER_TYPE;
-    }
-  },
-  watch: {
-    showFilter(val) {
-      if (val) {
-        this.pendingDateFilterType = this.dateFilterType;
-      }
-    }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle || '全部轨迹')
-    this._resolveAndApplyDateRange(DEFAULT_DATE_FILTER_TYPE);
-    this._getTripList('init');
-  },
-  onPullDownRefresh() {
-    this._refresh();
-  },
-  onReachBottom() {
-    if (this.hasMore && !this.loading) {
-      this.queryParams.pageNum++;
-      this._getTripList('more');
-    }
-  },
-  methods: {
-    handleFilterConfirm() {
-      this.showFilter = false;
-      if (this.pendingDateFilterType !== this.dateFilterType) {
-        this._resolveAndApplyDateRange(this.pendingDateFilterType);
-        this._refresh();
-      }
-    },
-    resetQuery() {
-      this.pendingDateFilterType = DEFAULT_DATE_FILTER_TYPE;
-      this._resolveAndApplyDateRange(DEFAULT_DATE_FILTER_TYPE);
-      this.showFilter = false;
-      this._refresh();
-    },
-    _resolveAndApplyDateRange(type) {
-      this.dateFilterType = type;
-      const { begin, end, text } = this._resolveDateRange(type);
-      this.queryParams.params.beginTime = begin;
-      this.queryParams.params.endTime = end;
-      this.dateRangeText = text;
-    },
-    _resolveDateRange(type) {
-      const now = new Date();
-      const _setDayStart = (d) => { d.setHours(0, 0, 0, 0); return d; };
-      const _setDayEnd = (d) => { d.setHours(23, 59, 59, 999); return d; };
+const { proxy } = getCurrentInstance()
+const toast = useToast()
 
-      switch (type) {
-        case 'yesterday': {
-          const y = new Date(now);
-          y.setDate(y.getDate() - 1);
-          return {
-            begin: this._formatDateTime(_setDayStart(new Date(y)), true),
-            end: this._formatDateTime(_setDayEnd(new Date(y)), false),
-            text: '昨天'
-          };
-        }
-        case 'lastWeek': {
-          const dow = now.getDay();
-          const offsetToMonday = dow === 0 ? -6 : 1 - dow;
-          const lastMonday = new Date(now);
-          lastMonday.setDate(lastMonday.getDate() + offsetToMonday - 7);
-          const lastSunday = new Date(lastMonday);
-          lastSunday.setDate(lastSunday.getDate() + 6);
-          return {
-            begin: this._formatDateTime(_setDayStart(new Date(lastMonday)), true),
-            end: this._formatDateTime(_setDayEnd(new Date(lastSunday)), false),
-            text: '上一周'
-          };
-        }
-        case 'lastMonth': {
-          const lmStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-          const lmEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-          return {
-            begin: this._formatDateTime(_setDayStart(lmStart), true),
-            end: this._formatDateTime(_setDayEnd(lmEnd), false),
-            text: '上一月'
-          };
-        }
-        default:
-          return { begin: undefined, end: undefined, text: '全部' };
-      }
-    },
-    _processItem(item) {
-      const startOdo = item.startOdometer || 0;
-      const endOdo = item.endOdometer || 0;
-      const distance = (endOdo - startOdo).toFixed(1);
-      const durationMs = this._durationMs(item.tripStartTime, item.tripEndTime);
-      const avgSpeed = durationMs > 0
-        ? Math.round(parseFloat(distance) / (durationMs / 3600000))
-        : 0;
-
-      return {
-        ...item,
-        distanceKm: distance,
-        consumeKwh: (item.tripConsumeKwh != null ? item.tripConsumeKwh : item.consumeKwh) || 0,
-        timeRange: `${this._formatTime(item.tripStartTime)}-${this._formatTime(item.tripEndTime)}`,
-        durationText: this._formatDuration(durationMs),
-        avgSpeed,
-        deviceInfo: this._stripProvince(item.endAddress)
-      };
-    },
-    _formatDate(dateStr) {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      return `${d.getFullYear()}.${this._pad(d.getMonth() + 1)}.${this._pad(d.getDate())}`;
-    },
-    _formatTime(dateStr) {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      return `${this._pad(d.getHours())}:${this._pad(d.getMinutes())}`;
-    },
-    _formatDuration(ms) {
-      if (ms <= 0) return '00:00:00';
-      const h = Math.floor(ms / 3600000);
-      const m = Math.floor((ms % 3600000) / 60000);
-      const s = Math.floor((ms % 60000) / 1000);
-      return `${this._pad(h)}:${this._pad(m)}:${this._pad(s)}`;
-    },
-    _durationMs(start, end) {
-      if (!start || !end) return 0;
-      return new Date(end.replace('T', ' ')).getTime() - new Date(start.replace('T', ' ')).getTime();
-    },
-    _getWeekday(dateStr) {
-      if (!dateStr) return '';
-      return WEEKDAYS[new Date(dateStr).getDay()];
-    },
-    _pad(n) {
-      return String(n).padStart(2, '0');
-    },
-    _stripProvince(address) {
-      return address ? address.replace(/^[\u4e00-\u9fa5]+?省/, '') : '';
-    },
-    _formatDateTime(date, isStart) {
-      const y = date.getFullYear();
-      const m = this._pad(date.getMonth() + 1);
-      const d = this._pad(date.getDate());
-      return isStart ? `${y}-${m}-${d} 00:00:00` : `${y}-${m}-${d} 23:59:59`;
-    },
-
-    async _getTripList(type) {
-      if (this.loading) return;
-      this.loading = true;
-      if (type === 'init') this.state = 'loading';
-      try {
-        const response = await getTripPage(this.queryParams);
-        if (response.code === 200) {
-          const list = response.data || [];
-          this.tripList = (type === 'more')
-            ? [...this.tripList, ...list]
-            : list;
-          this.total = response.total || 0;
-          this.hasMore = this.tripList.length < this.total;
-          this.loadMoreStatus = this.hasMore ? 'more' : 'noMore';
-        } else {
-          this.loadMoreStatus = 'more';
-        }
-      } catch (error) {
-        this.loadMoreStatus = 'more';
-        this.$modal.msg('获取轨迹数据失败');
-      } finally {
-        this.loading = false;
-        this.state = 'loaded';
-        if (type === 'refresh') uni.stopPullDownRefresh();
-      }
-    },
-    _refresh() {
-      this.queryParams.pageNum = 1;
-      this.tripList = [];
-      this.hasMore = true;
-      this.loadMoreStatus = 'more';
-      this._getTripList('refresh');
-    },
-
-    goToDetail(item) {
-      uni.navigateTo({
-        url: `/pages/ev-drive/trip/detail?id=${item.id}`
-      });
-    },
-
-    async handleSummary() {
-      if (this.summaryLoading) return;
-      this.summaryLoading = true;
-      try {
-        const response = await tripSummary();
-        if (response.code === 200) {
-          this.$modal.msgSuccess('执行成功');
-          this._refresh();
-        } else {
-          this.$modal.msg(response.msg || '执行失败');
-        }
-      } catch (error) {
-        this.$modal.msg('网络异常，请稍后重试');
-      } finally {
-        this.summaryLoading = false;
-      }
-    }
+const state = ref('loading')
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  params: {
+    beginTime: undefined,
+    endTime: undefined
   }
-};
+})
+const dateFilterType = ref(DEFAULT_DATE_FILTER_TYPE)
+const pendingDateFilterType = ref(DEFAULT_DATE_FILTER_TYPE)
+const dateRangeText = ref('全部')
+const tripList = ref([])
+const loading = ref(false)
+const hasMore = ref(true)
+const total = ref(0)
+const loadMoreStatus = ref('more')
+const dateOptions = ref(DATE_FILTER_OPTIONS)
+const showFilter = ref(false)
+const summaryLoading = ref(false)
+
+const loadmoreState = computed(() => {
+  if (loadMoreStatus.value === 'noMore') return 'finished'
+  if (loadMoreStatus.value === 'loading') return 'loading'
+  return ''
+})
+
+const groupedTrips = computed(() => {
+  const map = new Map()
+  for (const item of tripList.value) {
+    const date = formatDate(item.tripStartTime)
+    if (!map.has(date)) {
+      map.set(date, [])
+    }
+    map.get(date).push(processItem(item))
+  }
+  const groups = []
+  map.forEach((trips, date) => {
+    groups.push({
+      date,
+      weekday: getWeekday(trips[0].startTime || date),
+      trips
+    })
+  })
+  return groups
+})
+
+const hasFilter = computed(() => dateFilterType.value !== DEFAULT_DATE_FILTER_TYPE)
+
+watch(showFilter, (val) => {
+  if (val) {
+    pendingDateFilterType.value = dateFilterType.value
+  }
+})
+
+const pad = (n) => String(n).padStart(2, '0')
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
+}
+
+const formatTimeOnly = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const formatDuration = (ms) => {
+  if (ms <= 0) return '00:00:00'
+  const h = Math.floor(ms / 3600000)
+  const m = Math.floor((ms % 3600000) / 60000)
+  const s = Math.floor((ms % 60000) / 1000)
+  return `${pad(h)}:${pad(m)}:${pad(s)}`
+}
+
+const durationMs = (start, end) => {
+  if (!start || !end) return 0
+  return new Date(end.replace('T', ' ')).getTime() - new Date(start.replace('T', ' ')).getTime()
+}
+
+const getWeekday = (dateStr) => {
+  if (!dateStr) return ''
+  return WEEKDAYS[new Date(dateStr).getDay()]
+}
+
+const stripProvince = (address) => {
+  return address ? address.replace(/^[\u4e00-\u9fa5]+?省/, '') : ''
+}
+
+const formatDateTime = (date, isStart) => {
+  const y = date.getFullYear()
+  const m = pad(date.getMonth() + 1)
+  const d = pad(date.getDate())
+  return isStart ? `${y}-${m}-${d} 00:00:00` : `${y}-${m}-${d} 23:59:59`
+}
+
+const processItem = (item) => {
+  const startOdo = item.startOdometer || 0
+  const endOdo = item.endOdometer || 0
+  const distance = (endOdo - startOdo).toFixed(1)
+  const dMs = durationMs(item.tripStartTime, item.tripEndTime)
+  const avgSpeed = dMs > 0
+    ? Math.round(parseFloat(distance) / (dMs / 3600000))
+    : 0
+
+  return {
+    ...item,
+    distanceKm: distance,
+    consumeKwh: (item.tripConsumeKwh != null ? item.tripConsumeKwh : item.consumeKwh) || 0,
+    timeRange: `${formatTimeOnly(item.tripStartTime)}-${formatTimeOnly(item.tripEndTime)}`,
+    durationText: formatDuration(dMs),
+    avgSpeed,
+    deviceInfo: stripProvince(item.endAddress)
+  }
+}
+
+const resolveDateRange = (type) => {
+  const now = new Date()
+  const setDayStart = (d) => { d.setHours(0, 0, 0, 0); return d }
+  const setDayEnd = (d) => { d.setHours(23, 59, 59, 999); return d }
+
+  switch (type) {
+    case 'yesterday': {
+      const y = new Date(now)
+      y.setDate(y.getDate() - 1)
+      return {
+        begin: formatDateTime(setDayStart(new Date(y)), true),
+        end: formatDateTime(setDayEnd(new Date(y)), false),
+        text: '昨天'
+      }
+    }
+    case 'lastWeek': {
+      const dow = now.getDay()
+      const offsetToMonday = dow === 0 ? -6 : 1 - dow
+      const lastMonday = new Date(now)
+      lastMonday.setDate(lastMonday.getDate() + offsetToMonday - 7)
+      const lastSunday = new Date(lastMonday)
+      lastSunday.setDate(lastSunday.getDate() + 6)
+      return {
+        begin: formatDateTime(setDayStart(new Date(lastMonday)), true),
+        end: formatDateTime(setDayEnd(new Date(lastSunday)), false),
+        text: '上一周'
+      }
+    }
+    case 'lastMonth': {
+      const lmStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const lmEnd = new Date(now.getFullYear(), now.getMonth(), 0)
+      return {
+        begin: formatDateTime(setDayStart(lmStart), true),
+        end: formatDateTime(setDayEnd(lmEnd), false),
+        text: '上一月'
+      }
+    }
+    default:
+      return { begin: undefined, end: undefined, text: '全部' }
+  }
+}
+
+const resolveAndApplyDateRange = (type) => {
+  dateFilterType.value = type
+  const { begin, end, text } = resolveDateRange(type)
+  queryParams.params.beginTime = begin
+  queryParams.params.endTime = end
+  dateRangeText.value = text
+}
+
+const handleFilterConfirm = () => {
+  showFilter.value = false
+  if (pendingDateFilterType.value !== dateFilterType.value) {
+    resolveAndApplyDateRange(pendingDateFilterType.value)
+    refresh()
+  }
+}
+
+const resetQuery = () => {
+  pendingDateFilterType.value = DEFAULT_DATE_FILTER_TYPE
+  resolveAndApplyDateRange(DEFAULT_DATE_FILTER_TYPE)
+  showFilter.value = false
+  refresh()
+}
+
+const getTripList = async (type) => {
+  if (loading.value) return
+  loading.value = true
+  if (type === 'init') state.value = 'loading'
+  try {
+    const response = await getTripPage(queryParams)
+    if (response.code === 200) {
+      const listData = response.data || []
+      tripList.value = (type === 'more')
+        ? [...tripList.value, ...listData]
+        : listData
+      total.value = response.total || 0
+      hasMore.value = tripList.value.length < total.value
+      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
+    } else {
+      loadMoreStatus.value = 'more'
+    }
+  } catch (error) {
+    loadMoreStatus.value = 'more'
+    toast.info('获取轨迹数据失败')
+  } finally {
+    loading.value = false
+    state.value = 'loaded'
+    if (type === 'refresh') uni.stopPullDownRefresh()
+  }
+}
+
+const refresh = () => {
+  queryParams.pageNum = 1
+  tripList.value = []
+  hasMore.value = true
+  loadMoreStatus.value = 'more'
+  getTripList('refresh')
+}
+
+const goToDetail = (item) => {
+  uni.navigateTo({
+    url: `/pages/ev-drive/trip/detail?id=${item.id}`
+  })
+}
+
+const handleSummary = async () => {
+  if (summaryLoading.value) return
+  summaryLoading.value = true
+  try {
+    const response = await tripSummary()
+    if (response.code === 200) {
+      toast.success('执行成功')
+      refresh()
+    } else {
+      toast.info(response.msg || '执行失败')
+    }
+  } catch (error) {
+    toast.info('网络异常，请稍后重试')
+  } finally {
+    summaryLoading.value = false
+  }
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle || '全部轨迹')
+  resolveAndApplyDateRange(DEFAULT_DATE_FILTER_TYPE)
+  getTripList('init')
+})
+
+onPullDownRefresh(() => {
+  refresh()
+})
+
+onReachBottom(() => {
+  if (hasMore.value && !loading.value) {
+    queryParams.pageNum++
+    getTripList('more')
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -517,126 +540,101 @@ $color-border: #ebeef5;
   }
 }
 
-.filter-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2000;
+.drawer-content {
+  display: flex;
+  flex-direction: column;
+  background-color: $bg-card;
 
-  .drawer-mask {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.45);
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32rpx;
+    border-bottom: 1rpx solid $color-border;
+    flex-shrink: 0;
+
+    .drawer-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: $text-primary;
+    }
   }
 
-  .drawer-content {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: $bg-card;
-    border-radius: 24rpx 24rpx 0 0;
-    display: flex;
-    flex-direction: column;
-    max-height: 75vh;
+  .drawer-body {
+    max-height: 55vh;
+    padding: 24rpx 32rpx;
 
-    .drawer-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 32rpx;
-      border-bottom: 1rpx solid $color-border;
-      flex-shrink: 0;
+    .filter-group {
+      margin-bottom: 32rpx;
 
-      .drawer-title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $text-primary;
+      &:last-child {
+        margin-bottom: 0;
       }
-    }
 
-    .drawer-body {
-      flex: 1;
-      height: 0;
-      padding: 24rpx 32rpx;
-
-      .filter-group {
-        margin-bottom: 32rpx;
-
-        &:last-child {
-          margin-bottom: 0;
-        }
-
-        .filter-label {
-          font-size: 28rpx;
-          color: $text-secondary;
-          margin-bottom: 20rpx;
-        }
-
-        .chip-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 16rpx;
-
-          .chip {
-            padding: 14rpx 32rpx;
-            background-color: #f5f7fa;
-            border-radius: 8rpx;
-            font-size: 26rpx;
-            color: $text-secondary;
-            transition: all 0.2s;
-
-            &.active {
-              background-color: rgba($primary, 0.1);
-              color: $primary;
-              border: 1rpx solid $primary;
-            }
-
-            &:active {
-              opacity: 0.7;
-            }
-          }
-        }
+      .filter-label {
+        font-size: 28rpx;
+        color: $text-secondary;
+        margin-bottom: 20rpx;
       }
-    }
 
-    .drawer-footer {
-      display: flex;
-      gap: 24rpx;
-      padding: 24rpx 32rpx;
-      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-      border-top: 1rpx solid $color-border;
-      flex-shrink: 0;
+      .chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16rpx;
 
-      .drawer-btn {
-        flex: 1;
-        height: 84rpx;
-        line-height: 84rpx;
-        text-align: center;
-        border-radius: 12rpx;
-        font-size: 30rpx;
-
-        &.reset {
+        .chip {
+          padding: 14rpx 32rpx;
           background-color: #f5f7fa;
+          border-radius: 8rpx;
+          font-size: 26rpx;
           color: $text-secondary;
+          transition: all 0.2s;
+
+          &.active {
+            background-color: rgba($primary, 0.1);
+            color: $primary;
+            border: 1rpx solid $primary;
+          }
 
           &:active {
-            background-color: #e9e9eb;
+            opacity: 0.7;
           }
         }
+      }
+    }
+  }
 
-        &.confirm {
-          background-color: $primary;
-          color: #fff;
+  .drawer-footer {
+    display: flex;
+    gap: 24rpx;
+    padding: 24rpx 32rpx;
+    padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+    border-top: 1rpx solid $color-border;
+    flex-shrink: 0;
 
-          &:active {
-            background-color: darken($primary, 5%);
-          }
+    .drawer-btn {
+      flex: 1;
+      height: 84rpx;
+      line-height: 84rpx;
+      text-align: center;
+      border-radius: 12rpx;
+      font-size: 30rpx;
+
+      &.reset {
+        background-color: #f5f7fa;
+        color: $text-secondary;
+
+        &:active {
+          background-color: #e9e9eb;
+        }
+      }
+
+      &.confirm {
+        background-color: $primary;
+        color: #fff;
+
+        &:active {
+          background-color: darken($primary, 5%);
         }
       }
     }
@@ -831,22 +829,30 @@ $color-border: #ebeef5;
 
 .load-more {
   padding: 40rpx 0;
+
+  .load-more-tip {
+    text-align: center;
+    font-size: 24rpx;
+    color: $text-tertiary;
+  }
 }
 
-.empty-box {
+:deep(.trip-empty) {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 160rpx 60rpx;
 
-  .empty-image {
-    width: 280rpx;
-    height: 280rpx;
+  .wd-empty__icon {
+    font-size: 120rpx;
+    color: #c7d2e5;
+    width: auto;
+    height: auto;
     margin-bottom: 32rpx;
   }
 
-  .empty-title {
+  .wd-empty__text {
     font-size: 32rpx;
     color: $text-primary;
     font-weight: 600;

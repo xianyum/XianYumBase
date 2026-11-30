@@ -2,44 +2,49 @@
   <view class="apikey-container">
     <view class="top-bar">
       <view class="search-input-wrap">
-        <uni-icons type="search" size="16" color="#909399"></uni-icons>
-        <input
+        <wd-icon name="search-line" size="32rpx" color="#909399" />
+        <wd-input
             v-model="queryParams.title"
-            type="text"
+            custom-class="search-inner"
             placeholder="搜索名称"
             confirm-type="search"
             @confirm="handleQuery"
         />
-        <uni-icons
+        <wd-icon
             v-if="queryParams.title"
-            type="clear"
-            size="14"
+            name="close-circle"
+            size="28rpx"
             color="#c0c4cc"
-            @tap="queryParams.title = ''; handleQuery()"
-        ></uni-icons>
+            @click="clearTitle"
+        />
       </view>
       <view class="add-btn" v-if="checkPermi(['system:apiKey:save'])" @tap="handleAdd">
-        <uni-icons type="plusempty" size="18" color="#67c23a"></uni-icons>
+        <wd-icon name="plus" size="36rpx" color="#67c23a" />
       </view>
       <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <uni-icons type="list" size="18" color="#606266"></uni-icons>
+        <wd-icon name="list" size="36rpx" color="#606266" />
       </view>
     </view>
 
-    <view class="filter-drawer" v-if="showFilter" @tap="showFilter = false">
-      <view class="drawer-mask"></view>
-      <view class="drawer-content" @tap.stop="">
+    <wd-popup
+        v-model="showFilter"
+        position="bottom"
+        round
+        :z-index="2000"
+        custom-style="max-height: 75vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="drawer-content">
         <view class="drawer-header">
           <text class="drawer-title">筛选条件</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showFilter = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="filter-group">
             <view class="filter-label">ApiKey</view>
             <view class="filter-input-wrap">
-              <input
+              <wd-input
                   v-model="queryParams.apiKey"
-                  type="text"
+                  custom-class="filter-inner"
                   placeholder="请输入完整 ApiKey"
               />
             </view>
@@ -70,7 +75,7 @@
           <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
     <view class="apikey-list" v-if="apiKeyList.length > 0">
       <view v-for="item in apiKeyList" :key="item.id" class="apikey-item" @tap="handleView(item)">
@@ -85,17 +90,19 @@
               <text class="badge-label">总</text>
               <text class="badge-value">{{ formatCount(item.totalRequestCount) }}</text>
             </view>
-            <view class="status-tag" :class="item.isValid ? 'status-success' : 'status-danger'">
-              {{ item.isValid ? '生效' : '禁用' }}
-            </view>
+            <wd-tag
+                custom-class="status-tag"
+                :type="item.isValid ? 'success' : 'danger'"
+                variant="light"
+            >{{ item.isValid ? '生效' : '禁用' }}</wd-tag>
             <view
                 v-if="checkPermi(['system:apiKey:update']) || checkPermi(['system:apiKey:delete'])"
                 class="more-btn"
                 @tap.stop="openActionMenu(item)"
             >
-              <uni-icons type="more-filled" size="18" color="#909399"></uni-icons>
+              <wd-icon name="more-vertical" size="36rpx" color="#909399" />
             </view>
-            <uni-icons v-else type="right" size="14" color="#c0c4cc"></uni-icons>
+            <wd-icon v-else name="right" size="28rpx" color="#c0c4cc" />
           </view>
         </view>
 
@@ -109,10 +116,19 @@
           <view class="meta-row">
             <text class="label">授权范围</text>
             <view class="value scope-wrap">
-              <text v-for="scope in getVisibleScopes(item.scopes)" :key="scope" class="scope-tag">{{ scope }}</text>
-              <text v-if="getMoreScopeCount(item.scopes) > 0" class="scope-more">
-                +{{ getMoreScopeCount(item.scopes) }}
-              </text>
+              <wd-tag
+                  v-for="scope in getVisibleScopes(item.scopes)"
+                  :key="scope"
+                  custom-class="scope-tag"
+                  type="primary"
+                  variant="light"
+                  size="small"
+              >{{ scope }}</wd-tag>
+              <wd-tag
+                  v-if="getMoreScopeCount(item.scopes) > 0"
+                  custom-class="scope-more"
+                  size="small"
+              >+{{ getMoreScopeCount(item.scopes) }}</wd-tag>
               <text v-if="!item.scopes || item.scopes.length === 0">-</text>
             </view>
           </view>
@@ -123,19 +139,29 @@
         </view>
       </view>
 
-      <uni-load-more :status="loadMoreStatus" :icon-size="16" :content-text="contentText" />
+      <wd-loadmore
+          v-if="loadMoreStatus !== 'more'"
+          :state="loadmoreState"
+          loading-text="正在加载..."
+          finished-text="没有更多数据了"
+      />
+      <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <view v-else class="empty-box">
-      <uni-icons type="info" size="50" color="#999"></uni-icons>
-      <text class="empty-text">暂无 ApiKey 数据</text>
-    </view>
+    <wd-empty v-else custom-class="page-empty" tip="暂无 ApiKey 数据" />
 
-    <view v-if="showDetail" class="detail-modal" @tap="showDetail = false">
-      <view class="detail-content" @tap.stop="">
+    <wd-popup
+        v-model="showDetail"
+        position="bottom"
+        round
+        :z-index="1000"
+        :safe-area-inset-bottom="true"
+        custom-style="height: 65vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="detail-content">
         <view class="detail-header">
           <text class="detail-title">ApiKey详情</text>
-          <uni-icons type="close" size="20" color="#909399" @tap="showDetail = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showDetail = false" />
         </view>
         <scroll-view scroll-y class="detail-body">
           <view class="detail-row">
@@ -148,11 +174,11 @@
               <text class="key-text">{{ detailKeyRevealed ? (detailData.apiKey || '-') : maskApiKey(detailData.apiKey) }}</text>
               <view class="key-actions">
                 <view class="key-btn" @tap="detailKeyRevealed = !detailKeyRevealed">
-                  <uni-icons
-                      :type="detailKeyRevealed ? 'eye-filled' : 'eye-slash-filled'"
-                      size="14"
+                  <wd-icon
+                      :name="detailKeyRevealed ? 'eye' : 'eye-invisible'"
+                      size="28rpx"
                       color="#606266"
-                  ></uni-icons>
+                  />
                   <text>{{ detailKeyRevealed ? '隐藏' : '显示' }}</text>
                 </view>
                 <view class="key-btn primary" @tap="handleCopy(detailData)">复制</view>
@@ -166,7 +192,14 @@
           <view class="detail-row">
             <text class="row-label">授权范围</text>
             <view class="row-value scope-wrap">
-              <text v-for="scope in detailData.scopes" :key="scope" class="scope-tag">{{ scope }}</text>
+              <wd-tag
+                  v-for="scope in detailData.scopes"
+                  :key="scope"
+                  custom-class="scope-tag"
+                  type="primary"
+                  variant="light"
+                  size="small"
+              >{{ scope }}</wd-tag>
               <text v-if="!detailData.scopes || detailData.scopes.length === 0">-</text>
             </view>
           </view>
@@ -198,261 +231,281 @@
           </view>
         </scroll-view>
       </view>
-    </view>
+    </wd-popup>
 
-    <view v-if="showActionMenu" class="action-modal" @tap="showActionMenu = false">
-      <view class="action-sheet" @tap.stop="">
-        <view class="action-header">
-          <text class="action-title">{{ actionData.title || '未命名' }}</text>
-        </view>
-        <view
-            v-if="checkPermi(['system:apiKey:update'])"
-            class="action-item"
-            @tap="handleEditFromMenu"
-        >修改</view>
-        <view
-            v-if="checkPermi(['system:apiKey:delete'])"
-            class="action-item danger"
-            @tap="handleDeleteFromMenu"
-        >删除</view>
-        <view class="action-cancel" @tap="showActionMenu = false">取消</view>
+    <wd-action-sheet v-model="showActionMenu" :z-index="2500" custom-class="apikey-action-sheet">
+      <view class="action-header">
+        <text class="action-title">{{ actionData.title || '未命名' }}</text>
       </view>
-    </view>
+      <view
+          v-if="checkPermi(['system:apiKey:update'])"
+          class="action-item"
+          @tap="handleEditFromMenu"
+      >修改</view>
+      <view
+          v-if="checkPermi(['system:apiKey:delete'])"
+          class="action-item danger"
+          @tap="handleDeleteFromMenu"
+      >删除</view>
+      <view class="action-cancel" @tap="showActionMenu = false">取消</view>
+    </wd-action-sheet>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import tab from '@/plugins/tab'
 import { listApiKey, getApiKey, delApiKey } from '@/api/system/apiKey'
 import { listUser } from '@/api/system/user'
 import { checkPermi } from '@/utils/permission'
 import { formatTime } from '@/utils/dateFormat'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  data() {
-    return {
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        title: undefined,
-        apiKey: undefined,
-        isValid: undefined
-      },
-      apiKeyList: [],
-      userMap: {},
-      showDetail: false,
-      detailData: {},
-      detailKeyRevealed: false,
-      showActionMenu: false,
-      actionData: {},
-      loading: false,
-      hasMore: true,
-      total: 0,
-      loadMoreStatus: 'more',
-      contentText: {
-        contentdown: '上拉显示更多',
-        contentrefresh: '正在加载...',
-        contentnomore: '没有更多数据了'
-      },
-      showFilter: false
-    }
-  },
-  computed: {
-    hasFilter() {
-      return !!(this.queryParams.apiKey || this.queryParams.isValid !== undefined)
-    }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.getUserMap()
-    this.getList()
-  },
-  onPullDownRefresh() {
-    this.queryParams.pageNum = 1
-    this.apiKeyList = []
-    this.hasMore = true
-    this.getList('refresh')
-  },
-  onReachBottom() {
-    if (this.hasMore && !this.loading) {
-      this.queryParams.pageNum++
-      this.getList('more')
-    }
-  },
-  methods: {
-    checkPermi,
-    formatTime,
-    isNeverExpires(value) {
-      if (value === null || value === undefined || value === '') {
-        return true
-      }
-      return Number(value) === -1
-    },
-    getUserLabel(item) {
-      return this.userMap[String(item.loginId)] || item.loginId || '-'
-    },
-    formatCount(value) {
-      if (value === null || value === undefined || value === '') {
-        return '-'
-      }
-      const num = Number(value)
-      if (!isFinite(num) || num <= 0) {
-        return '-'
-      }
-      if (num >= 10000) {
-        return this.abbrNumber(num / 10000) + 'w'
-      }
-      if (num >= 1000) {
-        return this.abbrNumber(num / 1000) + 'k'
-      }
-      return String(num)
-    },
-    abbrNumber(num) {
-      return num.toFixed(1).replace(/\.0$/, '')
-    },
-    async getUserMap() {
-      try {
-        const response = await listUser({ pageNum: 1, pageSize: 10000 })
-        const users = response.data || []
-        const userMap = {}
-        users.forEach(item => {
-          userMap[String(item.id)] = item.username
-        })
-        this.userMap = userMap
-      } catch (error) {
-        // 无用户查询权限时仅展示 loginId
-      }
-    },
-    selectValid(val) {
-      this.queryParams.isValid = val
-    },
-    handleFilterConfirm() {
-      this.showFilter = false
-      this.handleQuery()
-    },
-    maskApiKey(apiKey) {
-      return apiKey ? '************' : '-'
-    },
-    getVisibleScopes(scopes) {
-      if (!scopes || scopes.length === 0) return []
-      return scopes.slice(0, 3)
-    },
-    getMoreScopeCount(scopes) {
-      return scopes && scopes.length > 3 ? scopes.length - 3 : 0
-    },
-    handleView(item) {
-      this.detailData = item
-      this.detailKeyRevealed = false
-      this.showDetail = true
-      this.loadDetail(item.id)
-    },
-    async loadDetail(id) {
-      try {
-        const response = await getApiKey(id)
-        if (response.code === 200 && response.data) {
-          this.detailData = response.data
-        }
-      } catch (error) {
-        // 请求异常已由拦截器提示，保留列表数据展示
-      }
-    },
-    openActionMenu(item) {
-      this.actionData = item
-      this.showActionMenu = true
-    },
-    handleEditFromMenu() {
-      const item = this.actionData
-      this.showActionMenu = false
-      this.handleEdit(item)
-    },
-    handleDeleteFromMenu() {
-      const item = this.actionData
-      this.showActionMenu = false
-      this.handleDelete(item)
-    },
-    handleCopy(item) {
-      if (!item.apiKey) return
-      uni.setClipboardData({
-        data: item.apiKey,
-        success: () => {
-          this.$modal.msgSuccess('复制成功')
-        }
-      })
-    },
-    handleAdd() {
-      this.$tab.navigateTo('/pages/system/apiKey/edit')
-    },
-    handleEdit(item) {
-      this.$tab.navigateTo('/pages/system/apiKey/edit?id=' + item.id)
-    },
-    handleDelete(item) {
-      this.$modal.confirm(`确定要删除【${item.title || item.apiKey}】吗？`).then(async () => {
-        uni.showLoading({
-          title: '删除中...',
-          mask: true
-        })
-        try {
-          const response = await delApiKey([item.id])
-          if (response.code === 200) {
-            this.$modal.msgSuccess('删除成功')
-            this.handleQuery()
-          }
-        } catch (error) {
-          // 请求异常已由拦截器提示
-        } finally {
-          uni.hideLoading()
-        }
-      }).catch(() => {})
-    },
-    async getList(type = 'more') {
-      if (this.loading) return
-      this.loading = true
-      this.loadMoreStatus = 'loading'
-      try {
-        const response = await listApiKey(this.queryParams)
-        if (response.code === 200) {
-          const listData = response.data || []
-          const total = response.total || 0
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
 
-          if (type === 'refresh' || this.queryParams.pageNum === 1) {
-            this.apiKeyList = listData
-          } else {
-            this.apiKeyList = [...this.apiKeyList, ...listData]
-          }
-          this.total = total
-          this.hasMore = this.apiKeyList.length < total
-          this.loadMoreStatus = this.hasMore ? 'more' : 'noMore'
-        } else {
-          this.loadMoreStatus = 'more'
-        }
-      } catch (error) {
-        this.loadMoreStatus = 'more'
-      } finally {
-        this.loading = false
-        if (type === 'refresh') {
-          uni.stopPullDownRefresh()
-        }
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  title: undefined,
+  apiKey: undefined,
+  isValid: undefined
+})
+const apiKeyList = ref([])
+const userMap = ref({})
+const showDetail = ref(false)
+const detailData = ref({})
+const detailKeyRevealed = ref(false)
+const showActionMenu = ref(false)
+const actionData = ref({})
+const loading = ref(false)
+const hasMore = ref(true)
+const total = ref(0)
+const loadMoreStatus = ref('more')
+const showFilter = ref(false)
+
+const hasFilter = computed(() => !!(queryParams.apiKey || queryParams.isValid !== undefined))
+const loadmoreState = computed(() => {
+  if (loadMoreStatus.value === 'noMore') return 'finished'
+  if (loadMoreStatus.value === 'loading') return 'loading'
+  return ''
+})
+
+const isNeverExpires = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return true
+  }
+  return Number(value) === -1
+}
+
+const getUserLabel = (item) => {
+  return userMap.value[String(item.loginId)] || item.loginId || '-'
+}
+
+const abbrNumber = (num) => num.toFixed(1).replace(/\.0$/, '')
+
+const formatCount = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return '-'
+  }
+  const num = Number(value)
+  if (!isFinite(num) || num <= 0) {
+    return '-'
+  }
+  if (num >= 10000) {
+    return abbrNumber(num / 10000) + 'w'
+  }
+  if (num >= 1000) {
+    return abbrNumber(num / 1000) + 'k'
+  }
+  return String(num)
+}
+
+const getUserMap = async () => {
+  try {
+    const response = await listUser({ pageNum: 1, pageSize: 10000 })
+    const users = response.data || []
+    const map = {}
+    users.forEach(item => {
+      map[String(item.id)] = item.username
+    })
+    userMap.value = map
+  } catch (error) {
+    // 无用户查询权限时仅展示 loginId
+  }
+}
+
+const selectValid = (val) => {
+  queryParams.isValid = val
+}
+
+const handleFilterConfirm = () => {
+  showFilter.value = false
+  handleQuery()
+}
+
+const maskApiKey = (apiKey) => (apiKey ? '************' : '-')
+
+const getVisibleScopes = (scopes) => {
+  if (!scopes || scopes.length === 0) return []
+  return scopes.slice(0, 3)
+}
+
+const getMoreScopeCount = (scopes) => (scopes && scopes.length > 3 ? scopes.length - 3 : 0)
+
+const handleView = (item) => {
+  detailData.value = item
+  detailKeyRevealed.value = false
+  showDetail.value = true
+  loadDetail(item.id)
+}
+
+const loadDetail = async (id) => {
+  try {
+    const response = await getApiKey(id)
+    if (response.code === 200 && response.data) {
+      detailData.value = response.data
+    }
+  } catch (error) {
+    // 请求异常已由拦截器提示，保留列表数据展示
+  }
+}
+
+const openActionMenu = (item) => {
+  actionData.value = item
+  showActionMenu.value = true
+}
+
+const handleEditFromMenu = () => {
+  const item = actionData.value
+  showActionMenu.value = false
+  handleEdit(item)
+}
+
+const handleDeleteFromMenu = () => {
+  const item = actionData.value
+  showActionMenu.value = false
+  handleDelete(item)
+}
+
+const handleCopy = (item) => {
+  if (!item.apiKey) return
+  uni.setClipboardData({
+    data: item.apiKey,
+    success: () => {
+      toast.success('复制成功')
+    }
+  })
+}
+
+const handleAdd = () => {
+  tab.navigateTo('/pages/system/apiKey/edit')
+}
+
+const handleEdit = (item) => {
+  tab.navigateTo('/pages/system/apiKey/edit?id=' + item.id)
+}
+
+const handleDelete = (item) => {
+  dialog.confirm({ msg: `确定要删除【${item.title || item.apiKey}】吗？` }).then(async () => {
+    toast.loading('删除中...')
+    let success = false
+    try {
+      const response = await delApiKey([item.id])
+      if (response.code === 200) {
+        success = true
+        toast.success('删除成功')
+        handleQuery()
       }
-    },
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.apiKeyList = []
-      this.hasMore = true
-      this.loadMoreStatus = 'more'
-      this.getList('refresh')
-    },
-    resetQuery() {
-      this.queryParams = {
-        pageNum: 1,
-        pageSize: 10,
-        title: undefined,
-        apiKey: undefined,
-        isValid: undefined
+    } catch (error) {
+      // 请求异常已由拦截器提示
+    } finally {
+      if (!success) toast.close()
+    }
+  }).catch(() => {})
+}
+
+const getList = async (type = 'more') => {
+  if (loading.value) return
+  loading.value = true
+  loadMoreStatus.value = 'loading'
+  try {
+    const response = await listApiKey(queryParams)
+    if (response.code === 200) {
+      const listData = response.data || []
+      const totalNum = response.total || 0
+
+      if (type === 'refresh' || queryParams.pageNum === 1) {
+        apiKeyList.value = listData
+      } else {
+        apiKeyList.value = [...apiKeyList.value, ...listData]
       }
-      this.showFilter = false
-      this.handleQuery()
+      total.value = totalNum
+      hasMore.value = apiKeyList.value.length < totalNum
+      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
+    } else {
+      loadMoreStatus.value = 'more'
+    }
+  } catch (error) {
+    loadMoreStatus.value = 'more'
+  } finally {
+    loading.value = false
+    if (type === 'refresh') {
+      uni.stopPullDownRefresh()
     }
   }
 }
+
+const handleQuery = () => {
+  queryParams.pageNum = 1
+  apiKeyList.value = []
+  hasMore.value = true
+  loadMoreStatus.value = 'more'
+  getList('refresh')
+}
+
+const clearTitle = () => {
+  queryParams.title = ''
+  handleQuery()
+}
+
+const resetQuery = () => {
+  Object.assign(queryParams, {
+    pageNum: 1,
+    pageSize: 10,
+    title: undefined,
+    apiKey: undefined,
+    isValid: undefined
+  })
+  showFilter.value = false
+  handleQuery()
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  getUserMap()
+  getList()
+})
+
+onPullDownRefresh(() => {
+  queryParams.pageNum = 1
+  apiKeyList.value = []
+  hasMore.value = true
+  getList('refresh')
+})
+
+onReachBottom(() => {
+  if (hasMore.value && !loading.value) {
+    queryParams.pageNum++
+    getList('more')
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -491,15 +544,22 @@ $color-card: #fff;
       background-color: #f5f7fa;
       border-radius: 36rpx;
 
-      input {
+      :deep(.search-inner) {
         flex: 1;
-        font-size: 28rpx;
-        color: $color-text;
-        background: transparent;
+        min-width: 0;
         height: 100%;
+        padding: 0;
+        background: transparent;
 
-        &::placeholder {
+        .wd-input__inner {
+          height: 100%;
+          font-size: 28rpx;
+          color: $color-text;
+        }
+
+        .wd-input__placeholder {
           color: #c0c4cc;
+          font-size: 28rpx;
         }
       }
     }
@@ -551,146 +611,129 @@ $color-card: #fff;
     }
   }
 
-  .filter-drawer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2000;
+  .drawer-content {
+    display: flex;
+    flex-direction: column;
+    background-color: $color-card;
 
-    .drawer-mask {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.45);
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 32rpx;
+      border-bottom: 1rpx solid $color-border;
+      flex-shrink: 0;
+
+      .drawer-title {
+        font-size: 32rpx;
+        font-weight: 600;
+        color: $color-text;
+      }
     }
 
-    .drawer-content {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background-color: $color-card;
-      border-radius: 24rpx 24rpx 0 0;
-      display: flex;
-      flex-direction: column;
-      max-height: 75vh;
+    .drawer-body {
+      max-height: 55vh;
+      padding: 24rpx 32rpx;
 
-      .drawer-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 32rpx;
-        border-bottom: 1rpx solid $color-border;
-        flex-shrink: 0;
+      .filter-group {
+        margin-bottom: 32rpx;
 
-        .drawer-title {
-          font-size: 32rpx;
-          font-weight: 600;
-          color: $color-text;
+        &:last-child {
+          margin-bottom: 0;
         }
-      }
 
-      .drawer-body {
-        flex: 1;
-        height: 0;
-        padding: 24rpx 32rpx;
+        .filter-label {
+          font-size: 28rpx;
+          color: $color-text-light;
+          margin-bottom: 20rpx;
+        }
 
-        .filter-group {
-          margin-bottom: 32rpx;
+        .filter-input-wrap {
+          height: 76rpx;
+          background-color: #f5f7fa;
+          border-radius: 12rpx;
+          padding: 0 24rpx;
+          display: flex;
+          align-items: center;
 
-          &:last-child {
-            margin-bottom: 0;
-          }
+          :deep(.filter-inner) {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            padding: 0;
+            background: transparent;
 
-          .filter-label {
-            font-size: 28rpx;
-            color: $color-text-light;
-            margin-bottom: 20rpx;
-          }
-
-          .filter-input-wrap {
-            height: 76rpx;
-            background-color: #f5f7fa;
-            border-radius: 12rpx;
-            padding: 0 24rpx;
-            display: flex;
-            align-items: center;
-
-            input {
-              flex: 1;
+            .wd-input__inner {
+              height: 100%;
               font-size: 28rpx;
               color: $color-text;
-              background: transparent;
+            }
 
-              &::placeholder {
-                color: #c0c4cc;
-              }
+            .wd-input__placeholder {
+              color: #c0c4cc;
+              font-size: 28rpx;
             }
           }
+        }
 
-          .chip-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16rpx;
+        .chip-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16rpx;
 
-            .chip {
-              padding: 14rpx 32rpx;
-              background-color: #f5f7fa;
-              border-radius: 8rpx;
-              font-size: 26rpx;
-              color: $color-text-light;
-              transition: all 0.2s;
+          .chip {
+            padding: 14rpx 32rpx;
+            background-color: #f5f7fa;
+            border-radius: 8rpx;
+            font-size: 26rpx;
+            color: $color-text-light;
+            transition: all 0.2s;
 
-              &.active {
-                background-color: rgba($color-main, 0.1);
-                color: $color-main;
-                border: 1rpx solid $color-main;
-              }
+            &.active {
+              background-color: rgba($color-main, 0.1);
+              color: $color-main;
+              border: 1rpx solid $color-main;
+            }
 
-              &:active {
-                opacity: 0.7;
-              }
+            &:active {
+              opacity: 0.7;
             }
           }
         }
       }
+    }
 
-      .drawer-footer {
-        display: flex;
-        gap: 24rpx;
-        padding: 24rpx 32rpx;
-        padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-        border-top: 1rpx solid $color-border;
-        flex-shrink: 0;
+    .drawer-footer {
+      display: flex;
+      gap: 24rpx;
+      padding: 24rpx 32rpx;
+      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+      border-top: 1rpx solid $color-border;
+      flex-shrink: 0;
 
-        .drawer-btn {
-          flex: 1;
-          height: 84rpx;
-          line-height: 84rpx;
-          text-align: center;
-          border-radius: 12rpx;
-          font-size: 30rpx;
+      .drawer-btn {
+        flex: 1;
+        height: 84rpx;
+        line-height: 84rpx;
+        text-align: center;
+        border-radius: 12rpx;
+        font-size: 30rpx;
 
-          &.reset {
-            background-color: #f5f7fa;
-            color: $color-text-light;
+        &.reset {
+          background-color: #f5f7fa;
+          color: $color-text-light;
 
-            &:active {
-              background-color: #e9e9eb;
-            }
+          &:active {
+            background-color: #e9e9eb;
           }
+        }
 
-          &.confirm {
-            background-color: $color-main;
-            color: #fff;
+        &.confirm {
+          background-color: $color-main;
+          color: #fff;
 
-            &:active {
-              background-color: darken($color-main, 5%);
-            }
+          &:active {
+            background-color: darken($color-main, 5%);
           }
         }
       }
@@ -699,6 +742,13 @@ $color-card: #fff;
 
   .apikey-list {
     padding: 20rpx 24rpx 40rpx;
+
+    .load-more-tip {
+      text-align: center;
+      font-size: 24rpx;
+      color: $color-gray;
+      padding: 24rpx 0;
+    }
 
     .apikey-item {
       background-color: $color-card;
@@ -779,20 +829,21 @@ $color-card: #fff;
           }
         }
 
-        .status-tag {
-          font-size: 24rpx;
-          padding: 8rpx 20rpx;
-          border-radius: 6rpx;
+        :deep(.status-tag) {
+          font-size: 24rpx !important;
+          line-height: 1.4 !important;
+          padding: 8rpx 20rpx !important;
+          border-radius: 6rpx !important;
           flex-shrink: 0;
 
-          &.status-success {
-            background-color: #f0f9eb;
-            color: $color-success;
+          &.is-success {
+            background-color: #f0f9eb !important;
+            color: $color-success !important;
           }
 
-          &.status-danger {
-            background-color: #fef0f0;
-            color: $color-danger;
+          &.is-danger {
+            background-color: #fef0f0 !important;
+            color: $color-danger !important;
           }
         }
       }
@@ -833,20 +884,22 @@ $color-card: #fff;
             flex-wrap: wrap;
             gap: 10rpx;
 
-            .scope-tag {
-              font-size: 22rpx;
-              color: $color-main;
-              background-color: #ecf5ff;
-              padding: 4rpx 14rpx;
-              border-radius: 6rpx;
+            :deep(.scope-tag) {
+              font-size: 22rpx !important;
+              line-height: 1.4 !important;
+              color: $color-main !important;
+              background-color: #ecf5ff !important;
+              padding: 4rpx 14rpx !important;
+              border-radius: 6rpx !important;
             }
 
-            .scope-more {
-              font-size: 22rpx;
-              color: $color-gray;
-              background-color: #f5f7fa;
-              padding: 4rpx 14rpx;
-              border-radius: 6rpx;
+            :deep(.scope-more) {
+              font-size: 22rpx !important;
+              line-height: 1.4 !important;
+              color: $color-gray !important;
+              background-color: #f5f7fa !important;
+              padding: 4rpx 14rpx !important;
+              border-radius: 6rpx !important;
             }
           }
         }
@@ -858,7 +911,7 @@ $color-card: #fff;
     }
   }
 
-  .empty-box {
+  :deep(.page-empty) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -868,7 +921,14 @@ $color-card: #fff;
     border-radius: 16rpx;
     margin: 24rpx;
 
-    .empty-text {
+    .wd-empty__icon {
+      font-size: 100rpx;
+      color: #999;
+      width: auto;
+      height: auto;
+    }
+
+    .wd-empty__text {
       margin-top: 24rpx;
       font-size: 28rpx;
       color: $color-gray;
@@ -877,206 +937,176 @@ $color-card: #fff;
   }
 }
 
-.detail-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 1000;
+.detail-content {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  height: 65vh;
+  background-color: $color-card;
+  overflow: hidden;
 
-  .detail-content {
-    width: 100%;
-    height: 65vh;
-    background-color: $color-card;
-    border-radius: 24rpx 24rpx 0 0;
+  .detail-header {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: env(safe-area-inset-bottom);
+    align-items: center;
+    justify-content: space-between;
+    padding: 32rpx;
+    border-bottom: 1rpx solid $color-border;
+    flex-shrink: 0;
+
+    .detail-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: $color-text;
+    }
+  }
+
+  .detail-body {
+    flex: 1;
+    height: 0;
+    padding: 8rpx 32rpx 32rpx;
     box-sizing: border-box;
+  }
 
-    .detail-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 32rpx;
-      border-bottom: 1rpx solid $color-border;
+  .detail-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 20rpx 0;
+    border-bottom: 1rpx solid #f5f5f5;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    .row-label {
+      width: 140rpx;
+      font-size: 26rpx;
+      color: $color-gray;
       flex-shrink: 0;
-
-      .detail-title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $color-text;
-      }
     }
 
-    .detail-body {
+    .row-value {
       flex: 1;
-      height: 0;
-      padding: 8rpx 32rpx 32rpx;
-      box-sizing: border-box;
+      font-size: 26rpx;
+      color: $color-text;
+      word-break: break-all;
+
+      &.text-success {
+        color: $color-success;
+      }
+
+      &.text-danger {
+        color: $color-danger;
+      }
     }
 
-    .detail-row {
-      display: flex;
-      align-items: flex-start;
-      padding: 20rpx 0;
-      border-bottom: 1rpx solid #f5f5f5;
+    .key-block {
+      flex: 1;
+      min-width: 0;
 
-      &:last-child {
-        border-bottom: none;
-      }
-
-      .row-label {
-        width: 140rpx;
-        font-size: 26rpx;
-        color: $color-gray;
-        flex-shrink: 0;
-      }
-
-      .row-value {
-        flex: 1;
-        font-size: 26rpx;
-        color: $color-text;
+      .key-text {
+        display: block;
+        padding: 16rpx 20rpx;
+        font-size: 24rpx;
+        color: $color-text-light;
+        font-family: monospace;
+        background-color: #f5f7fa;
+        border-radius: 10rpx;
         word-break: break-all;
-
-        &.text-success {
-          color: $color-success;
-        }
-
-        &.text-danger {
-          color: $color-danger;
-        }
+        line-height: 1.5;
       }
 
-      .key-block {
-        flex: 1;
-        min-width: 0;
+      .key-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 16rpx;
+        margin-top: 16rpx;
 
-        .key-text {
-          display: block;
-          padding: 16rpx 20rpx;
+        .key-btn {
+          display: flex;
+          align-items: center;
+          gap: 6rpx;
+          padding: 8rpx 24rpx;
           font-size: 24rpx;
           color: $color-text-light;
-          font-family: monospace;
           background-color: #f5f7fa;
-          border-radius: 10rpx;
-          word-break: break-all;
-          line-height: 1.5;
-        }
+          border-radius: 8rpx;
 
-        .key-actions {
-          display: flex;
-          justify-content: flex-end;
-          gap: 16rpx;
-          margin-top: 16rpx;
+          &.primary {
+            color: $color-main;
+            background-color: #ecf5ff;
+          }
 
-          .key-btn {
-            display: flex;
-            align-items: center;
-            gap: 6rpx;
-            padding: 8rpx 24rpx;
-            font-size: 24rpx;
-            color: $color-text-light;
-            background-color: #f5f7fa;
-            border-radius: 8rpx;
-
-            &.primary {
-              color: $color-main;
-              background-color: #ecf5ff;
-            }
-
-            &:active {
-              opacity: 0.7;
-            }
+          &:active {
+            opacity: 0.7;
           }
         }
       }
+    }
 
-      .scope-wrap {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10rpx;
+    .scope-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10rpx;
 
-        .scope-tag {
-          font-size: 22rpx;
-          color: $color-main;
-          background-color: #ecf5ff;
-          padding: 4rpx 14rpx;
-          border-radius: 6rpx;
-        }
+      :deep(.scope-tag) {
+        font-size: 22rpx !important;
+        line-height: 1.4 !important;
+        color: $color-main !important;
+        background-color: #ecf5ff !important;
+        padding: 4rpx 14rpx !important;
+        border-radius: 6rpx !important;
       }
     }
   }
 }
 
-.action-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 2500;
-  display: flex;
-  align-items: flex-end;
+/* wd-action-sheet 内还原原动作菜单 */
+:deep(.apikey-action-sheet) {
+  padding: 0 24rpx 24rpx;
+  background-color: $color-card;
 
-  .action-sheet {
-    width: 100%;
-    background-color: $color-card;
-    border-radius: 24rpx 24rpx 0 0;
-    padding: 0 24rpx;
-    padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-    box-sizing: border-box;
+  .action-header {
+    padding: 28rpx 8rpx;
+    text-align: center;
+    border-bottom: 1rpx solid $color-border;
 
-    .action-header {
-      padding: 28rpx 8rpx;
-      text-align: center;
-      border-bottom: 1rpx solid $color-border;
+    .action-title {
+      font-size: 26rpx;
+      color: $color-gray;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 
-      .action-title {
-        font-size: 26rpx;
-        color: $color-gray;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
+  .action-item {
+    height: 96rpx;
+    line-height: 96rpx;
+    text-align: center;
+    font-size: 30rpx;
+    color: $color-text;
+    border-bottom: 1rpx solid #f5f5f5;
+
+    &.danger {
+      color: $color-danger;
     }
 
-    .action-item {
-      height: 96rpx;
-      line-height: 96rpx;
-      text-align: center;
-      font-size: 30rpx;
-      color: $color-text;
-      border-bottom: 1rpx solid #f5f5f5;
-
-      &.danger {
-        color: $color-danger;
-      }
-
-      &:active {
-        background-color: #fafafa;
-      }
+    &:active {
+      background-color: #fafafa;
     }
+  }
 
-    .action-cancel {
-      margin-top: 16rpx;
-      height: 96rpx;
-      line-height: 96rpx;
-      text-align: center;
-      font-size: 30rpx;
-      color: $color-text-light;
-      background-color: #f5f7fa;
-      border-radius: 16rpx;
+  .action-cancel {
+    margin-top: 16rpx;
+    height: 96rpx;
+    line-height: 96rpx;
+    text-align: center;
+    font-size: 30rpx;
+    color: $color-text-light;
+    background-color: #f5f7fa;
+    border-radius: 16rpx;
 
-      &:active {
-        opacity: 0.8;
-      }
+    &:active {
+      opacity: 0.8;
     }
   }
 }

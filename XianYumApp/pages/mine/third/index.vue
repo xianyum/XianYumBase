@@ -6,162 +6,168 @@
       <view class="auth-item">
         <view class="auth-info">
           <view class="auth-icon qq-icon">
-            <uni-icons custom-prefix="iconfont" type="icon-QQ" size="32" color="#12B7F5"></uni-icons>
+            <wd-icon class-prefix="icon" name="QQ" :size="32" color="#12B7F5" custom-class="auth-iconfont" />
           </view>
           <view class="auth-desc">
             <text class="auth-name">QQ</text>
             <text class="auth-status">{{ isQQBound ? `已绑定 (${qqNickname || 'QQ账号'})` : '未绑定' }}</text>
           </view>
         </view>
-        <button
-            class="auth-btn"
+        <wd-button
+            custom-class="auth-btn"
             :class="isQQBound ? 'unbind-btn' : 'bind-btn'"
-            @click="handleQQAuth"
             :loading="loading.qq"
+            :loading-color="isQQBound ? '#ff3b30' : '#ffffff'"
+            @click="handleQQAuth"
         >
           {{ isQQBound ? '解绑' : '绑定' }}
-        </button>
+        </wd-button>
       </view>
 
       <view class="auth-item">
         <view class="auth-info">
           <view class="auth-icon alipay-icon">
-            <uni-icons custom-prefix="iconfont" type="icon-zhifubao" size="32" color="#108EE9"></uni-icons>
+            <wd-icon class-prefix="icon" name="zhifubao" :size="32" color="#108EE9" custom-class="auth-iconfont" />
           </view>
           <view class="auth-desc">
             <text class="auth-name">支付宝</text>
             <text class="auth-status">{{ isAlipayBound ? `已绑定 (${alipayNickname || '支付宝账号'})` : '未绑定' }}</text>
           </view>
         </view>
-        <button
-            class="auth-btn"
+        <wd-button
+            custom-class="auth-btn"
             :class="isAlipayBound ? 'unbind-btn' : 'bind-btn'"
-            @click="handleAlipayAuth"
             :loading="loading.alipay"
+            :loading-color="isAlipayBound ? '#ff3b30' : '#ffffff'"
+            @click="handleAlipayAuth"
         >
           {{ isAlipayBound ? '解绑' : '绑定' }}
-        </button>
+        </wd-button>
       </view>
     </view>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
-import {getCurrentUserThirdRelation} from "@/api/system/user";
+<script setup>
+  import { reactive, ref } from 'vue'
+  import { onShow } from '@dcloudio/uni-app'
+  import { getCurrentUserThirdRelation } from '@/api/system/user'
+  import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+  import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  name: 'AuthManager',
-  data() {
-    return {
-      // 绑定状态
-      isQQBound: false,
-      isAlipayBound: false,
-      // 账号昵称
-      qqNickname: '',
-      alipayNickname: '',
-      // 第三方账号ID（解绑时需要）
-      qqOpenId: '',
-      alipayOpenId: '',
-      // 加载状态
-      loading: {
-        qq: false,
-        alipay: false
+  const toast = useToast()
+  const dialog = useDialog()
+
+  // 绑定状态
+  const isQQBound = ref(false)
+  const isAlipayBound = ref(false)
+  // 账号昵称
+  const qqNickname = ref('')
+  const alipayNickname = ref('')
+  // 第三方账号ID（解绑时需要）
+  const qqOpenId = ref('')
+  const alipayOpenId = ref('')
+  // 加载状态
+  const loading = reactive({
+    qq: false,
+    alipay: false
+  })
+
+  function getAuthStatus() {
+    getCurrentUserThirdRelation().then(res => {
+      if (res.code === 200) {
+        isQQBound.value = false
+        isAlipayBound.value = false
+        qqNickname.value = ''
+        alipayNickname.value = ''
+        qqOpenId.value = ''
+        alipayOpenId.value = ''
+        const authList = res.data || []
+        authList.forEach(item => {
+          switch (item.thirdType) {
+            case 0: // QQ
+              isQQBound.value = true
+              qqNickname.value = item.openUserName
+              qqOpenId.value = item.openUserId
+              break
+            case 1: // 支付宝
+              isAlipayBound.value = true
+              alipayNickname.value = item.openUserName
+              alipayOpenId.value = item.openUserId
+              break
+          }
+        })
       }
-    }
-  },
-  onShow() {
-    // 页面显示时获取最新绑定状态
-    this.getAuthStatus()
-  },
-  methods: {
-    getAuthStatus() {
-      getCurrentUserThirdRelation().then(res => {
-        if (res.code === 200) {
-          this.isQQBound = false
-          this.isAlipayBound = false
-          this.qqNickname = ''
-          this.alipayNickname = ''
-          this.qqOpenId = ''
-          this.alipayOpenId = ''
-          const authList = res.data || []
-          authList.forEach(item => {
-            switch (item.thirdType) {
-              case 0: // QQ
-                this.isQQBound = true
-                this.qqNickname = item.openUserName
-                this.qqOpenId = item.openUserId
-                break
-              case 1: // 支付宝
-                this.isAlipayBound = true
-                this.alipayNickname = item.openUserName
-                this.alipayOpenId = item.openUserId
-                break
-            }
-          })
-        }
-        // 无论接口返回成功与否，都关闭加载提示
-        this.$modal.closeLoading()
-      }).catch(err => {
-        this.$modal.closeLoading()
+      // 无论接口返回成功与否，都关闭加载提示
+      toast.close()
+    }).catch(() => {
+      toast.close()
+    })
+  }
+
+  /**
+   * 处理 QQ 授权
+   */
+  function handleQQAuth() {
+    if (isQQBound.value) {
+      dialog.confirm({ title: '系统提示', msg: '确定要解绑QQ账号吗？' }).then(() => {
+        unbindQQ()
       })
-    },
-    /**
-     * 处理 QQ 授权
-     */
-    handleQQAuth() {
-      if (this.isQQBound) {
-        this.$modal.confirm('确定要解绑QQ账号吗？').then(() => {
-          this.unbindQQ()
-        })
-      } else {
-        // 绑定逻辑
-        this.bindQQ()
-      }
-    },
-
-    /**
-     * 处理支付宝授权
-     */
-    handleAlipayAuth() {
-      if (this.isAlipayBound) {
-        this.$modal.confirm('确定要解绑支付宝账号吗？').then(() => {
-          this.unbindAlipay()
-        })
-      } else {
-        // 绑定逻辑
-        this.bindAlipay()
-      }
-    },
-
-    /**
-     * 绑定 QQ
-     */
-    bindQQ() {
-      this.$modal.msg("功能正在开发中")
-    },
-
-    /**
-     * 解绑 QQ
-     */
-    unbindQQ() {
-      this.$modal.msg("功能正在开发中")
-    },
-
-    /**
-     * 绑定支付宝
-     */
-    bindAlipay() {
-      this.$modal.msg("移动端暂不支持，请去PC端操作")
-    },
-
-    /**
-     * 解绑支付宝
-     */
-    unbindAlipay() {
-      this.$modal.msg("移动端暂不支持，请去PC端操作")
+    } else {
+      // 绑定逻辑
+      bindQQ()
     }
   }
-}
+
+  /**
+   * 处理支付宝授权
+   */
+  function handleAlipayAuth() {
+    if (isAlipayBound.value) {
+      dialog.confirm({ title: '系统提示', msg: '确定要解绑支付宝账号吗？' }).then(() => {
+        unbindAlipay()
+      })
+    } else {
+      // 绑定逻辑
+      bindAlipay()
+    }
+  }
+
+  /**
+   * 绑定 QQ
+   */
+  function bindQQ() {
+    toast.show('功能正在开发中')
+  }
+
+  /**
+   * 解绑 QQ
+   */
+  function unbindQQ() {
+    toast.show('功能正在开发中')
+  }
+
+  /**
+   * 绑定支付宝
+   */
+  function bindAlipay() {
+    toast.show('移动端暂不支持，请去PC端操作')
+  }
+
+  /**
+   * 解绑支付宝
+   */
+  function unbindAlipay() {
+    toast.show('移动端暂不支持，请去PC端操作')
+  }
+
+  onShow(() => {
+    // 页面显示时获取最新绑定状态
+    getAuthStatus()
+  })
 </script>
 
 <style scoped>
@@ -201,6 +207,11 @@ export default {
   justify-content: center;
 }
 
+/* 项目 iconfont 的类名为 icon-QQ / icon-zhifubao，需要覆盖字体族 */
+:deep(.auth-iconfont) {
+  font-family: 'iconfont' !important;
+}
+
 /* QQ图标背景色 */
 .qq-icon {
   background-color: #E8F3FF;
@@ -228,21 +239,33 @@ export default {
   color: #999;
 }
 
-.auth-btn {
+:deep(.wd-button.auth-btn) {
   width: 160rpx;
   height: 70rpx;
-  line-height: 70rpx;
+  padding: 0;
+  border: none;
   border-radius: 35rpx;
   font-size: 28rpx;
+  line-height: 1;
+  box-sizing: border-box;
+
+  &::after {
+    border: none;
+  }
+
+  .wd-button__text {
+    font-size: 28rpx;
+    line-height: 1;
+  }
 }
 
-.bind-btn {
-  background-color: #007aff;
+:deep(.wd-button.bind-btn) {
+  background-color: #007aff !important;
   color: #fff;
 }
 
-.unbind-btn {
-  background-color: #fff;
+:deep(.wd-button.unbind-btn) {
+  background-color: #fff !important;
   color: #ff3b30;
   border: 1rpx solid #ff3b30;
 }

@@ -14,7 +14,7 @@
         @updated="onMapUpdated"
       ></map>
       <view class="map-loading" v-if="!mapReady">
-        <uni-icons type="spinner-cycle" size="24" color="#409eff"></uni-icons>
+        <wd-loading size="48rpx" color="#409eff" />
         <text class="loading-text">地图加载中...</text>
       </view>
       <view class="map-legend" v-if="trackList.length > 0">
@@ -33,7 +33,7 @@
       </view>
       <view class="map-controls">
         <view class="control-btn" @tap="moveToTrack" v-if="trackList.length > 0">
-          <uni-icons type="location" size="18" color="#fff"></uni-icons>
+          <wd-icon name="location" size="36rpx" color="#fff" />
         </view>
       </view>
     </view>
@@ -64,11 +64,11 @@
       <view class="info-card">
         <view class="card-title">起点信息</view>
         <view class="info-row">
-          <uni-icons type="location" size="14" color="#409eff"></uni-icons>
+          <wd-icon name="location" size="28rpx" color="#409eff" />
           <text class="row-label">{{ stripProvince(trip.startAddress) || '-' }}</text>
         </view>
         <view class="info-row">
-          <uni-icons type="clock" size="14" color="#409eff"></uni-icons>
+          <wd-icon name="clock-circle" size="28rpx" color="#409eff" />
           <text class="row-label">{{ formatDateTime(trip.tripStartTime) }}</text>
           <text class="row-tag">SOC {{ trip.startSoc }}%</text>
         </view>
@@ -77,11 +77,11 @@
       <view class="info-card">
         <view class="card-title">终点信息</view>
         <view class="info-row">
-          <uni-icons type="location" size="14" color="#f56c6c"></uni-icons>
+          <wd-icon name="location" size="28rpx" color="#f56c6c" />
           <text class="row-label">{{ stripProvince(trip.endAddress) || '-' }}</text>
         </view>
         <view class="info-row">
-          <uni-icons type="clock" size="14" color="#f56c6c"></uni-icons>
+          <wd-icon name="clock-circle" size="28rpx" color="#f56c6c" />
           <text class="row-label">{{ formatDateTime(trip.tripEndTime) }}</text>
           <text class="row-tag">SOC {{ trip.endSoc }}%</text>
         </view>
@@ -123,320 +123,341 @@
           <image class="play-icon" src="/static/images/map/pause.png" v-else></image>
         </view>
         <view class="control-item" @tap="resetPlayback">
-          <uni-icons type="reload" size="20" color="#666"></uni-icons>
+          <wd-icon name="refresh" size="40rpx" color="#666" />
         </view>
       </view>
       <view class="time-display">
         <text class="time-label">{{ currentPlaybackTime }}</text>
       </view>
     </view>
+
+    <wd-toast />
   </view>
 </template>
 
-<script>
-import { getTripById } from "@/api/ev-drive/list";
+<script setup>
+import { ref, computed, getCurrentInstance } from 'vue'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { getTripById } from '@/api/ev-drive/list'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
-export default {
-  name: 'TripDetail',
-  data() {
-    return {
-      trip: {},
-      trackList: [],
-      mapReady: false,
-      mapCenter: { latitude: 34.24, longitude: 108.90 },
-      mapScale: 13,
-      polyline: [],
-      allTrackPoints: [],
-      isPlaying: false,
-      currentIndex: 0,
-      playbackSpeed: 1,
-      playTimer: null,
-      distanceKm: '0.0',
-      durationText: '-',
-      avgSpeed: 0,
-      playbackSpeedOptions: [1, 4, 16, 32],
-      showCarMarker: false
-    };
-  },
-  computed: {
-    markers() {
-      if (this.trackList.length === 0) return [];
-      const start = this.trackList[0];
-      const end = this.trackList[this.trackList.length - 1];
-      const curPoint = this.trackList[this.currentIndex] || start;
-      const list = [
-        {
-          id: 1,
-          latitude: Number(start.lat),
-          longitude: Number(start.lon),
-          width: 48,
-          height: 48,
-          iconPath: '/static/images/map/start.png',
-          callout: {
-            content: '起点',
-            color: '#fff',
-            fontSize: 12,
-            borderRadius: 8,
-            bgColor: '#409eff',
-            padding: 8,
-            display: 'ALWAYS'
-          }
-        },
-        {
-          id: 2,
-          latitude: Number(end.lat),
-          longitude: Number(end.lon),
-          width: 48,
-          height: 48,
-          iconPath: '/static/images/map/end.png',
-          callout: {
-            content: '终点',
-            color: '#fff',
-            fontSize: 12,
-            borderRadius: 8,
-            bgColor: '#f56c6c',
-            padding: 8,
-            display: 'ALWAYS'
-          }
-        }
-      ];
-      if (this.showCarMarker) {
-        list.push({
-          id: 3,
-          latitude: Number(curPoint.lat),
-          longitude: Number(curPoint.lon),
-          width: 56,
-          height: 56,
-          iconPath: '/static/images/map/car.png',
-          rotate: curPoint.heading || 0
-        });
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+
+const trip = ref({})
+const trackList = ref([])
+const mapReady = ref(false)
+const mapCenter = ref({ latitude: 34.24, longitude: 108.90 })
+const mapScale = ref(13)
+const polyline = ref([])
+const allTrackPoints = ref([])
+const isPlaying = ref(false)
+const currentIndex = ref(0)
+const playbackSpeed = ref(1)
+const distanceKm = ref('0.0')
+const durationText = ref('-')
+const avgSpeed = ref(0)
+const playbackSpeedOptions = [1, 4, 16, 32]
+const showCarMarker = ref(false)
+let playTimer = null
+
+const markers = computed(() => {
+  if (trackList.value.length === 0) return []
+  const start = trackList.value[0]
+  const end = trackList.value[trackList.value.length - 1]
+  const curPoint = trackList.value[currentIndex.value] || start
+  const list = [
+    {
+      id: 1,
+      latitude: Number(start.lat),
+      longitude: Number(start.lon),
+      width: 48,
+      height: 48,
+      iconPath: '/static/images/map/start.png',
+      callout: {
+        content: '起点',
+        color: '#fff',
+        fontSize: 12,
+        borderRadius: 8,
+        bgColor: '#409eff',
+        padding: 8,
+        display: 'ALWAYS'
       }
-      return list;
     },
-    progressPercent() {
-      if (this.trackList.length <= 1) return 0;
-      return (this.currentIndex / (this.trackList.length - 1)) * 100;
-    },
-    currentPlaybackTime() {
-      if (this.trackList.length === 0) return '';
-      const point = this.trackList[this.currentIndex];
-      return point ? this.formatTimeOnly(point.reportTime) : '';
+    {
+      id: 2,
+      latitude: Number(end.lat),
+      longitude: Number(end.lon),
+      width: 48,
+      height: 48,
+      iconPath: '/static/images/map/end.png',
+      callout: {
+        content: '终点',
+        color: '#fff',
+        fontSize: 12,
+        borderRadius: 8,
+        bgColor: '#f56c6c',
+        padding: 8,
+        display: 'ALWAYS'
+      }
     }
-  },
-  onLoad(options) {
-    if (options.id) {
-      this.loadDetail(options.id);
+  ]
+  if (showCarMarker.value) {
+    list.push({
+      id: 3,
+      latitude: Number(curPoint.lat),
+      longitude: Number(curPoint.lon),
+      width: 56,
+      height: 56,
+      iconPath: '/static/images/map/car.png',
+      rotate: curPoint.heading || 0
+    })
+  }
+  return list
+})
+
+const progressPercent = computed(() => {
+  if (trackList.value.length <= 1) return 0
+  return (currentIndex.value / (trackList.value.length - 1)) * 100
+})
+
+const currentPlaybackTime = computed(() => {
+  if (trackList.value.length === 0) return ''
+  const point = trackList.value[currentIndex.value]
+  return point ? formatTimeOnly(point.reportTime) : ''
+})
+
+const getDurationMs = (startStr, endStr) => {
+  if (!startStr || !endStr) return 0
+  const start = new Date(startStr.replace('T', ' ')).getTime()
+  const end = new Date(endStr.replace('T', ' ')).getTime()
+  return end - start
+}
+
+const formatDuration = (ms) => {
+  if (ms <= 0) return '00:00:00'
+  const hours = Math.floor(ms / 3600000)
+  const minutes = Math.floor((ms % 3600000) / 60000)
+  const seconds = Math.floor((ms % 60000) / 1000)
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  const h = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  return `${y}-${m}-${day} ${h}:${mi}`
+}
+
+const formatTimeOnly = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const h = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  const s = String(d.getSeconds()).padStart(2, '0')
+  return `${h}:${mi}:${s}`
+}
+
+const stripProvince = (address) => {
+  if (!address) return ''
+  return address.replace(/^[\u4e00-\u9fa5]+?省/, '')
+}
+
+const calcTripStats = () => {
+  const startOdo = trip.value.startOdometer || 0
+  const endOdo = trip.value.endOdometer || 0
+  distanceKm.value = (endOdo - startOdo).toFixed(1)
+
+  const dMs = getDurationMs(trip.value.tripStartTime, trip.value.tripEndTime)
+  durationText.value = formatDuration(dMs)
+  avgSpeed.value = dMs > 0 ? Math.round((parseFloat(distanceKm.value) / (dMs / 3600000))) : 0
+}
+
+// 一进来初始化地图中心和缩放比例
+const calcMapBounds = (points) => {
+  if (!points || points.length === 0) return null
+  let minLat = Infinity, maxLat = -Infinity
+  let minLon = Infinity, maxLon = -Infinity
+  points.forEach(p => {
+    const lat = Number(p.lat)
+    const lon = Number(p.lon)
+    if (lat < minLat) minLat = lat
+    if (lat > maxLat) maxLat = lat
+    if (lon < minLon) minLon = lon
+    if (lon > maxLon) maxLon = lon
+  })
+  const latSpan = maxLat - minLat
+  const lonSpan = maxLon - minLon
+  const maxSpan = Math.max(latSpan, lonSpan)
+  const centerLat = (minLat + maxLat) / 2
+  const centerLon = (minLon + maxLon) / 2
+  let scale = 13
+  if (maxSpan > 10) scale = 3
+  else if (maxSpan > 5) scale = 4
+  else if (maxSpan > 2) scale = 6
+  else if (maxSpan > 1) scale = 7
+  else if (maxSpan > 0.5) scale = 9
+  else if (maxSpan > 0.2) scale = 10
+  else if (maxSpan > 0.1) scale = 11
+  else if (maxSpan > 0.05) scale = 12
+  else if (maxSpan > 0.01) scale = 13
+  return {
+    center: { latitude: centerLat, longitude: centerLon },
+    scale
+  }
+}
+
+const initMap = () => {
+  if (trackList.value.length > 0) {
+    const bounds = calcMapBounds(trackList.value)
+    if (bounds) {
+      mapCenter.value = bounds.center
+      mapScale.value = bounds.scale
     }
-    this.$setPageTitle('行程详情');
-  },
-  onUnload() {
-    this.stopPlayback();
-  },
-  methods: {
-    async loadDetail(id) {
-      try {
-        const response = await getTripById(id);
-        if (response.code === 200) {
-          this.trip = response.data || {};
-          this.trackList = response.data?.trackList || [];
-          this.calcTripStats();
-          this.initMap();
-        }
-      } catch (error) {
-        this.$modal.msg('加载行程详情失败');
-      }
-    },
-    calcTripStats() {
-      const startOdo = this.trip.startOdometer || 0;
-      const endOdo = this.trip.endOdometer || 0;
-      this.distanceKm = (endOdo - startOdo).toFixed(1);
 
-      const durationMs = this.getDurationMs(this.trip.tripStartTime, this.trip.tripEndTime);
-      this.durationText = this.formatDuration(durationMs);
-      this.avgSpeed = durationMs > 0 ? Math.round((parseFloat(this.distanceKm) / (durationMs / 3600000))) : 0;
-    },
-    // 一进来初始化地图中心和缩放比例
-    calcMapBounds(points) {
-      if (!points || points.length === 0) return null;
-      let minLat = Infinity, maxLat = -Infinity;
-      let minLon = Infinity, maxLon = -Infinity;
-      points.forEach(p => {
-        const lat = Number(p.lat);
-        const lon = Number(p.lon);
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-        if (lon < minLon) minLon = lon;
-        if (lon > maxLon) maxLon = lon;
-      });
-      const latSpan = maxLat - minLat;
-      const lonSpan = maxLon - minLon;
-      const maxSpan = Math.max(latSpan, lonSpan);
-      const centerLat = (minLat + maxLat) / 2;
-      const centerLon = (minLon + maxLon) / 2;
-      let scale = 13;
-      if (maxSpan > 10) scale = 3;
-      else if (maxSpan > 5) scale = 4;
-      else if (maxSpan > 2) scale = 6;
-      else if (maxSpan > 1) scale = 7;
-      else if (maxSpan > 0.5) scale = 9;
-      else if (maxSpan > 0.2) scale = 10;
-      else if (maxSpan > 0.1) scale = 11;
-      else if (maxSpan > 0.05) scale = 12;
-      else if (maxSpan > 0.01) scale = 13;
-      return {
-        center: { latitude: centerLat, longitude: centerLon },
-        scale
-      };
-    },
-    initMap() {
-      if (this.trackList.length > 0) {
-        const bounds = this.calcMapBounds(this.trackList);
-        if (bounds) {
-          this.mapCenter = bounds.center;
-          this.mapScale = bounds.scale;
-        }
+    allTrackPoints.value = trackList.value.map(p => ({
+      latitude: Number(p.lat),
+      longitude: Number(p.lon)
+    }))
 
-        this.allTrackPoints = this.trackList.map(p => ({
-          latitude: Number(p.lat),
-          longitude: Number(p.lon)
-        }));
-
-        if (this.allTrackPoints.length >= 2) {
-          this.polyline = [{
-            points: this.allTrackPoints,
-            color: '#5a77d7',
-            width: 15
-          }];
-        }
-      } else if (this.trip.startLat) {
-        this.mapCenter = {
-          latitude: Number(this.trip.startLat),
-          longitude: Number(this.trip.startLon)
-        };
-      }
-      this.mapReady = true;
-    },
-    onMapUpdated() {
-    },
-    moveToTrack() {
-      if (this.trackList.length === 0) return;
-      const bounds = this.calcMapBounds(this.trackList);
-      if (bounds) {
-        this.mapCenter = bounds.center;
-        this.mapScale = bounds.scale;
-      }
-    },
-    updateCarMarker() {
-      if (this.trackList.length === 0) return;
-      const point = this.trackList[this.currentIndex];
-      this.mapCenter = {
-        latitude: Number(point.lat),
-        longitude: Number(point.lon)
-      };
-    },
-    togglePlay() {
-      if (this.isPlaying) {
-        this.stopPlayback();
-      } else {
-        this.startPlayback();
-      }
-    },
-    startPlayback() {
-      if (this.trackList.length === 0) return;
-      if (this.currentIndex >= this.trackList.length - 1) {
-        this.currentIndex = 0;
-      }
-      this.isPlaying = true;
-      this.showCarMarker = true;
-      this.updateCarMarker();
-      this.scheduleNextFrame();
-    },
-    stopPlayback() {
-      this.isPlaying = false;
-      if (this.playTimer) {
-        clearTimeout(this.playTimer);
-        this.playTimer = null;
-      }
-    },
-    scheduleNextFrame() {
-      if (!this.isPlaying) return;
-      if (this.currentIndex >= this.trackList.length - 1) {
-        this.isPlaying = false;
-        return;
-      }
-      const frameInterval = Math.max(30, 500 / this.playbackSpeed);
-      this.playTimer = setTimeout(() => {
-        this.currentIndex++;
-        this.updateCarMarker();
-        this.scheduleNextFrame();
-      }, frameInterval);
-    },
-    resetPlayback() {
-      this.stopPlayback();
-      this.currentIndex = 0;
-      this.showCarMarker = true;
-      this.updateCarMarker();
-      this.moveToTrack();
-    },
-    toggleSpeed() {
-      const currentIdx = this.playbackSpeedOptions.indexOf(this.playbackSpeed);
-      this.playbackSpeed = this.playbackSpeedOptions[(currentIdx + 1) % this.playbackSpeedOptions.length];
-    },
-    seekProgress(e) {
-      if (this.trackList.length <= 1) return;
-      const query = uni.createSelectorQuery().in(this);
-      query.select('.progress-bar').boundingClientRect();
-      query.exec((res) => {
-        if (res && res[0]) {
-          const rect = res[0];
-          const tapX = e.detail.x - rect.left;
-          const ratio = Math.max(0, Math.min(1, tapX / rect.width));
-          this.currentIndex = Math.floor(ratio * (this.trackList.length - 1));
-          this.showCarMarker = true;
-          this.updateCarMarker();
-        }
-      });
-    },
-    getDurationMs(startStr, endStr) {
-      if (!startStr || !endStr) return 0;
-      const start = new Date(startStr.replace('T', ' ')).getTime();
-      const end = new Date(endStr.replace('T', ' ')).getTime();
-      return end - start;
-    },
-    formatDuration(ms) {
-      if (ms <= 0) return '00:00:00';
-      const hours = Math.floor(ms / 3600000);
-      const minutes = Math.floor((ms % 3600000) / 60000);
-      const seconds = Math.floor((ms % 60000) / 1000);
-      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    },
-    formatDateTime(dateStr) {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const h = String(d.getHours()).padStart(2, '0');
-      const mi = String(d.getMinutes()).padStart(2, '0');
-      return `${y}-${m}-${day} ${h}:${mi}`;
-    },
-    formatTimeOnly(dateStr) {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      const h = String(d.getHours()).padStart(2, '0');
-      const mi = String(d.getMinutes()).padStart(2, '0');
-      const s = String(d.getSeconds()).padStart(2, '0');
-      return `${h}:${mi}:${s}`;
-    },
-    stripProvince(address) {
-      if (!address) return '';
-      return address.replace(/^[\u4e00-\u9fa5]+?省/, '');
+    if (allTrackPoints.value.length >= 2) {
+      polyline.value = [{
+        points: allTrackPoints.value,
+        color: '#5a77d7',
+        width: 15
+      }]
+    }
+  } else if (trip.value.startLat) {
+    mapCenter.value = {
+      latitude: Number(trip.value.startLat),
+      longitude: Number(trip.value.startLon)
     }
   }
-};
+  mapReady.value = true
+}
+
+const onMapUpdated = () => {
+}
+
+const moveToTrack = () => {
+  if (trackList.value.length === 0) return
+  const bounds = calcMapBounds(trackList.value)
+  if (bounds) {
+    mapCenter.value = bounds.center
+    mapScale.value = bounds.scale
+  }
+}
+
+const updateCarMarker = () => {
+  if (trackList.value.length === 0) return
+  const point = trackList.value[currentIndex.value]
+  mapCenter.value = {
+    latitude: Number(point.lat),
+    longitude: Number(point.lon)
+  }
+}
+
+const stopPlayback = () => {
+  isPlaying.value = false
+  if (playTimer) {
+    clearTimeout(playTimer)
+    playTimer = null
+  }
+}
+
+const scheduleNextFrame = () => {
+  if (!isPlaying.value) return
+  if (currentIndex.value >= trackList.value.length - 1) {
+    isPlaying.value = false
+    return
+  }
+  const frameInterval = Math.max(30, 500 / playbackSpeed.value)
+  playTimer = setTimeout(() => {
+    currentIndex.value++
+    updateCarMarker()
+    scheduleNextFrame()
+  }, frameInterval)
+}
+
+const startPlayback = () => {
+  if (trackList.value.length === 0) return
+  if (currentIndex.value >= trackList.value.length - 1) {
+    currentIndex.value = 0
+  }
+  isPlaying.value = true
+  showCarMarker.value = true
+  updateCarMarker()
+  scheduleNextFrame()
+}
+
+const togglePlay = () => {
+  if (isPlaying.value) {
+    stopPlayback()
+  } else {
+    startPlayback()
+  }
+}
+
+const resetPlayback = () => {
+  stopPlayback()
+  currentIndex.value = 0
+  showCarMarker.value = true
+  updateCarMarker()
+  moveToTrack()
+}
+
+const toggleSpeed = () => {
+  const currentIdx = playbackSpeedOptions.indexOf(playbackSpeed.value)
+  playbackSpeed.value = playbackSpeedOptions[(currentIdx + 1) % playbackSpeedOptions.length]
+}
+
+const seekProgress = (e) => {
+  if (trackList.value.length <= 1) return
+  const query = uni.createSelectorQuery().in(proxy)
+  query.select('.progress-bar').boundingClientRect()
+  query.exec((res) => {
+    if (res && res[0]) {
+      const rect = res[0]
+      const tapX = e.detail.x - rect.left
+      const ratio = Math.max(0, Math.min(1, tapX / rect.width))
+      currentIndex.value = Math.floor(ratio * (trackList.value.length - 1))
+      showCarMarker.value = true
+      updateCarMarker()
+    }
+  })
+}
+
+const loadDetail = async (id) => {
+  try {
+    const response = await getTripById(id)
+    if (response.code === 200) {
+      trip.value = response.data || {}
+      trackList.value = response.data?.trackList || []
+      calcTripStats()
+      initMap()
+    }
+  } catch (error) {
+    toast.info('加载行程详情失败')
+  }
+}
+
+onLoad((options) => {
+  if (options.id) {
+    loadDetail(options.id)
+  }
+  proxy.$setPageTitle('行程详情')
+})
+
+onUnload(() => {
+  stopPlayback()
+})
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .trip-detail {
   min-height: 100vh;
   background-color: #f5f5f5;
@@ -701,22 +722,10 @@ export default {
       justify-content: center;
     }
 
-    .speed-btn {
-      width: 64rpx;
-      height: 64rpx;
-      background-color: #ecf5ff;
-      border-radius: 50%;
-      box-shadow: 0 2rpx 8rpx rgba(64, 158, 255, 0.15);
-
-      .speed-text {
-        font-size: 26rpx;
-        font-weight: 700;
-        color: #409eff;
-      }
-
-      &:active {
-        transform: scale(0.92);
-      }
+    .speed-text {
+      font-size: 26rpx;
+      font-weight: 700;
+      color: #409eff;
     }
 
     .play-btn {
@@ -731,66 +740,9 @@ export default {
         transform: scale(0.95);
       }
 
-      .play-ring {
-        position: absolute;
-        top: -6rpx;
-        left: -6rpx;
-        right: -6rpx;
-        bottom: -6rpx;
-        border: 3rpx solid rgba(90, 119, 215, 0.3);
-        border-radius: 50%;
-        transition: all 0.3s ease;
-      }
-
-      &.playing .play-ring {
-        top: -12rpx;
-        left: -12rpx;
-        right: -12rpx;
-        bottom: -12rpx;
-        border-color: rgba(90, 119, 215, 0.15);
-        animation: ringPulse 1.5s ease-out infinite;
-      }
-
       .play-icon {
         width: 80rpx;
         height: 80rpx;
-      }
-
-      .play-triangle {
-        width: 0;
-        height: 0;
-        border-left: 28rpx solid #fff;
-        border-top: 18rpx solid transparent;
-        border-bottom: 18rpx solid transparent;
-        margin-left: 6rpx;
-      }
-
-      .pause-bar {
-        width: 8rpx;
-        height: 32rpx;
-        background-color: #fff;
-        border-radius: 4rpx;
-
-        &.left {
-          margin-right: 6rpx;
-        }
-        &.right {
-          margin-left: 6rpx;
-        }
-      }
-    }
-
-    .reset-btn {
-      width: 64rpx;
-      height: 64rpx;
-      background-color: #f0f4fa;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      &:active {
-        transform: scale(0.92);
       }
     }
   }

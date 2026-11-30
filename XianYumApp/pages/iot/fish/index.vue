@@ -9,8 +9,8 @@
       </view>
     </view>
     <!-- 实时数据卡片 -->
-    <uni-row :gutter="15">
-      <uni-col :span="12" v-for="(item, index) in realTimeData" :key="index">
+    <wd-row :gutter="15">
+      <wd-col :span="12" v-for="(item, index) in realTimeData" :key="index">
         <view class="data-card">
           <text class="data-label">{{ item.label }}</text>
           <view class="value-wrap">
@@ -20,12 +20,12 @@
             </view>
           </view>
         </view>
-      </uni-col>
-    </uni-row>
+      </wd-col>
+    </wd-row>
 
     <!-- 折线图：拆分两组 + 切换按钮 -->
-    <uni-row :gutter="15" class="mt-20">
-      <uni-col :span="24">
+    <wd-row :gutter="15" class="mt-20">
+      <wd-col :span="24">
         <view class="chart-section">
           <!-- 标题 + 切换按钮 -->
           <view class="section-header">
@@ -89,12 +89,12 @@
             />
           </view>
         </view>
-      </uni-col>
-    </uni-row>
+      </wd-col>
+    </wd-row>
 
     <!-- 环形图 -->
-    <uni-row :gutter="15" class="mt-15">
-      <uni-col :span="12">
+    <wd-row :gutter="15" class="mt-15">
+      <wd-col :span="12">
         <view class="arcbar-item">
           <text class="arcbar-title">室内湿度</text>
           <view class="charts-box arcbar-box">
@@ -105,8 +105,8 @@
             />
           </view>
         </view>
-      </uni-col>
-      <uni-col :span="12">
+      </wd-col>
+      <wd-col :span="12">
         <view class="arcbar-item">
           <text class="arcbar-title">TDS值</text>
           <view class="charts-box arcbar-box">
@@ -117,8 +117,8 @@
             />
           </view>
         </view>
-      </uni-col>
-    </uni-row>
+      </wd-col>
+    </wd-row>
 
     <liu-drag-button
         @clickBtn="goToAiReport"
@@ -128,373 +128,393 @@
     >AI分析
     </liu-drag-button>
 
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, nextTick, getCurrentInstance } from 'vue'
+import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
 import { formatTime } from '@/utils/dateFormat'
-import { queryLatestData, getReportLineData,doAiAnalysis,recordWaterChange } from '@/api/iot/fish'
+import { queryLatestData, getReportLineData, doAiAnalysis, recordWaterChange as recordWaterChangeApi } from '@/api/iot/fish'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  data() {
-    return {
-      realTimeData: [],
-      chartType: '0',
-      timeRange: '0',
-      backendLineData: {
-        xaxisDataList: [],
-        indoorTempList: [],
-        fishTankTempList: [],
-        indoorHumidityList: [],
-        fishTankTdsList: []
-      },
-      tempLineChartData: {},
-      tempLineOpts: {
-        color: ["#1890FF", "#91CB74"],
-        padding: [15, 0, 0, 0],
-        enableScroll: true,
-        legend: {
-          orient: "horizontal",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          itemGap: 8,
-          textStyle: {
-            fontSize: 11,
-            color: "#666"
-          }
-        },
-        xAxis: {
-          disableGrid: true,
-          scrollShow: true,
-          itemCount: 7,
-          scrollAlign: 'right',
-          scrollable: true,
-          bounce: false
-        },
-        yAxis: {
-          gridType: "dash",
-          dashLength: 2,
-          data: [{ min: 0, max: 0 }]
-        },
-        extra: {
-          line: { type: "straight", width: 2, activeType: "hollow" },
-          scroll: { type: 'horizontal', threshold: 10 }
-        }
-      },
-      humTdsLineChartData: {},
-      humTdsLineOpts: {
-        color: ["#FAC858", "#EE6666"],
-        padding: [15, 0, 0, 0],
-        enableScroll: true,
-        legend: {
-          orient: "horizontal",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          itemGap: 8,
-          textStyle: {
-            fontSize: 11,
-            color: "#666"
-          }
-        },
-        xAxis: {
-          disableGrid: true,
-          scrollShow: true,
-          itemCount: 7,
-          scrollAlign: 'right',
-          scrollable: true,
-          bounce: false
-        },
-        yAxis: {
-          gridType: "dash",
-          dashLength: 2,
-          data: [{ min: 0, max: 0 }]
-        },
-        extra: {
-          line: { type: "straight", width: 2, activeType: "hollow" },
-          scroll: { type: 'horizontal', threshold: 10 }
-        }
-      },
-      humArcbarData: {},
-      tdsArcbarData: {},
-      tdsColorConfig: [
-        { min: 0, max: 50, mainColor: "#1890FF", gradientColor: "#40a9ff", desc: "优质" },
-        { min: 51, max: 100, mainColor: "#91CB74", gradientColor: "#2fc25b", desc: "良好" },
-        { min: 101, max: 200, mainColor: "#FAC858", gradientColor: "#ffab91", desc: "一般" },
-        { min: 201, max: 300, mainColor: "#EE6666", gradientColor: "#4d6bff", desc: "较差" },
-        { min: 301, max: Infinity, mainColor: "#9A60B4", gradientColor: "#d12e2e", desc: "极差" }
-      ],
-      humArcbarOpts: {
-        color: ["#91CB74"],
-        title: { name: "0%", fontSize: 28, color: "#91CB74" },
-        subtitle: { name: "室内湿度", fontSize: 20, color: "#666" },
-        extra: {
-          arcbar: {
-            width: 10,
-            backgroundColor: "#E9E9E9",
-            startAngle: 0.75,
-            endAngle: 0.25,
-            gap: 2,
-            linearType: "custom",
-            linearColor: [[0, "#91CB74"], [1, "#2fc25b"]]
-          }
-        }
-      },
-      tdsArcbarOpts: {
-        color: ["#EE6666"],
-        title: { name: "0ppm", fontSize: 28, color: "#EE6666" },
-        subtitle: { name: "TDS值", fontSize: 20, color: "#666" },
-        extra: {
-          arcbar: {
-            width: 10,
-            backgroundColor: "#E9E9E9",
-            startAngle: 0.75,
-            endAngle: 0.25,
-            gap: 2,
-            linearType: "custom",
-            linearColor: [[0, "#EE6666"], [1, "#FA7D8D"]]
-          }
-        }
-      },
-      waterChangeLastTime: "",
-      updateTime: "",
-      timer: null
-    };
-  },
-  onReady() {
-    this.fetchEnvData();
-    this.getLineData();
-    this.timer = setInterval(() => {
-      this.fetchEnvData();
-      this.getLineData();
-    }, 20000);
-  },
-  onUnload() {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
+
+const realTimeData = ref([])
+const chartType = ref('0')
+const timeRange = ref('0')
+const backendLineData = ref({
+  xaxisDataList: [],
+  indoorTempList: [],
+  fishTankTempList: [],
+  indoorHumidityList: [],
+  fishTankTdsList: []
+})
+const tempLineChartData = ref({})
+const tempLineChartRef = ref(null)
+const tempLineOpts = ref({
+  color: ["#1890FF", "#91CB74"],
+  padding: [15, 0, 0, 0],
+  enableScroll: true,
+  legend: {
+    orient: "horizontal",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    itemGap: 8,
+    textStyle: {
+      fontSize: 11,
+      color: "#666"
     }
   },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
+  xAxis: {
+    disableGrid: true,
+    scrollShow: true,
+    itemCount: 7,
+    scrollAlign: 'right',
+    scrollable: true,
+    bounce: false
   },
-  methods: {
-    formatRelativeTime(timestamp) {
-      if (!timestamp) return '';
-
-      const now = new Date();
-      const targetTime = new Date(timestamp);
-      const diffMs = now - targetTime;
-      const diffMins = Math.floor(diffMs / (1000 * 60));
-      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffMins < 1) {
-        return '刚刚';
-      } else if (diffMins < 60) {
-        return `${diffMins}分钟前`;
-      } else if (diffHours < 24) {
-        return `${diffHours}小时前`;
-      } else {
-        return `${diffDays}天前`;
-      }
-    },
-    async recordWaterChange(){
-      this.$modal.confirm('确认记录换水吗？').then(async () => {
-        const response = await recordWaterChange();
-        if (response.code === 200) {
-          this.$modal.msgSuccess('记录换水成功');
-          this.fetchEnvData();
-        }
-      })
-    },
-    handleChartTouch() {
-      return false;
-    },
-    switchChartType(type) {
-      this.chartType = type;
-      this.$nextTick(() => {
-        this.scrollToLatestData();
-      });
-    },
-    switchTimeRange(range) {
-      this.timeRange = range;
-      this.getLineData();
-    },
-    formatXAxisLabel(label, range) {
-      if (!label) return '';
-      if (range === '0') {
-        const hourMatch = label.match(/\s(\d{1,2})$/);
-        if (hourMatch && hourMatch[1]) {
-          return `${hourMatch[1]}时`;
-        }
-        const timeParts = label.split(/\s|:/);
-        if (timeParts.length >= 2) {
-          return `${timeParts[1]}时`;
-        }
-      } else if (range === '1') {
-        const dateMatch = label.match(/(\d{4})-(\d{2})-(\d{2})/);
-        if (dateMatch && dateMatch[2] && dateMatch[3]) {
-          return `${dateMatch[2]}/${dateMatch[3]}`;
-        }
-      }
-      return label;
-    },
-    calculateYAxisRange(dataLists) {
-      const allData = dataLists.flat().filter(item => {
-        return item !== null && item !== undefined && !isNaN(Number(item));
-      });
-      if (allData.length === 0) {
-        return { min: 0, max: 100 };
-      }
-      const minVal = Math.min(...allData);
-      const maxVal = Math.max(...allData);
-      const range = maxVal - minVal;
-      const padding = range * 0.05;
-      let finalMin = minVal;
-      let finalMax = maxVal;
-      if (range > 0) {
-        finalMin = minVal - padding;
-        finalMax = maxVal + padding;
-      } else {
-        finalMin = minVal - 1;
-        finalMax = maxVal + 1;
-      }
-      return {
-        min: Number(finalMin.toFixed(1)),
-        max: Number(finalMax.toFixed(1))
-      };
-    },
-    async fetchEnvData() {
-      try {
-        const response = await queryLatestData();
-        if (response.code === 200 && response.data) {
-          const data = response.data;
-          this.realTimeData = [
-            { label: '室内温度', value: data.indoorTemp, unit: '℃', trend: data.indoorTempTrend },
-            { label: '室内湿度', value: data.indoorHumidity, unit: '%RH', trend: data.indoorHumidityTrend },
-            { label: '鱼缸水温', value: data.fishTankTemp, unit: '℃', trend: data.fishTankTempTrend },
-            { label: 'TDS值', value: data.fishTankTds, unit: 'ppm', trend: data.fishTankTdsTrend }
-          ];
-          this.waterChangeLastTime = data.waterChangeLastTime
-          const createTime = new Date(data.createTime);
-          this.updateTime = formatTime(createTime);
-          this.updateArcbarData();
-        }
-      } catch (error) {
-        console.error('获取环境监测数据失败：', error);
-      }
-    },
-    updateArcbarData() {
-      const humValue = this.realTimeData[1].value;
-      this.humArcbarOpts.title.name = `${humValue}%`;
-      this.humArcbarData = {
-        series: [{ name: "室内湿度", color: "#91CB74", data: humValue / 100 }]
-      };
-
-      const tdsValue = this.realTimeData[3].value;
-      const tdsConfig = this.getTdsConfigByValue(tdsValue);
-      this.tdsArcbarOpts.title.name = `${tdsValue}ppm`;
-      this.tdsArcbarOpts.title.color = tdsConfig.mainColor;
-      this.tdsArcbarOpts.color = [tdsConfig.mainColor];
-      this.tdsArcbarOpts.subtitle.name = `${tdsConfig.desc}`;
-      this.tdsArcbarOpts.subtitle.color = tdsConfig.mainColor;
-      this.tdsArcbarOpts.extra.arcbar.linearColor = [[0, tdsConfig.mainColor], [1, tdsConfig.gradientColor]];
-      const tdsRatio = Math.min(tdsValue / 300, 1);
-      this.tdsArcbarData = {
-        series: [{ name: "TDS值", color: tdsConfig.mainColor, data: tdsRatio }]
-      };
-    },
-    getTdsConfigByValue(value) {
-      for (const config of this.tdsColorConfig) {
-        if (value >= config.min && value <= config.max) {
-          return config;
-        }
-      }
-      return this.tdsColorConfig[this.tdsColorConfig.length - 1];
-    },
-    async getLineData() {
-      try {
-        const response = await getReportLineData({ dateType: this.timeRange });
-        if (response.code === 200 && response.data) {
-          this.backendLineData = response.data;
-          const formattedCategories = this.backendLineData.xaxisDataList.map(label => {
-            return this.formatXAxisLabel(label, this.timeRange);
-          });
-
-          this.tempLineChartData = {
-            categories: formattedCategories,
-            series: [
-              { name: "室内温度", data: this.backendLineData.indoorTempList },
-              { name: "鱼缸水温", data: this.backendLineData.fishTankTempList }
-            ]
-          };
-
-          this.humTdsLineChartData = {
-            categories: formattedCategories,
-            series: [
-              { name: "室内湿度", data: this.backendLineData.indoorHumidityList },
-              { name: "鱼缸TDS", data: this.backendLineData.fishTankTdsList }
-            ]
-          };
-
-          const tempRange = this.calculateYAxisRange([
-            this.backendLineData.indoorTempList,
-            this.backendLineData.fishTankTempList
-          ]);
-          this.tempLineOpts.yAxis.data[0].min = tempRange.min;
-          this.tempLineOpts.yAxis.data[0].max = tempRange.max;
-
-          const humTdsRange = this.calculateYAxisRange([
-            this.backendLineData.indoorHumidityList,
-            this.backendLineData.fishTankTdsList
-          ]);
-          this.humTdsLineOpts.yAxis.data[0].min = humTdsRange.min;
-          this.humTdsLineOpts.yAxis.data[0].max = humTdsRange.max;
-
-          this.scrollToLatestData();
-        }
-      } catch (error) {
-        console.error('获取趋势数据失败：', error);
-      }
-    },
-    scrollToLatestData() {
-      this.$nextTick(() => {
-        const categoryLength = this.backendLineData.xaxisDataList.length;
-        if (this.chartType === '0' && this.$refs.tempLineChartRef && this.$refs.tempLineChartRef.scrollTo) {
-          this.$refs.tempLineChartRef.scrollTo({
-            x: categoryLength - 8,
-            y: 0,
-            animate: false
-          });
-        } else if (this.chartType === '1' && this.$refs.humTdsLineChartRef && this.$refs.humTdsLineChartRef.scrollTo) {
-          this.$refs.humTdsLineChartRef.scrollTo({
-            x: categoryLength - 8,
-            y: 0,
-            animate: false
-          });
-        }
-      });
-    },
-    async goToAiReport() {
-      try {
-        const response = await doAiAnalysis();
-        const content = response.msg || "";
-        if (!content) {
-          this.$modal.msg('AI分析中，请稍后重试');
-          return;
-        }
-        const title = "智能鱼缸AI分析报告";
-        uni.navigateTo({
-          url: `/pages/common/markdown/markdown-view?markdownTitle=${encodeURIComponent(title)}&markdownContent=${encodeURIComponent(content)}`
-        });
-      } catch (e) {
-        // 请求层已提示失败原因（AI 报告异步生成，稍后再点即可）
-      }
+  yAxis: {
+    gridType: "dash",
+    dashLength: 2,
+    data: [{ min: 0, max: 0 }]
+  },
+  extra: {
+    line: { type: "straight", width: 2, activeType: "hollow" },
+    scroll: { type: 'horizontal', threshold: 10 }
+  }
+})
+const humTdsLineChartData = ref({})
+const humTdsLineChartRef = ref(null)
+const humTdsLineOpts = ref({
+  color: ["#FAC858", "#EE6666"],
+  padding: [15, 0, 0, 0],
+  enableScroll: true,
+  legend: {
+    orient: "horizontal",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    itemGap: 8,
+    textStyle: {
+      fontSize: 11,
+      color: "#666"
+    }
+  },
+  xAxis: {
+    disableGrid: true,
+    scrollShow: true,
+    itemCount: 7,
+    scrollAlign: 'right',
+    scrollable: true,
+    bounce: false
+  },
+  yAxis: {
+    gridType: "dash",
+    dashLength: 2,
+    data: [{ min: 0, max: 0 }]
+  },
+  extra: {
+    line: { type: "straight", width: 2, activeType: "hollow" },
+    scroll: { type: 'horizontal', threshold: 10 }
+  }
+})
+const humArcbarData = ref({})
+const tdsArcbarData = ref({})
+const tdsColorConfig = [
+  { min: 0, max: 50, mainColor: "#1890FF", gradientColor: "#40a9ff", desc: "优质" },
+  { min: 51, max: 100, mainColor: "#91CB74", gradientColor: "#2fc25b", desc: "良好" },
+  { min: 101, max: 200, mainColor: "#FAC858", gradientColor: "#ffab91", desc: "一般" },
+  { min: 201, max: 300, mainColor: "#EE6666", gradientColor: "#4d6bff", desc: "较差" },
+  { min: 301, max: Infinity, mainColor: "#9A60B4", gradientColor: "#d12e2e", desc: "极差" }
+]
+const humArcbarOpts = ref({
+  color: ["#91CB74"],
+  title: { name: "0%", fontSize: 28, color: "#91CB74" },
+  subtitle: { name: "室内湿度", fontSize: 20, color: "#666" },
+  extra: {
+    arcbar: {
+      width: 10,
+      backgroundColor: "#E9E9E9",
+      startAngle: 0.75,
+      endAngle: 0.25,
+      gap: 2,
+      linearType: "custom",
+      linearColor: [[0, "#91CB74"], [1, "#2fc25b"]]
     }
   }
-};
+})
+const tdsArcbarOpts = ref({
+  color: ["#EE6666"],
+  title: { name: "0ppm", fontSize: 28, color: "#EE6666" },
+  subtitle: { name: "TDS值", fontSize: 20, color: "#666" },
+  extra: {
+    arcbar: {
+      width: 10,
+      backgroundColor: "#E9E9E9",
+      startAngle: 0.75,
+      endAngle: 0.25,
+      gap: 2,
+      linearType: "custom",
+      linearColor: [[0, "#EE6666"], [1, "#FA7D8D"]]
+    }
+  }
+})
+const waterChangeLastTime = ref("")
+const updateTime = ref("")
+let timer = null
+
+onReady(() => {
+  fetchEnvData();
+  getLineData();
+  timer = setInterval(() => {
+    fetchEnvData();
+    getLineData();
+  }, 20000);
+})
+
+onUnload(() => {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+})
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+})
+
+function formatRelativeTime(timestamp) {
+  if (!timestamp) return '';
+
+  const now = new Date();
+  const targetTime = new Date(timestamp);
+  const diffMs = now - targetTime;
+  const diffMins = Math.floor(diffMs / (1000 * 60));
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffMins < 1) {
+    return '刚刚';
+  } else if (diffMins < 60) {
+    return `${diffMins}分钟前`;
+  } else if (diffHours < 24) {
+    return `${diffHours}小时前`;
+  } else {
+    return `${diffDays}天前`;
+  }
+}
+
+async function recordWaterChange() {
+  dialog.confirm({ msg: '确认记录换水吗？' }).then(async () => {
+    const response = await recordWaterChangeApi();
+    if (response.code === 200) {
+      toast.success('记录换水成功');
+      fetchEnvData();
+    }
+  }).catch(() => {})
+}
+
+function handleChartTouch() {
+  return false;
+}
+
+function switchChartType(type) {
+  chartType.value = type;
+  nextTick(() => {
+    scrollToLatestData();
+  });
+}
+
+function switchTimeRange(range) {
+  timeRange.value = range;
+  getLineData();
+}
+
+function formatXAxisLabel(label, range) {
+  if (!label) return '';
+  if (range === '0') {
+    const hourMatch = label.match(/\s(\d{1,2})$/);
+    if (hourMatch && hourMatch[1]) {
+      return `${hourMatch[1]}时`;
+    }
+    const timeParts = label.split(/\s|:/);
+    if (timeParts.length >= 2) {
+      return `${timeParts[1]}时`;
+    }
+  } else if (range === '1') {
+    const dateMatch = label.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (dateMatch && dateMatch[2] && dateMatch[3]) {
+      return `${dateMatch[2]}/${dateMatch[3]}`;
+    }
+  }
+  return label;
+}
+
+function calculateYAxisRange(dataLists) {
+  const allData = dataLists.flat().filter(item => {
+    return item !== null && item !== undefined && !isNaN(Number(item));
+  });
+  if (allData.length === 0) {
+    return { min: 0, max: 100 };
+  }
+  const minVal = Math.min(...allData);
+  const maxVal = Math.max(...allData);
+  const range = maxVal - minVal;
+  const padding = range * 0.05;
+  let finalMin = minVal;
+  let finalMax = maxVal;
+  if (range > 0) {
+    finalMin = minVal - padding;
+    finalMax = maxVal + padding;
+  } else {
+    finalMin = minVal - 1;
+    finalMax = maxVal + 1;
+  }
+  return {
+    min: Number(finalMin.toFixed(1)),
+    max: Number(finalMax.toFixed(1))
+  };
+}
+
+async function fetchEnvData() {
+  try {
+    const response = await queryLatestData();
+    if (response.code === 200 && response.data) {
+      const data = response.data;
+      realTimeData.value = [
+        { label: '室内温度', value: data.indoorTemp, unit: '℃', trend: data.indoorTempTrend },
+        { label: '室内湿度', value: data.indoorHumidity, unit: '%RH', trend: data.indoorHumidityTrend },
+        { label: '鱼缸水温', value: data.fishTankTemp, unit: '℃', trend: data.fishTankTempTrend },
+        { label: 'TDS值', value: data.fishTankTds, unit: 'ppm', trend: data.fishTankTdsTrend }
+      ];
+      waterChangeLastTime.value = data.waterChangeLastTime
+      const createTime = new Date(data.createTime);
+      updateTime.value = formatTime(createTime);
+      updateArcbarData();
+    }
+  } catch (error) {
+    console.error('获取环境监测数据失败：', error);
+  }
+}
+
+function updateArcbarData() {
+  const humValue = realTimeData.value[1].value;
+  humArcbarOpts.value.title.name = `${humValue}%`;
+  humArcbarData.value = {
+    series: [{ name: "室内湿度", color: "#91CB74", data: humValue / 100 }]
+  };
+
+  const tdsValue = realTimeData.value[3].value;
+  const tdsConfig = getTdsConfigByValue(tdsValue);
+  tdsArcbarOpts.value.title.name = `${tdsValue}ppm`;
+  tdsArcbarOpts.value.title.color = tdsConfig.mainColor;
+  tdsArcbarOpts.value.color = [tdsConfig.mainColor];
+  tdsArcbarOpts.value.subtitle.name = `${tdsConfig.desc}`;
+  tdsArcbarOpts.value.subtitle.color = tdsConfig.mainColor;
+  tdsArcbarOpts.value.extra.arcbar.linearColor = [[0, tdsConfig.mainColor], [1, tdsConfig.gradientColor]];
+  const tdsRatio = Math.min(tdsValue / 300, 1);
+  tdsArcbarData.value = {
+    series: [{ name: "TDS值", color: tdsConfig.mainColor, data: tdsRatio }]
+  };
+}
+
+function getTdsConfigByValue(value) {
+  for (const config of tdsColorConfig) {
+    if (value >= config.min && value <= config.max) {
+      return config;
+    }
+  }
+  return tdsColorConfig[tdsColorConfig.length - 1];
+}
+
+async function getLineData() {
+  try {
+    const response = await getReportLineData({ dateType: timeRange.value });
+    if (response.code === 200 && response.data) {
+      backendLineData.value = response.data;
+      const formattedCategories = backendLineData.value.xaxisDataList.map(label => {
+        return formatXAxisLabel(label, timeRange.value);
+      });
+
+      tempLineChartData.value = {
+        categories: formattedCategories,
+        series: [
+          { name: "室内温度", data: backendLineData.value.indoorTempList },
+          { name: "鱼缸水温", data: backendLineData.value.fishTankTempList }
+        ]
+      };
+
+      humTdsLineChartData.value = {
+        categories: formattedCategories,
+        series: [
+          { name: "室内湿度", data: backendLineData.value.indoorHumidityList },
+          { name: "鱼缸TDS", data: backendLineData.value.fishTankTdsList }
+        ]
+      };
+
+      const tempRange = calculateYAxisRange([
+        backendLineData.value.indoorTempList,
+        backendLineData.value.fishTankTempList
+      ]);
+      tempLineOpts.value.yAxis.data[0].min = tempRange.min;
+      tempLineOpts.value.yAxis.data[0].max = tempRange.max;
+
+      const humTdsRange = calculateYAxisRange([
+        backendLineData.value.indoorHumidityList,
+        backendLineData.value.fishTankTdsList
+      ]);
+      humTdsLineOpts.value.yAxis.data[0].min = humTdsRange.min;
+      humTdsLineOpts.value.yAxis.data[0].max = humTdsRange.max;
+
+      scrollToLatestData();
+    }
+  } catch (error) {
+    console.error('获取趋势数据失败：', error);
+  }
+}
+
+function scrollToLatestData() {
+  nextTick(() => {
+    const categoryLength = backendLineData.value.xaxisDataList.length;
+    if (chartType.value === '0' && tempLineChartRef.value && tempLineChartRef.value.scrollTo) {
+      tempLineChartRef.value.scrollTo({
+        x: categoryLength - 8,
+        y: 0,
+        animate: false
+      });
+    } else if (chartType.value === '1' && humTdsLineChartRef.value && humTdsLineChartRef.value.scrollTo) {
+      humTdsLineChartRef.value.scrollTo({
+        x: categoryLength - 8,
+        y: 0,
+        animate: false
+      });
+    }
+  });
+}
+
+async function goToAiReport() {
+  try {
+    const response = await doAiAnalysis();
+    const content = response.msg || "";
+    if (!content) {
+      toast.show('AI分析中，请稍后重试');
+      return;
+    }
+    const title = "智能鱼缸AI分析报告";
+    uni.navigateTo({
+      url: `/pages/common/markdown/markdown-view?markdownTitle=${encodeURIComponent(title)}&markdownContent=${encodeURIComponent(content)}`
+    });
+  } catch (e) {
+    // 请求层已提示失败原因（AI 报告异步生成，稍后再点即可）
+  }
+}
 </script>
 
 <style scoped lang="scss">

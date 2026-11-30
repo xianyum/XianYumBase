@@ -16,65 +16,78 @@
           </view>
         </view>
         <view class="cache-actions">
-          <button
-              class="clear-btn"
+          <wd-button
+              custom-class="clear-btn"
               @click="handleClear(item)"
           >
             清空
-          </button>
+          </wd-button>
         </view>
       </view>
     </view>
 
     <!-- 空状态 -->
-    <view v-if="cacheList.length === 0" class="empty-state">
-      <view class="empty-icon">🗑️</view>
-      <text class="empty-text">暂无缓存数据</text>
-      <text class="empty-subtext">系统缓存将在此处显示</text>
-    </view>
+    <wd-empty
+        v-if="cacheList.length === 0"
+        custom-class="empty-state"
+        tip="暂无缓存数据"
+    >
+      <template #image>
+        <view class="empty-icon">🗑️</view>
+      </template>
+      <template #bottom>
+        <text class="empty-subtext">系统缓存将在此处显示</text>
+      </template>
+    </wd-empty>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
-import {deleteCacheByKey} from '@/api/tools/cache/cacheApi'
+<script setup>
+import { ref, getCurrentInstance } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { deleteCacheByKey } from '@/api/tools/cache/cacheApi'
 import { getDictData } from '@/utils/dict';
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  data() {
-    return {
-      cacheList: []
-    }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.initCacheList();
-  },
-  methods: {
-    async initCacheList() {
-      const result = await getDictData('cache_manage');
-      this.cacheList = result;
-    },
-    /**
-     * 处理清空缓存
-     */
-    handleClear(item) {
-      this.$modal.confirm('确认清空缓存吗？').then(() => {
-        this.clearCache(item);
-      });
-    },
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
 
-    /**
-     * 执行清空缓存操作
-     */
-    async clearCache(item) {
-      // 调用清空接口
-      const response = await deleteCacheByKey(item.dictValue);
-      if (response.code === 200) {
-        this.$modal.msgSuccess('清空成功');
-      }
-    }
+const cacheList = ref([])
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  initCacheList();
+})
+
+async function initCacheList() {
+  const result = await getDictData('cache_manage');
+  cacheList.value = result;
+}
+
+/**
+ * 处理清空缓存
+ */
+function handleClear(item) {
+  dialog.confirm({ msg: '确认清空缓存吗？' }).then(() => {
+    clearCache(item);
+  }).catch(() => {});
+}
+
+/**
+ * 执行清空缓存操作
+ */
+async function clearCache(item) {
+  // 调用清空接口
+  const response = await deleteCacheByKey(item.dictValue);
+  if (response.code === 200) {
+    toast.success('清空成功');
   }
-};
+}
 </script>
 
 <style scoped lang="scss">
@@ -135,60 +148,61 @@ export default {
   }
 
   .cache-actions {
-    .clear-btn {
-      width: 140rpx;
-      height: 68rpx;
+    :deep(.clear-btn) {
+      width: 140rpx !important;
+      height: 68rpx !important;
+      min-height: 68rpx !important;
+      padding: 0 !important;
       line-height: 68rpx;
       font-size: 26rpx;
-      color: #f56c6c;
-      background-color: #fef0f0;
+      color: #f56c6c !important;
+      background-color: #fef0f0 !important;
       border: 1rpx solid #fbc4c4;
-      border-radius: 8rpx;
+      border-radius: 8rpx !important;
       transition: all 0.3s ease;
 
+      &::after {
+        display: none !important;
+      }
+
       &:hover {
-        background-color: #fde2e2;
+        background-color: #fde2e2 !important;
         transform: translateY(-1rpx);
         box-shadow: 0 2rpx 8rpx rgba(245, 108, 108, 0.15);
       }
 
       &:active {
-        background-color: #fbc4c4;
+        background-color: #fbc4c4 !important;
         transform: translateY(0);
-      }
-
-      &[disabled] {
-        opacity: 0.6;
-        cursor: not-allowed;
       }
     }
   }
 }
 
-.empty-state {
+:deep(.empty-state) {
   background-color: #fff;
   border-radius: 12rpx;
   padding: 80rpx 20rpx;
   text-align: center;
   box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
   margin-top: 40rpx;
+}
 
-  .empty-icon {
-    font-size: 80rpx;
-    margin-bottom: 20rpx;
-  }
+:deep(.empty-state .wd-empty__text) {
+  font-size: 26rpx;
+  color: #606266;
+  margin-bottom: 8rpx;
+  font-weight: normal;
+}
 
-  .empty-text {
-    font-size: 26rpx;
-    color: #606266;
-    display: block;
-    margin-bottom: 8rpx;
-  }
+.empty-icon {
+  font-size: 80rpx;
+  margin-bottom: 20rpx;
+}
 
-  .empty-subtext {
-    font-size: 22rpx;
-    color: #909399;
-    display: block;
-  }
+.empty-subtext {
+  font-size: 22rpx;
+  color: #909399;
+  display: block;
 }
 </style>

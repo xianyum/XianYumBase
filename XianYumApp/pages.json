@@ -266,7 +266,9 @@
     "autoscan": true,
     "custom": {
       // 匹配 uni_modules 中的 uCharts 组件（固定写法）
-      "^qiun-data-charts": "@/uni_modules/qiun-data-charts/components/qiun-data-charts/qiun-data-charts.vue"
+      "^qiun-data-charts": "@/uni_modules/qiun-data-charts/components/qiun-data-charts/qiun-data-charts.vue",
+      // Wot UI 组件自动引入（easycom）
+      "^wd-(.*)": "@/uni_modules/wot-ui/components/wd-$1/wd-$1.vue"
     }
   }
 }

@@ -2,41 +2,46 @@
   <view class="operlog-container">
     <view class="top-bar">
       <view class="search-input-wrap">
-        <uni-icons type="search" size="16" color="#909399"></uni-icons>
-        <input
+        <wd-icon name="search-line" size="32rpx" color="#909399" />
+        <wd-input
             v-model="queryParams.userName"
-            type="text"
+            custom-class="search-inner"
             placeholder="搜索账号"
             confirm-type="search"
             @confirm="handleQuery"
         />
-        <uni-icons
+        <wd-icon
             v-if="queryParams.userName"
-            type="clear"
-            size="14"
+            name="close-circle"
+            size="28rpx"
             color="#c0c4cc"
-            @tap="queryParams.userName = ''; handleQuery()"
-        ></uni-icons>
+            @click="clearUserName"
+        />
       </view>
       <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <uni-icons type="list" size="18" color="#606266"></uni-icons>
+        <wd-icon name="list" size="36rpx" color="#606266" />
       </view>
     </view>
 
-    <view class="filter-drawer" v-if="showFilter" @tap="showFilter = false">
-      <view class="drawer-mask"></view>
-      <view class="drawer-content" @tap.stop="">
+    <wd-popup
+        v-model="showFilter"
+        position="bottom"
+        round
+        :z-index="2000"
+        custom-style="max-height: 75vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="drawer-content">
         <view class="drawer-header">
           <text class="drawer-title">筛选条件</text>
-          <uni-icons type="closeempty" size="20" color="#909399" @tap="showFilter = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="filter-group">
             <view class="filter-label">模块</view>
             <view class="filter-input-wrap">
-              <input
+              <wd-input
                   v-model="queryParams.module"
-                  type="text"
+                  custom-class="filter-inner"
                   placeholder="请输入模块名称"
               />
             </view>
@@ -79,18 +84,20 @@
           <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
         </view>
       </view>
-    </view>
+    </wd-popup>
 
     <view class="operlog-list" v-if="operlogList.length > 0">
-      <view v-for="(item, index) in operlogList" :key="item.id" class="operlog-item" @tap="handleView(item)">
+      <view v-for="item in operlogList" :key="item.id" class="operlog-item" @tap="handleView(item)">
         <view class="operlog-header">
           <view class="operlog-title">
-            <text class="module-tag">{{ item.module || '-' }}</text>
+            <wd-tag custom-class="module-tag" type="primary" variant="light">{{ item.module || '-' }}</wd-tag>
             <text class="oper-desc">{{ item.operDesc || '-' }}</text>
           </view>
-          <view class="status-tag" :class="item.status === 1 ? 'status-success' : 'status-fail'">
-            {{ item.status === 1 ? '成功' : '失败' }}
-          </view>
+          <wd-tag
+              custom-class="status-tag"
+              :type="item.status === 1 ? 'success' : 'danger'"
+              variant="light"
+          >{{ item.status === 1 ? '成功' : '失败' }}</wd-tag>
         </view>
         <view class="operlog-body">
           <view class="info-row">
@@ -124,19 +131,28 @@
         </view>
       </view>
 
-      <uni-load-more :status="loadMoreStatus" :icon-size="16" :content-text="contentText" />
+      <wd-loadmore
+          v-if="loadMoreStatus !== 'more'"
+          :state="loadmoreState"
+          loading-text="正在加载..."
+          finished-text="没有更多数据了"
+      />
+      <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <view v-else class="empty-box">
-      <uni-icons type="info" size="50" color="#999"></uni-icons>
-      <text class="empty-text">暂无操作日志数据</text>
-    </view>
+    <wd-empty v-else custom-class="page-empty" tip="暂无操作日志数据" />
 
-    <view v-if="showDetail" class="detail-modal" @tap="showDetail = false">
-      <view class="detail-content" @tap.stop="">
+    <wd-popup
+        v-model="showDetail"
+        position="bottom"
+        round
+        :z-index="1000"
+        custom-style="height: 85vh; display: flex; flex-direction: column; overflow: hidden;"
+    >
+      <view class="detail-content">
         <view class="detail-header">
           <text class="detail-title">操作日志详情</text>
-          <uni-icons type="close" size="20" color="#909399" @tap="showDetail = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showDetail = false" />
         </view>
         <scroll-view scroll-y class="detail-body">
           <view class="detail-section">
@@ -237,194 +253,217 @@
           </view>
         </scroll-view>
       </view>
-    </view>
+    </wd-popup>
 
-    <view v-if="showJson" class="json-modal" @tap="showJson = false">
-      <view class="json-modal-content" @tap.stop="">
+    <wd-popup
+        v-model="showJson"
+        position="center"
+        round
+        :z-index="2000"
+        custom-style="width: 92%; height: 70vh; overflow: hidden;"
+    >
+      <view class="json-modal-content">
         <view class="json-modal-header">
           <text class="json-modal-title">{{ jsonTitle }}</text>
-          <uni-icons type="close" size="20" color="#909399" @tap="showJson = false"></uni-icons>
+          <wd-icon name="close" size="40rpx" color="#909399" @click="showJson = false" />
         </view>
         <scroll-view scroll-y class="json-modal-body">
           <text class="json-full">{{ jsonContent }}</text>
         </scroll-view>
         <view class="json-modal-footer">
-          <button class="btn copy-btn" @tap="copyJson">复制</button>
-          <button class="btn close-btn" @tap="showJson = false">关闭</button>
+          <wd-button custom-class="copy-btn" @click="copyJson">复制</wd-button>
+          <wd-button custom-class="close-btn" @click="showJson = false">关闭</wd-button>
         </view>
       </view>
-    </view>
+    </wd-popup>
+
+    <wd-toast />
+    <wd-dialog />
   </view>
 </template>
 
-<script>
+<script setup>
+import { ref, reactive, computed, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { list } from '@/api/monitor/operlog'
 import { getDictData, getDictLabel } from '@/utils/dict'
 import { formatTime } from '@/utils/dateFormat'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
+import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-export default {
-  data() {
-    return {
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        userName: undefined,
-        module: undefined,
-        status: undefined
-      },
-      operTypeList: [],
-      operlogList: [],
-      loading: false,
-      hasMore: true,
-      total: 0,
-      loadMoreStatus: 'more',
-      contentText: {
-        contentdown: '上拉显示更多',
-        contentrefresh: '正在加载...',
-        contentnomore: '没有更多数据了'
-      },
-      operTypeOptions: [],
-      showDetail: false,
-      detailData: {},
-      showJson: false,
-      jsonTitle: '',
-      jsonContent: '',
-      showFilter: false
+const { proxy } = getCurrentInstance()
+const toast = useToast()
+const dialog = useDialog()
+
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  userName: undefined,
+  module: undefined,
+  status: undefined
+})
+const operTypeList = ref([])
+const operlogList = ref([])
+const loading = ref(false)
+const hasMore = ref(true)
+const total = ref(0)
+const loadMoreStatus = ref('more')
+const operTypeOptions = ref([])
+const showDetail = ref(false)
+const detailData = ref({})
+const showJson = ref(false)
+const jsonTitle = ref('')
+const jsonContent = ref('')
+const showFilter = ref(false)
+
+const hasFilter = computed(() => !!(queryParams.module || operTypeList.value.length || queryParams.status))
+const loadmoreState = computed(() => {
+  if (loadMoreStatus.value === 'noMore') return 'finished'
+  if (loadMoreStatus.value === 'loading') return 'loading'
+  return ''
+})
+
+const initDictData = async () => {
+  operTypeOptions.value = (await getDictData('user_oper_type')) || []
+}
+
+const toggleOperType = (val) => {
+  const idx = operTypeList.value.indexOf(val)
+  if (idx > -1) {
+    operTypeList.value.splice(idx, 1)
+  } else {
+    operTypeList.value.push(val)
+  }
+}
+
+const selectStatus = (val) => {
+  queryParams.status = val || undefined
+}
+
+const handleFilterConfirm = () => {
+  showFilter.value = false
+  handleQuery()
+}
+
+const parseJson = (str) => {
+  if (!str) return '-'
+  if (typeof str === 'object') return JSON.stringify(str, null, 2)
+  try {
+    return JSON.stringify(JSON.parse(str), null, 2)
+  } catch (e) {
+    return str
+  }
+}
+
+const showJsonDetail = (title, content) => {
+  jsonTitle.value = title
+  jsonContent.value = parseJson(content)
+  showJson.value = true
+}
+
+const copyJson = () => {
+  uni.setClipboardData({
+    data: jsonContent.value,
+    success: () => {
+      toast.success('已复制到剪贴板')
     }
-  },
-  computed: {
-    hasFilter() {
-      return !!(this.queryParams.module || this.operTypeList.length || this.queryParams.status)
+  })
+}
+
+const handleView = (item) => {
+  detailData.value = item
+  showDetail.value = true
+}
+
+const showText = (title, content) => {
+  if (!content) return
+  dialog.alert({
+    title: title,
+    msg: content,
+    confirmButtonText: '关闭'
+  }).catch(() => {})
+}
+
+const getList = async (type = 'more') => {
+  if (loading.value) return
+  loading.value = true
+  loadMoreStatus.value = 'loading'
+  try {
+    const params = { ...queryParams }
+    if (operTypeList.value.length) {
+      params.operTypeList = operTypeList.value
     }
-  },
-  onLoad(options) {
-    this.$setPageTitle(options.pageTitle)
-    this.initDictData()
-    this.getList()
-  },
-  onPullDownRefresh() {
-    this.queryParams.pageNum = 1
-    this.operlogList = []
-    this.hasMore = true
-    this.getList('refresh')
-  },
-  onReachBottom() {
-    if (this.hasMore && !this.loading) {
-      this.queryParams.pageNum++
-      this.getList('more')
-    }
-  },
-  methods: {
-    async initDictData() {
-      this.operTypeOptions = await getDictData('user_oper_type') || []
-    },
-    getDictLabel,
-    formatTime,
-    toggleOperType(val) {
-      const idx = this.operTypeList.indexOf(val)
-      if (idx > -1) {
-        this.operTypeList.splice(idx, 1)
+    const response = await list(params)
+    if (response.code === 200) {
+      const listData = response.data || []
+      const totalNum = response.total || 0
+
+      if (type === 'refresh' || queryParams.pageNum === 1) {
+        operlogList.value = listData
       } else {
-        this.operTypeList.push(val)
+        operlogList.value = [...operlogList.value, ...listData]
       }
-    },
-    selectStatus(val) {
-      this.queryParams.status = val || undefined
-    },
-    handleFilterConfirm() {
-      this.showFilter = false
-      this.handleQuery()
-    },
-    parseJson(str) {
-      if (!str) return '-'
-      if (typeof str === 'object') return JSON.stringify(str, null, 2)
-      try {
-        return JSON.stringify(JSON.parse(str), null, 2)
-      } catch (e) {
-        return str
-      }
-    },
-    showJsonDetail(title, content) {
-      this.jsonTitle = title
-      this.jsonContent = this.parseJson(content)
-      this.showJson = true
-    },
-    copyJson() {
-      uni.setClipboardData({
-        data: this.jsonContent,
-        success: () => {
-          this.$modal.msgSuccess('已复制到剪贴板')
-        }
-      })
-    },
-    handleView(item) {
-      this.detailData = item
-      this.showDetail = true
-    },
-    showText(title, content) {
-      if (!content) return
-      uni.showModal({
-        title: title,
-        content: content,
-        showCancel: false,
-        confirmText: '关闭'
-      })
-    },
-    async getList(type = 'more') {
-      if (this.loading) return
-      this.loading = true
-      this.loadMoreStatus = 'loading'
-      try {
-        const params = { ...this.queryParams }
-        if (this.operTypeList.length) {
-          params.operTypeList = this.operTypeList
-        }
-        const response = await list(params)
-        if (response.code === 200) {
-          const listData = response.data || []
-          const total = response.total || 0
-
-          if (type === 'refresh' || this.queryParams.pageNum === 1) {
-            this.operlogList = listData
-          } else {
-            this.operlogList = [...this.operlogList, ...listData]
-          }
-          this.total = total
-          this.hasMore = this.operlogList.length < total
-          this.loadMoreStatus = this.hasMore ? 'more' : 'noMore'
-        } else {
-          this.loadMoreStatus = 'more'
-        }
-      } catch (error) {
-        this.loadMoreStatus = 'more'
-      } finally {
-        this.loading = false
-        if (type === 'refresh') {
-          uni.stopPullDownRefresh()
-        }
-      }
-    },
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.operlogList = []
-      this.hasMore = true
-      this.loadMoreStatus = 'more'
-      this.getList('refresh')
-    },
-    resetQuery() {
-      this.queryParams = {
-        pageNum: 1,
-        pageSize: 10,
-        userName: undefined,
-        module: undefined,
-        status: undefined
-      }
-      this.operTypeList = []
-      this.showFilter = false
-      this.handleQuery()
+      total.value = totalNum
+      hasMore.value = operlogList.value.length < totalNum
+      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
+    } else {
+      loadMoreStatus.value = 'more'
+    }
+  } catch (error) {
+    loadMoreStatus.value = 'more'
+  } finally {
+    loading.value = false
+    if (type === 'refresh') {
+      uni.stopPullDownRefresh()
     }
   }
 }
+
+const handleQuery = () => {
+  queryParams.pageNum = 1
+  operlogList.value = []
+  hasMore.value = true
+  loadMoreStatus.value = 'more'
+  getList('refresh')
+}
+
+const clearUserName = () => {
+  queryParams.userName = ''
+  handleQuery()
+}
+
+const resetQuery = () => {
+  Object.assign(queryParams, {
+    pageNum: 1,
+    pageSize: 10,
+    userName: undefined,
+    module: undefined,
+    status: undefined
+  })
+  operTypeList.value = []
+  showFilter.value = false
+  handleQuery()
+}
+
+onLoad((options) => {
+  proxy.$setPageTitle(options.pageTitle)
+  initDictData()
+  getList()
+})
+
+onPullDownRefresh(() => {
+  queryParams.pageNum = 1
+  operlogList.value = []
+  hasMore.value = true
+  getList('refresh')
+})
+
+onReachBottom(() => {
+  if (hasMore.value && !loading.value) {
+    queryParams.pageNum++
+    getList('more')
+  }
+})
 </script>
 
 <style lang="scss" scoped>
@@ -464,15 +503,22 @@ $color-card: #fff;
       background-color: #f5f7fa;
       border-radius: 36rpx;
 
-      input {
+      :deep(.search-inner) {
         flex: 1;
-        font-size: 28rpx;
-        color: $color-text;
-        background: transparent;
+        min-width: 0;
         height: 100%;
+        padding: 0;
+        background: transparent;
 
-        &::placeholder {
+        .wd-input__inner {
+          height: 100%;
+          font-size: 28rpx;
+          color: $color-text;
+        }
+
+        .wd-input__placeholder {
           color: #c0c4cc;
+          font-size: 28rpx;
         }
       }
     }
@@ -509,152 +555,135 @@ $color-card: #fff;
     }
   }
 
-  .filter-drawer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2000;
+  .drawer-content {
+    display: flex;
+    flex-direction: column;
+    background-color: $color-card;
 
-    .drawer-mask {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.45);
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 32rpx;
+      border-bottom: 1rpx solid $color-border;
+      flex-shrink: 0;
+
+      .drawer-title {
+        font-size: 32rpx;
+        font-weight: 600;
+        color: $color-text;
+      }
     }
 
-    .drawer-content {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background-color: $color-card;
-      border-radius: 24rpx 24rpx 0 0;
-      display: flex;
-      flex-direction: column;
-      max-height: 75vh;
+    .drawer-body {
+      max-height: 55vh;
+      padding: 24rpx 32rpx;
 
-      .drawer-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 32rpx;
-        border-bottom: 1rpx solid $color-border;
-        flex-shrink: 0;
+      .filter-group {
+        margin-bottom: 32rpx;
 
-        .drawer-title {
-          font-size: 32rpx;
-          font-weight: 600;
-          color: $color-text;
+        &:last-child {
+          margin-bottom: 0;
         }
-      }
 
-      .drawer-body {
-        flex: 1;
-        height: 0;
-        padding: 24rpx 32rpx;
+        .filter-label {
+          font-size: 28rpx;
+          color: $color-text-light;
+          margin-bottom: 20rpx;
 
-        .filter-group {
-          margin-bottom: 32rpx;
-
-          &:last-child {
-            margin-bottom: 0;
+          .multi-hint {
+            font-size: 22rpx;
+            color: #c0c4cc;
+            margin-left: 8rpx;
           }
+        }
 
-          .filter-label {
-            font-size: 28rpx;
-            color: $color-text-light;
-            margin-bottom: 20rpx;
+        .filter-input-wrap {
+          height: 76rpx;
+          background-color: #f5f7fa;
+          border-radius: 12rpx;
+          padding: 0 24rpx;
+          display: flex;
+          align-items: center;
 
-            .multi-hint {
-              font-size: 22rpx;
-              color: #c0c4cc;
-              margin-left: 8rpx;
-            }
-          }
+          :deep(.filter-inner) {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            padding: 0;
+            background: transparent;
 
-          .filter-input-wrap {
-            height: 76rpx;
-            background-color: #f5f7fa;
-            border-radius: 12rpx;
-            padding: 0 24rpx;
-            display: flex;
-            align-items: center;
-
-            input {
-              flex: 1;
+            .wd-input__inner {
+              height: 100%;
               font-size: 28rpx;
               color: $color-text;
-              background: transparent;
+            }
 
-              &::placeholder {
-                color: #c0c4cc;
-              }
+            .wd-input__placeholder {
+              color: #c0c4cc;
+              font-size: 28rpx;
             }
           }
+        }
 
-          .chip-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16rpx;
+        .chip-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 16rpx;
 
-            .chip {
-              padding: 14rpx 32rpx;
-              background-color: #f5f7fa;
-              border-radius: 8rpx;
-              font-size: 26rpx;
-              color: $color-text-light;
-              transition: all 0.2s;
+          .chip {
+            padding: 14rpx 32rpx;
+            background-color: #f5f7fa;
+            border-radius: 8rpx;
+            font-size: 26rpx;
+            color: $color-text-light;
+            transition: all 0.2s;
 
-              &.active {
-                background-color: rgba($color-main, 0.1);
-                color: $color-main;
-                border: 1rpx solid $color-main;
-              }
+            &.active {
+              background-color: rgba($color-main, 0.1);
+              color: $color-main;
+              border: 1rpx solid $color-main;
+            }
 
-              &:active {
-                opacity: 0.7;
-              }
+            &:active {
+              opacity: 0.7;
             }
           }
         }
       }
+    }
 
-      .drawer-footer {
-        display: flex;
-        gap: 24rpx;
-        padding: 24rpx 32rpx;
-        padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-        border-top: 1rpx solid $color-border;
-        flex-shrink: 0;
+    .drawer-footer {
+      display: flex;
+      gap: 24rpx;
+      padding: 24rpx 32rpx;
+      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+      border-top: 1rpx solid $color-border;
+      flex-shrink: 0;
 
-        .drawer-btn {
-          flex: 1;
-          height: 84rpx;
-          line-height: 84rpx;
-          text-align: center;
-          border-radius: 12rpx;
-          font-size: 30rpx;
+      .drawer-btn {
+        flex: 1;
+        height: 84rpx;
+        line-height: 84rpx;
+        text-align: center;
+        border-radius: 12rpx;
+        font-size: 30rpx;
 
-          &.reset {
-            background-color: #f5f7fa;
-            color: $color-text-light;
+        &.reset {
+          background-color: #f5f7fa;
+          color: $color-text-light;
 
-            &:active {
-              background-color: #e9e9eb;
-            }
+          &:active {
+            background-color: #e9e9eb;
           }
+        }
 
-          &.confirm {
-            background-color: $color-main;
-            color: #fff;
+        &.confirm {
+          background-color: $color-main;
+          color: #fff;
 
-            &:active {
-              background-color: darken($color-main, 5%);
-            }
+          &:active {
+            background-color: darken($color-main, 5%);
           }
         }
       }
@@ -663,6 +692,13 @@ $color-card: #fff;
 
   .operlog-list {
     padding: 20rpx 24rpx 40rpx;
+
+    .load-more-tip {
+      text-align: center;
+      font-size: 24rpx;
+      color: $color-gray;
+      padding: 24rpx 0;
+    }
 
     .operlog-item {
       background-color: $color-card;
@@ -685,12 +721,13 @@ $color-card: #fff;
           gap: 16rpx;
           overflow: hidden;
 
-          .module-tag {
-            background-color: #ecf5ff;
-            color: $color-main;
-            font-size: 24rpx;
-            padding: 6rpx 16rpx;
-            border-radius: 6rpx;
+          :deep(.module-tag) {
+            background-color: #ecf5ff !important;
+            color: $color-main !important;
+            font-size: 24rpx !important;
+            line-height: 1.4 !important;
+            padding: 6rpx 16rpx !important;
+            border-radius: 6rpx !important;
             flex-shrink: 0;
           }
 
@@ -704,21 +741,22 @@ $color-card: #fff;
           }
         }
 
-        .status-tag {
-          font-size: 24rpx;
-          padding: 8rpx 20rpx;
-          border-radius: 6rpx;
+        :deep(.status-tag) {
+          font-size: 24rpx !important;
+          line-height: 1.4 !important;
+          padding: 8rpx 20rpx !important;
+          border-radius: 6rpx !important;
           flex-shrink: 0;
           margin-left: 16rpx;
 
-          &.status-success {
-            background-color: #f0f9eb;
-            color: $color-success;
+          &.is-success {
+            background-color: #f0f9eb !important;
+            color: $color-success !important;
           }
 
-          &.status-fail {
-            background-color: #fef0f0;
-            color: $color-danger;
+          &.is-danger {
+            background-color: #fef0f0 !important;
+            color: $color-danger !important;
           }
         }
       }
@@ -803,7 +841,7 @@ $color-card: #fff;
     }
   }
 
-  .empty-box {
+  :deep(.page-empty) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -813,7 +851,14 @@ $color-card: #fff;
     border-radius: 16rpx;
     margin: 24rpx;
 
-    .empty-text {
+    .wd-empty__icon {
+      font-size: 100rpx;
+      color: #999;
+      width: auto;
+      height: auto;
+    }
+
+    .wd-empty__text {
       margin-top: 24rpx;
       font-size: 28rpx;
       color: $color-gray;
@@ -822,246 +867,232 @@ $color-card: #fff;
   }
 }
 
-.detail-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 1000;
+.detail-content {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  height: 85vh;
+  background-color: $color-card;
+  overflow: hidden;
 
-  .detail-content {
-    width: 100%;
-    height: 85vh;
-    background-color: $color-card;
-    border-radius: 24rpx 24rpx 0 0;
+  .detail-header {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32rpx;
+    border-bottom: 1rpx solid $color-border;
+    flex-shrink: 0;
 
-    .detail-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 32rpx;
-      border-bottom: 1rpx solid $color-border;
-      flex-shrink: 0;
-
-      .detail-title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $color-text;
-      }
+    .detail-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: $color-text;
     }
+  }
 
-    .detail-body {
-      flex: 1;
-      height: 0;
-      padding: 24rpx 32rpx;
-      box-sizing: border-box;
+  .detail-body {
+    flex: 1;
+    height: 0;
+    padding: 24rpx 32rpx;
+    box-sizing: border-box;
 
-      .detail-section {
-        margin-bottom: 28rpx;
+    .detail-section {
+      margin-bottom: 28rpx;
+
+      .section-title {
+        font-size: 28rpx;
+        font-weight: 600;
+        color: $color-main;
+        margin-bottom: 16rpx;
+        padding-left: 16rpx;
+        border-left: 6rpx solid $color-main;
+      }
+
+      .section-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16rpx;
 
         .section-title {
-          font-size: 28rpx;
-          font-weight: 600;
-          color: $color-main;
-          margin-bottom: 16rpx;
-          padding-left: 16rpx;
-          border-left: 6rpx solid $color-main;
+          margin-bottom: 0;
         }
 
-        .section-title-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 16rpx;
-
-          .section-title {
-            margin-bottom: 0;
-          }
-
-          .view-btn {
-            font-size: 24rpx;
-            color: $color-main;
-            padding: 6rpx 16rpx;
-            border: 1rpx solid $color-main;
-            border-radius: 6rpx;
-          }
-        }
-
-        .detail-grid {
-          display: flex;
-          flex-wrap: wrap;
-        }
-
-        .detail-row {
-          display: flex;
-          padding: 10rpx 0;
-          border-bottom: 1rpx solid #f5f5f5;
-          width: 50%;
-          box-sizing: border-box;
-          padding-right: 20rpx;
-
-          &:nth-child(2n) {
-            padding-right: 0;
-          }
-
-          &.full {
-            width: 100%;
-            padding-right: 0;
-          }
-
-          &.full + .detail-row:not(.full) {
-            width: 50%;
-          }
-
-          .row-label {
-            min-width: 130rpx;
-            font-size: 26rpx;
-            color: $color-gray;
-            flex-shrink: 0;
-          }
-
-          .row-value {
-            flex: 1;
-            font-size: 26rpx;
-            color: $color-text;
-            word-break: break-all;
-
-            &.break-all {
-              word-break: break-all;
-            }
-
-            &.text-success {
-              color: $color-success;
-            }
-
-            &.text-danger {
-              color: $color-danger;
-            }
-          }
-        }
-
-        .error-msg {
-          background-color: #fef0f0;
-          border-radius: 8rpx;
-          padding: 20rpx;
-          font-size: 26rpx;
-          color: $color-danger;
-          word-break: break-all;
-        }
-
-        .json-content {
-          background-color: #f5f7fa;
-          border-radius: 8rpx;
-          padding: 20rpx;
+        .view-btn {
           font-size: 24rpx;
-          color: $color-text-light;
-          word-break: break-all;
-          font-family: monospace;
-          white-space: pre-wrap;
-          max-height: 400rpx;
-          overflow: hidden;
+          color: $color-main;
+          padding: 6rpx 16rpx;
+          border: 1rpx solid $color-main;
+          border-radius: 6rpx;
+        }
+      }
 
-          &:active {
-            opacity: 0.8;
+      .detail-grid {
+        display: flex;
+        flex-wrap: wrap;
+      }
+
+      .detail-row {
+        display: flex;
+        padding: 10rpx 0;
+        border-bottom: 1rpx solid #f5f5f5;
+        width: 50%;
+        box-sizing: border-box;
+        padding-right: 20rpx;
+
+        &:nth-child(2n) {
+          padding-right: 0;
+        }
+
+        &.full {
+          width: 100%;
+          padding-right: 0;
+        }
+
+        &.full + .detail-row:not(.full) {
+          width: 50%;
+        }
+
+        .row-label {
+          min-width: 130rpx;
+          font-size: 26rpx;
+          color: $color-gray;
+          flex-shrink: 0;
+        }
+
+        .row-value {
+          flex: 1;
+          font-size: 26rpx;
+          color: $color-text;
+          word-break: break-all;
+
+          &.break-all {
+            word-break: break-all;
           }
+
+          &.text-success {
+            color: $color-success;
+          }
+
+          &.text-danger {
+            color: $color-danger;
+          }
+        }
+      }
+
+      .error-msg {
+        background-color: #fef0f0;
+        border-radius: 8rpx;
+        padding: 20rpx;
+        font-size: 26rpx;
+        color: $color-danger;
+        word-break: break-all;
+      }
+
+      .json-content {
+        background-color: #f5f7fa;
+        border-radius: 8rpx;
+        padding: 20rpx;
+        font-size: 24rpx;
+        color: $color-text-light;
+        word-break: break-all;
+        font-family: monospace;
+        white-space: pre-wrap;
+        max-height: 400rpx;
+        overflow: hidden;
+
+        &:active {
+          opacity: 0.8;
         }
       }
     }
   }
 }
 
-.json-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.6);
-  z-index: 2000;
+.json-modal-content {
+  width: 100%;
+  height: 100%;
+  background-color: $color-card;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
 
-  .json-modal-content {
-    width: 92%;
-    height: 70vh;
-    background-color: $color-card;
-    border-radius: 16rpx;
+  .json-modal-header {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28rpx 32rpx;
+    border-bottom: 1rpx solid $color-border;
+    flex-shrink: 0;
 
-    .json-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 28rpx 32rpx;
-      border-bottom: 1rpx solid $color-border;
-      flex-shrink: 0;
+    .json-modal-title {
+      font-size: 30rpx;
+      font-weight: 600;
+      color: $color-text;
+    }
+  }
 
-      .json-modal-title {
-        font-size: 30rpx;
-        font-weight: 600;
+  .json-modal-body {
+    flex: 1;
+    height: 0;
+    padding: 24rpx 32rpx;
+    background-color: #1e1e1e;
+
+    .json-full {
+      font-size: 24rpx;
+      color: #d4d4d4;
+      font-family: monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.6;
+    }
+  }
+
+  .json-modal-footer {
+    display: flex;
+    gap: 20rpx;
+    padding: 24rpx 32rpx;
+    border-top: 1rpx solid $color-border;
+    flex-shrink: 0;
+
+    :deep(.copy-btn),
+    :deep(.close-btn) {
+      flex: 1;
+      height: 80rpx;
+      line-height: 80rpx;
+      border-radius: 8rpx;
+      border: none;
+      padding: 0;
+
+      &::after {
+        border: none;
+      }
+
+      .wd-button__text {
+        font-size: 28rpx;
+      }
+    }
+
+    :deep(.copy-btn) {
+      background-color: #f0f2f5 !important;
+
+      .wd-button__text {
         color: $color-text;
       }
-    }
 
-    .json-modal-body {
-      flex: 1;
-      height: 0;
-      padding: 24rpx 32rpx;
-      background-color: #1e1e1e;
-
-      .json-full {
-        font-size: 24rpx;
-        color: #d4d4d4;
-        font-family: monospace;
-        white-space: pre-wrap;
-        word-break: break-all;
-        line-height: 1.6;
+      &:active {
+        background-color: #e4e7ed !important;
       }
     }
 
-    .json-modal-footer {
-      display: flex;
-      gap: 20rpx;
-      padding: 24rpx 32rpx;
-      border-top: 1rpx solid $color-border;
-      flex-shrink: 0;
+    :deep(.close-btn) {
+      background-color: $color-main !important;
 
-      .btn {
-        flex: 1;
-        height: 80rpx;
-        line-height: 80rpx;
-        border-radius: 8rpx;
-        font-size: 28rpx;
-        border: none;
-        padding: 0;
+      .wd-button__text {
+        color: #fff;
+      }
 
-        &.copy-btn {
-          background-color: #f0f2f5;
-          color: $color-text;
-
-          &:active {
-            background-color: #e4e7ed;
-          }
-        }
-
-        &.close-btn {
-          background-color: $color-main;
-          color: #fff;
-
-          &:active {
-            background-color: #3a8ee6;
-          }
-        }
+      &:active {
+        background-color: #3a8ee6 !important;
       }
     }
   }

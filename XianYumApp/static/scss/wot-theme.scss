@@ -1,0 +1,22 @@
+/**
+ * Wot UI 主题覆盖
+ * 沿用原项目蓝紫主色（#667eea），以 6 档为基准重排蓝色阶，
+ * 覆盖后所有 wd-* 组件的主色、链接色、选中态会自动对齐。
+ */
+
+:root,
+page,
+.wd-root-portal {
+  /* 主色阶 */
+  --wot-blue-1: #f4f5fe;
+  --wot-blue-2: #e6e9fc;
+  --wot-blue-3: #c4cbf7;
+  --wot-blue-4: #a1acf1;
+  --wot-blue-5: #8190ec;
+  --wot-blue-6: #667eea;
+  --wot-blue-7: #5568d6;
+  --wot-blue-8: #4554b3;
+  --wot-blue-9: #35428f;
+  --wot-blue-10: #26306b;
+  --wot-blue-opac: rgba(102, 126, 234, 0.08);
+}

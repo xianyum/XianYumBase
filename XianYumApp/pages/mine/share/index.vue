@@ -13,15 +13,19 @@
       <text class="qr-title">扫码下载体验</text>
       <text class="qr-subtitle">使用手机相机或扫码工具扫描</text>
       <view class="qr-tile">
-        <uv-qrcode
-            ref="qrcode"
-            :value="downLoadUrl"
-            :options="qrcodeOptions"
-            class="qrcode-component"
-        ></uv-qrcode>
+        <wd-qr-code
+            :text="downLoadUrl"
+            :size="200"
+            correct-level="H"
+            :margin="10"
+            logo="/static/logo.png"
+            :logo-width="40"
+            :logo-height="40"
+            custom-class="qrcode-component"
+        />
       </view>
       <view class="qr-meta" v-if="expireTime">
-        <uni-icons type="info" size="13" color="#9aa4b8"></uni-icons>
+        <wd-icon name="info-circle" :size="13" color="#9aa4b8" />
         <text>有效期至 {{ formatTime(expireTime) }}</text>
       </view>
     </view>
@@ -30,12 +34,12 @@
     <view class="feature-card">
       <view class="panel-head">
         <view class="panel-bar"></view>
-        <text class="panel-title">应用功能</text>
+        <text class="panel-title">热门功能</text>
       </view>
       <view class="feature-row">
         <view class="feature-item" v-for="item in features" :key="item.name">
           <view class="feature-icon" :style="{ backgroundColor: item.bgColor }">
-            <uni-icons :type="item.icon" size="20" :color="item.iconColor"></uni-icons>
+            <wd-icon class-prefix="icon" :name="item.icon" :size="22" color="#ffffff" custom-class="feature-iconfont" />
           </view>
           <text class="feature-name">{{ item.name }}</text>
         </view>
@@ -50,57 +54,68 @@
   </view>
 </template>
 
-<script>
-import {getLastApkApp} from "@/api/app/appVersionControl";
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { getLastApkApp as fetchLastApkApp } from '@/api/app/appVersionControl'
+import { getMenuClickRank } from '@/api/system/menu/menu'
+import { getToken } from '@/utils/auth'
 import { formatTime } from '@/utils/dateFormat.js'
 
-export default {
-  name: 'QrcodePage',
-  data() {
-    return {
-      downLoadUrl: '',
-      appVersion: 'v1.0.0',
-      expireTime: undefined,
-      formatTime,
-      features: [
-        { name: '行驶记录', icon: 'map-filled', bgColor: '#eaf1ff', iconColor: '#4f7cff' },
-        { name: '报表统计', icon: 'tune-filled', bgColor: '#f1ecff', iconColor: '#7c5cff' },
-        { name: '设备管理', icon: 'gear-filled', bgColor: '#e8f9f1', iconColor: '#23b26d' },
-        { name: '服务监控', icon: 'notification-filled', bgColor: '#fff4e5', iconColor: '#f59f0a' }
-      ],
-      qrcodeOptions: {
-        size: 200,
-        useDynamicSize: false,
-        errorCorrectLevel: 'H',
-        margin: 10,
-        backgroundColor: "#ffffff",
-        foregroundImageSrc: '/static/logo.png',
-        foregroundImageSize: 0.2
-      }
+const downLoadUrl = ref('')
+const appVersion = ref('v1.0.0')
+const expireTime = ref(undefined)
+// 默认展示四个真实菜单，登录后会用首页常用功能的数据覆盖
+const features = ref([
+  { name: '行驶记录', icon: 'hangshijilu', bgColor: '#5b8cff' },
+  { name: 'API密钥', icon: 'api-key', bgColor: '#7c5cff' },
+  { name: '在线用户', icon: 'zaixianyonghu', bgColor: '#34c77b' },
+  { name: '操作日志', icon: 'caozuorizhi', bgColor: '#ff9f43' }
+])
+
+// 后端图标可能携带 icon- 前缀，统一转成 iconfont 的类名后缀
+function toIconName(icon) {
+  return icon ? String(icon).replace(/^icon-/, '') : ''
+}
+
+async function getFeatures() {
+  // 未登录（如外部扫码打开分享页）时直接使用默认功能，避免触发登录过期弹窗
+  if (!getToken()) return
+  try {
+    const res = await getMenuClickRank()
+    if (res.code === 200 && res.data && res.data.length) {
+      features.value = res.data.slice(0, 4).map(item => ({
+        name: item.menuName,
+        icon: toIconName(item.icon) || 'app',
+        bgColor: item.iconBgColor || '#607d8b'
+      }))
     }
-  },
-  onLoad() {
-    this.getLastApkApp()
-  },
-  methods: {
-    getLastApkApp(){
-      const systemInfo = uni.getSystemInfoSync();
-      // #ifdef APP-PLUS
-      this.appVersion = systemInfo.appWgtVersion;
-      // #endif
-
-      // #ifdef H5
-      this.appVersion = systemInfo.appVersion
-      // #endif
-
-      getLastApkApp().then(res => {
-        this.downLoadUrl = res.data.fileInfo.fileUrl
-        this.expireTime = res.data.fileInfo.expireTime
-      });
-    }
-
+  } catch (e) {
+    // 未登录或接口异常时保留默认功能
   }
 }
+
+function getLastApkApp() {
+  const appBaseInfo = uni.getAppBaseInfo()
+  // #ifdef APP-PLUS
+  appVersion.value = appBaseInfo.appWgtVersion
+  // #endif
+
+  // #ifdef H5
+  // official: getAppBaseInfo().appVersion 仍有效，HBuilderX 误按 getSystemInfoSync 的废弃字段划线，用中括号取值规避提示
+  appVersion.value = appBaseInfo['appVersion']
+  // #endif
+
+  fetchLastApkApp().then(res => {
+    downLoadUrl.value = res.data.fileInfo.fileUrl
+    expireTime.value = res.data.fileInfo.expireTime
+  })
+}
+
+onLoad((options) => {
+  getLastApkApp()
+  getFeatures()
+})
 </script>
 
 <style lang="scss">
@@ -189,7 +204,7 @@ page {
     justify-content: center;
   }
 
-  .qrcode-component {
+  :deep(.qrcode-component) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -258,9 +273,16 @@ page {
     justify-content: center;
   }
 
+  // wd-icon 默认使用 wd-icons 字体，这里覆盖为项目 iconfont
+  :deep(.feature-iconfont) {
+    font-family: 'iconfont' !important;
+  }
+
   .feature-name {
     margin-top: 14rpx;
-    font-size: 24rpx;
+    font-size: 23rpx;
+    line-height: 1.3;
+    text-align: center;
     color: #5b6478;
   }
 }

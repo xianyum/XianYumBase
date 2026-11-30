@@ -9,58 +9,52 @@
         <text class="card-desc">完善资料，让你的账号更完整</text>
       </view>
 
-      <view class="field" :class="{ 'field-error': errors.nickName }">
+      <view class="field">
         <view class="field-label">
           <text>用户昵称</text>
           <text class="required">*</text>
         </view>
-        <view class="field-input">
-          <input
-            class="input-inner"
+        <wd-input
             v-model="user.nickName"
+            :maxlength="30"
             placeholder="请输入昵称"
-            placeholder-class="input-placeholder"
-            maxlength="30"
+            :error="!!errors.nickName"
+            :class="['edit-input', errors.nickName ? 'is-error' : '']"
             @input="clearError('nickName')"
-          />
-        </view>
+        />
         <text class="field-tip" v-if="errors.nickName">{{ errors.nickName }}</text>
       </view>
 
-      <view class="field" :class="{ 'field-error': errors.mobile }">
+      <view class="field">
         <view class="field-label">
           <text>手机号码</text>
           <text class="required">*</text>
         </view>
-        <view class="field-input">
-          <input
-            class="input-inner"
+        <wd-input
             v-model="user.mobile"
             type="number"
+            :maxlength="11"
             placeholder="请输入手机号码"
-            placeholder-class="input-placeholder"
-            maxlength="11"
+            :error="!!errors.mobile"
+            :class="['edit-input', errors.mobile ? 'is-error' : '']"
             @input="clearError('mobile')"
-          />
-        </view>
+        />
         <text class="field-tip" v-if="errors.mobile">{{ errors.mobile }}</text>
       </view>
 
-      <view class="field" :class="{ 'field-error': errors.email }">
+      <view class="field">
         <view class="field-label">
           <text>邮箱</text>
           <text class="required">*</text>
         </view>
-        <view class="field-input">
-          <input
-            class="input-inner"
+        <wd-input
             v-model="user.email"
+            :maxlength="50"
             placeholder="请输入邮箱"
-            placeholder-class="input-placeholder"
-            maxlength="50"
+            :error="!!errors.email"
+            :class="['edit-input', errors.email ? 'is-error' : '']"
             @input="clearError('email')"
-          />
-        </view>
+        />
         <text class="field-tip" v-if="errors.email">{{ errors.email }}</text>
       </view>
 
@@ -68,110 +62,110 @@
         <view class="field-label">
           <text>性别</text>
         </view>
-        <view class="sex-group">
-          <view
-            class="sex-chip"
-            :class="{ active: isSex(0) }"
-            @tap="selectSex(0)"
-          >
-            <uni-icons :type="isSex(0) ? 'checkmarkempty' : 'person'" size="14" :color="isSex(0) ? '#ffffff' : '#7a8499'"></uni-icons>
+        <wd-radio-group
+            v-model="user.sex"
+            type="button"
+            direction="horizontal"
+            custom-class="sex-group"
+        >
+          <wd-radio :value="0" custom-class="sex-radio">
+            <wd-icon name="user" size="14px" custom-class="sex-radio-icon" />
             <text>男</text>
-          </view>
-          <view
-            class="sex-chip"
-            :class="{ active: isSex(1) }"
-            @tap="selectSex(1)"
-          >
-            <uni-icons :type="isSex(1) ? 'checkmarkempty' : 'person'" size="14" :color="isSex(1) ? '#ffffff' : '#7a8499'"></uni-icons>
+          </wd-radio>
+          <wd-radio :value="1" custom-class="sex-radio">
+            <wd-icon name="user" size="14px" custom-class="sex-radio-icon" />
             <text>女</text>
-          </view>
-        </view>
+          </wd-radio>
+        </wd-radio-group>
       </view>
     </view>
 
     <view class="submit-wrap">
-      <view class="submit-btn" :class="{ 'is-loading': submitting }" @tap="submit">
+      <wd-button block custom-class="submit-btn" :loading="submitting" @click="submit">
         {{ submitting ? '保存中...' : '保存修改' }}
-      </view>
+      </wd-button>
     </view>
+    <wd-toast />
   </view>
 </template>
 
-<script>
-  import { getUserProfile } from "@/api/system/user"
-  import { updateUserProfile } from "@/api/system/user"
+<script setup>
+import { ref, reactive } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { getUserProfile, updateUserProfile } from '@/api/system/user'
+import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
-  export default {
-    data() {
-      return {
-        user: {
-          nickName: "",
-          mobile: "",
-          email: "",
-          sex: null
-        },
-        errors: {},
-        submitting: false
-      }
-    },
-    onLoad() {
-      this.getUser()
-    },
-    methods: {
-      getUser() {
-        getUserProfile().then(response => {
-          this.user = response.data
-        })
-      },
-      isSex(value) {
-        return String(this.user.sex) === String(value)
-      },
-      selectSex(value) {
-        this.user.sex = value
-      },
-      clearError(field) {
-        if (this.errors[field]) {
-          this.errors[field] = ''
-        }
-      },
-      validate() {
-        const errors = {}
-        if (!(this.user.nickName || '').trim()) {
-          errors.nickName = '用户昵称不能为空'
-        }
-        const mobile = (this.user.mobile || '').trim()
-        if (!mobile) {
-          errors.mobile = '手机号码不能为空'
-        } else if (!/^1[3-9]\d{9}$/.test(mobile)) {
-          errors.mobile = '请输入正确的手机号码'
-        }
-        const email = (this.user.email || '').trim()
-        if (!email) {
-          errors.email = '邮箱地址不能为空'
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          errors.email = '请输入正确的邮箱地址'
-        }
-        this.errors = errors
-        return Object.keys(errors).length === 0
-      },
-      submit() {
-        if (this.submitting) return
-        if (!this.validate()) return
-        const submitData = {
-          nickName: (this.user.nickName || '').trim(),
-          mobile: (this.user.mobile || '').trim(),
-          email: (this.user.email || '').trim(),
-          sex: this.user.sex
-        }
-        this.submitting = true
-        updateUserProfile(submitData).then(response => {
-          this.$modal.msgSuccess("修改成功")
-        }).catch(() => {}).finally(() => {
-          this.submitting = false
-        })
-      }
-    }
+const toast = useToast()
+
+const user = reactive({
+  nickName: '',
+  mobile: '',
+  email: '',
+  sex: null
+})
+const errors = ref({})
+const submitting = ref(false)
+
+function getUser() {
+  getUserProfile().then(response => {
+    const data = response.data || {}
+    Object.assign(user, data)
+    // 接口可能返回字符串，统一成数字，保证和 wd-radio 的 value 匹配
+    const sex = Number(data.sex)
+    user.sex = data.sex === null || data.sex === undefined || data.sex === '' || isNaN(sex) ? null : sex
+  })
+}
+
+function clearError(field) {
+  if (errors.value[field]) {
+    errors.value[field] = ''
   }
+}
+
+function validate() {
+  const errs = {}
+  if (!(user.nickName || '').trim()) {
+    errs.nickName = '用户昵称不能为空'
+  }
+  const mobile = (user.mobile || '').trim()
+  if (!mobile) {
+    errs.mobile = '手机号码不能为空'
+  } else if (!/^1[3-9]\d{9}$/.test(mobile)) {
+    errs.mobile = '请输入正确的手机号码'
+  }
+  const email = (user.email || '').trim()
+  if (!email) {
+    errs.email = '邮箱地址不能为空'
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errs.email = '请输入正确的邮箱地址'
+  }
+  errors.value = errs
+  return Object.keys(errs).length === 0
+}
+
+function submit() {
+  if (submitting.value) return
+  if (!validate()) return
+  const submitData = {
+    nickName: (user.nickName || '').trim(),
+    mobile: (user.mobile || '').trim(),
+    email: (user.email || '').trim(),
+    sex: user.sex
+  }
+  submitting.value = true
+  updateUserProfile(submitData)
+      .then(() => {
+        toast.success('修改成功')
+      })
+      .catch(() => {})
+      .finally(() => {
+        submitting.value = false
+      })
+}
+
+onLoad(() => {
+  getUser()
+})
 </script>
 
 <style lang="scss">
@@ -252,25 +246,6 @@
       margin-left: 6rpx;
     }
 
-    .field-input {
-      display: flex;
-      align-items: center;
-      height: 92rpx;
-      padding: 0 26rpx;
-      background: #f5f7fc;
-      border: 2rpx solid transparent;
-      border-radius: 20rpx;
-      transition: border-color 0.2s, background-color 0.2s;
-    }
-
-    .input-inner {
-      flex: 1;
-      height: 100%;
-      font-size: 30rpx;
-      color: #1f2430;
-      background: transparent;
-    }
-
     .field-tip {
       display: block;
       margin-top: 10rpx;
@@ -279,45 +254,76 @@
     }
   }
 
-  .field-error {
-    .field-input {
-      background: #fff6f6;
-      border-color: #ffb3b6;
-    }
-  }
-
-  .input-placeholder {
-    color: #b6bdcb;
-    font-size: 28rpx;
-  }
-
-  .sex-group {
-    display: flex;
-  }
-
-  .sex-chip {
-    min-width: 132rpx;
-    height: 64rpx;
-    padding: 0 28rpx;
-    box-sizing: border-box;
-    border-radius: 32rpx;
+  /* wd-input 外观对齐原设计 */
+  :deep(.edit-input) {
+    height: 92rpx;
+    padding: 0 26rpx;
     background: #f5f7fc;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 26rpx;
-    color: #5b6478;
-    margin-right: 20rpx;
-    transition: all 0.2s;
+    border: 2rpx solid transparent;
+    border-radius: 20rpx;
+    box-sizing: border-box;
+    transition: border-color 0.2s, background-color 0.2s;
 
-    text {
-      margin-left: 6rpx;
+    .wd-input__inner {
+      height: 100%;
+      font-size: 30rpx;
+      color: #1f2430;
     }
 
-    &.active {
-      background: linear-gradient(135deg, #667eea, #764ba2);
-      color: #ffffff;
-      box-shadow: 0 8rpx 18rpx rgba(102, 126, 234, 0.26);
+    .wd-input__placeholder {
+      color: #b6bdcb;
+      font-size: 28rpx;
+    }
+  }
+
+  :deep(.edit-input.is-error) {
+    background: #fff6f6;
+    border-color: #ffb3b6;
+  }
+
+  /* 性别单选：复用原胶囊样式覆盖 wd-radio 的 button 形态 */
+  :deep(.sex-group) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20rpx;
+
+    .sex-radio {
+      margin: 0;
+      min-width: 132rpx;
+      height: 64rpx;
+      padding: 0;
+      border: 2rpx solid transparent;
+      border-radius: 32rpx;
+      background: #f5f7fc;
+      box-shadow: none;
+
+      .wd-radio__label {
+        padding: 0 28rpx;
+        line-height: 60rpx;
+        font-size: 26rpx;
+        color: #5b6478;
+      }
+
+      /* 隐藏按钮形态自带的角标勾选图案，避免破坏胶囊外观 */
+      .wd-radio__shape {
+        display: none;
+      }
+
+      &.is-checked {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-color: transparent;
+        box-shadow: 0 8rpx 18rpx rgba(102, 126, 234, 0.26);
+
+        .wd-radio__label {
+          color: #ffffff;
+          font-weight: 500;
+        }
+      }
+    }
+
+    .sex-radio-icon {
+      margin-right: 8rpx;
+      vertical-align: -2rpx;
     }
   }
 
@@ -325,26 +331,26 @@
     margin-top: 50rpx;
   }
 
-  .submit-btn {
+  :deep(.submit-btn) {
     height: 96rpx;
+    border: none;
     border-radius: 48rpx;
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: #ffffff;
-    font-size: 31rpx;
-    font-weight: 600;
-    letter-spacing: 2rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: linear-gradient(135deg, #667eea, #764ba2) !important;
     box-shadow: 0 14rpx 30rpx rgba(102, 126, 234, 0.3);
-    transition: opacity 0.2s;
+
+    &::after {
+      border: none;
+    }
 
     &:active {
       opacity: 0.85;
     }
 
-    &.is-loading {
-      opacity: 0.65;
+    .wd-button__text {
+      font-size: 31rpx;
+      font-weight: 600;
+      color: #ffffff;
+      letter-spacing: 2rpx;
     }
   }
 </style>
