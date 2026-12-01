@@ -49,21 +49,6 @@
           </template>
         </wd-input>
       </view>
-
-      <view class="form-group">
-        <view class="form-label required">行驶事项</view>
-        <wd-checkbox-group v-model="formData.matter" custom-class="matter-group">
-          <wd-checkbox
-              v-for="item in options"
-              :key="item.value"
-              :name="item.value"
-              type="button"
-              custom-class="matter-checkbox"
-          >
-            {{ item.text }}
-          </wd-checkbox>
-        </wd-checkbox-group>
-      </view>
     </view>
 
     <!-- 提交按钮 -->
@@ -81,12 +66,10 @@ import { ref, reactive, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { formatTime } from '@/utils/dateFormat'
 import { saveEvDriveRecords } from '@/api/ev-drive/list'
-import { getDicts } from '@/api/system/dict/data'
 import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
 const toast = useToast()
 
-const options = ref([])
 const maxDate = ref(Date.now())
 const submitting = ref(false)
 const pickerVisible = ref(false)
@@ -96,23 +79,8 @@ const driveDateTs = ref(Date.now())
 const formData = reactive({
   driveDate: '',
   distanceKm: '',
-  electricityConsumed: '',
-  matter: []
+  electricityConsumed: ''
 })
-
-async function queryEvDriveMatter() {
-  await getDicts('ev_drive_matter').then(response => {
-    const list = response.data.map(item => ({
-      value: item.dictValue,
-      text: item.dictLabel
-    }))
-    options.value = list
-    // 默认选中第一项
-    if (list.length > 0) {
-      formData.matter = [list[0].value]
-    }
-  })
-}
 
 // 处理数字输入过滤（防止输入多个小数点）
 function handleNumberInput(field) {
@@ -151,9 +119,6 @@ function validate() {
   if (!(Number(formData.electricityConsumed) > 0)) {
     return '电量必须大于0'
   }
-  if (!formData.matter || formData.matter.length === 0) {
-    return '请至少选择一项行驶事项'
-  }
   return ''
 }
 
@@ -173,8 +138,7 @@ async function submitForm() {
     const submitData = {
       driveDate: formData.driveDate,
       distanceKm: Number(formData.distanceKm),
-      electricityConsumed: Number(formData.electricityConsumed),
-      matter: formData.matter
+      electricityConsumed: Number(formData.electricityConsumed)
     }
 
     const result = await saveEvDriveRecords(submitData)
@@ -211,7 +175,6 @@ onLoad(() => {
   maxDate.value = endOfToday.getTime()
   driveDateTs.value = Date.now()
   formData.driveDate = formatTime(new Date(driveDateTs.value), '{y}-{m}-{d}')
-  queryEvDriveMatter()
 })
 
 watch(driveDateTs, (ts) => {
@@ -302,17 +265,6 @@ watch(driveDateTs, (ts) => {
     .wd-input__placeholder {
       color: #909399;
       font-size: 28rpx;
-    }
-  }
-
-  /* 行驶事项多选 */
-  :deep(.matter-group) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16rpx;
-
-    .matter-checkbox {
-      margin-right: 0;
     }
   }
 

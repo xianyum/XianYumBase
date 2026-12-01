@@ -1,131 +1,130 @@
 <template>
-  <view class="energy-consume-container">
-    <view class="top-bar">
-      <view class="search-input-wrap" @tap="showFilter = true">
-        <wd-icon name="calendar-line" size="32rpx" color="#909399" />
-        <text class="filter-display">{{ dateRangeText || '驾驶日期筛选' }}</text>
+  <view class="ev-drive-calendar-page">
+    <!-- 日历卡片 -->
+    <view class="calendar-card">
+      <view class="calendar-head">
+        <view class="month-nav" @tap="changeMonth(-1)">
+          <wd-icon name="left" size="36rpx" color="#606266" />
+        </view>
+        <view class="month-title-wrap">
+          <view class="month-title-line" @tap="openMonthPicker">
+            <text class="month-title">{{ monthTitle }}</text>
+          </view>
+        </view>
+        <view class="month-nav" :class="{ 'is-disabled': isCurrentMonth }" @tap="changeMonth(1)">
+          <wd-icon name="right" size="36rpx" :color="isCurrentMonth ? '#c8c9cc' : '#606266'" />
+        </view>
       </view>
-      <view class="add-btn" @tap="handleAdd">
-        <wd-icon name="plus" size="36rpx" color="#67c23a" />
-      </view>
-      <view class="filter-btn" :class="{ active: hasFilter }" @tap="showFilter = true">
-        <wd-icon name="list" size="36rpx" color="#606266" />
+
+      <view class="calendar-body" @touchstart="handleTouchStart" @touchend="handleTouchEnd">
+        <wd-calendar-view
+          v-model="selectedTs"
+          type="date"
+          :min-date="calendarMin"
+          :max-date="calendarMax"
+          :panel-height="calendarPanelHeight"
+          :show-panel-title="false"
+          :formatter="calendarFormatter"
+          custom-class="ev-calendar"
+        />
       </view>
     </view>
 
-    <wd-popup
-        v-model="showFilter"
-        position="bottom"
-        round
-        :z-index="2000"
-        custom-style="max-height: 75vh; display: flex; flex-direction: column; overflow: hidden;"
-    >
-      <view class="drawer-content">
-        <view class="drawer-header">
-          <text class="drawer-title">筛选条件</text>
-          <wd-icon name="close" size="40rpx" color="#909399" @click="showFilter = false" />
-        </view>
-        <scroll-view scroll-y class="drawer-body">
-          <view class="filter-group">
-            <view class="filter-label">驾驶日期</view>
-            <view class="chip-list">
-              <view
-                  class="chip"
-                  :class="{ active: pendingQuickDateType === 'month' }"
-                  @tap="pendingQuickDateType = 'month'"
-              >当月</view>
-              <view
-                  class="chip"
-                  :class="{ active: pendingQuickDateType === 'lastMonth' }"
-                  @tap="pendingQuickDateType = 'lastMonth'"
-              >上个月</view>
-              <view
-                  class="chip"
-                  :class="{ active: pendingQuickDateType === 'year' }"
-                  @tap="pendingQuickDateType = 'year'"
-              >近一年</view>
-            </view>
+    <!-- 本月汇总 -->
+    <view class="summary-card">
+      <view class="summary-head">
+        <view class="label-bar"></view>
+        <text class="summary-title">本月汇总</text>
+        <text class="summary-extra" v-if="monthRecordCount">{{ monthRecordCount }} 条记录</text>
+      </view>
+      <view class="summary-body">
+        <view class="summary-item">
+          <view class="value-line">
+            <text class="summary-value">{{ formatNumber(summary.totalDistanceKm) }}</text>
+            <text class="summary-unit">公里</text>
           </view>
-        </scroll-view>
-        <view class="drawer-footer">
-          <view class="drawer-btn reset" @tap="resetQuery">重置</view>
-          <view class="drawer-btn confirm" @tap="handleFilterConfirm">确定</view>
+          <text class="summary-label">总行驶</text>
+        </view>
+        <view class="summary-split"></view>
+        <view class="summary-item">
+          <view class="value-line">
+            <text class="summary-value">{{ formatNumber(summary.totalElectricityConsumed) }}</text>
+            <text class="summary-unit">度</text>
+          </view>
+          <text class="summary-label">总耗电</text>
+        </view>
+        <view class="summary-split"></view>
+        <view class="summary-item">
+          <view class="value-line">
+            <text class="summary-value primary">{{ formatNumber(summary.electricityPerKm) }}</text>
+            <text class="summary-unit">度/公里</text>
+          </view>
+          <text class="summary-label">平均能耗</text>
         </view>
       </view>
-    </wd-popup>
-
-    <view class="energy-consume-list" v-if="energyConsumeList.length > 0">
-      <view class="summary-card">
-        <view class="summary-row">
-          <view class="summary-label">
-            <view class="label-bar"></view>
-            <text>本周期合计</text>
-          </view>
-        </view>
-        <view class="summary-stats">
-          <view class="stat-cell">
-            <view class="stat-top">
-              <text class="stat-value">{{ summaryInfo.totalDistanceKm }}</text>
-              <text class="stat-unit">公里</text>
-            </view>
-            <text class="stat-label">总行驶</text>
-          </view>
-          <view class="stat-cell">
-            <view class="stat-top">
-              <text class="stat-value">{{ summaryInfo.totalElectricityConsumed }}</text>
-              <text class="stat-unit">度</text>
-            </view>
-            <text class="stat-label">总耗电</text>
-          </view>
-          <view class="stat-cell">
-            <view class="stat-top">
-              <text class="stat-value">{{ summaryInfo.electricityPerKm }}</text>
-              <text class="stat-unit">度/km</text>
-            </view>
-            <text class="stat-label">能耗</text>
-          </view>
-        </view>
-      </view>
-
-      <view v-for="(item, index) in energyConsumeList" :key="item.id || index" class="record-item">
-        <view class="record-head">
-          <view class="head-date">
-            <text class="date-text">{{ formatDateDisplay(item.driveDate) }}</text>
-            <text class="weekday">{{ getWeekday(item.driveDate) }}</text>
-          </view>
-          <view class="record-delete" v-if="checkPermi(['ev-drive-records:delete'])" @tap.stop="handleDelete(item)">
-            <wd-icon name="delete" size="28rpx" color="#c0c4cc" />
-          </view>
-        </view>
-
-        <view class="record-line">
-          <text class="line-label">行驶里程</text>
-          <view class="line-value">
-            <text class="value-main">{{ item.distanceKm }}</text>
-            <text class="value-unit">公里</text>
-          </view>
-        </view>
-
-        <view class="record-line">
-          <text class="line-label">总耗电</text>
-          <view class="line-value energy">
-            <text class="value-sub">{{ item.electricityPerKm }} 度/km</text>
-            <text class="value-main energy-text">{{ item.electricityConsumed }}</text>
-            <text class="value-unit">度</text>
-          </view>
-        </view>
-      </view>
-
-      <wd-loadmore
-          v-if="loadMoreStatus !== 'more'"
-          :state="loadmoreState"
-          loading-text="正在加载..."
-          finished-text="没有更多数据了"
-      />
-      <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <wd-empty v-else custom-class="page-empty" tip="暂无数据" />
+    <!-- 选中日期的记录 -->
+    <view class="records-section">
+      <view class="section-head">
+        <view class="section-date">
+          <text class="date-text">{{ selectedDayLabel }}</text>
+          <text class="date-week">{{ selectedWeekday }}</text>
+        </view>
+      </view>
+
+      <view class="state-box" v-if="loading">
+        <wd-loading size="40rpx" color="#667eea" />
+        <text class="state-text">加载中...</text>
+      </view>
+
+      <view class="state-box" v-else-if="dayRecords.length === 0">
+        <wd-empty custom-class="day-empty" icon-size="48px" tip="当日暂无行驶记录" />
+      </view>
+
+      <view class="record-list" v-else>
+        <view class="record-card" v-for="item in dayRecords" :key="item.id">
+          <view class="record-top">
+            <view class="distance-block">
+              <text class="distance-value">{{ formatNumber(item.distanceKm) }}</text>
+              <text class="distance-unit">公里</text>
+            </view>
+            <view
+              class="record-delete"
+              v-if="checkPermi(['ev-drive-records:delete'])"
+              @tap.stop="handleDelete(item)"
+            >
+              <wd-icon name="delete" size="32rpx" color="#c0c4cc" />
+            </view>
+          </view>
+
+          <view class="record-meta">
+            <view class="meta-item">
+              <text class="meta-label">耗电</text>
+              <text class="meta-value">{{ formatNumber(item.electricityConsumed) }} 度</text>
+            </view>
+            <view class="meta-item">
+              <text class="meta-label">能耗</text>
+              <text class="meta-value">{{ formatNumber(item.electricityPerKm) }} 度/公里</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="add-record-wrap" v-if="!loading && dayRecords.length === 0">
+        <wd-button custom-class="add-record-btn" @click="handleAdd">记一笔</wd-button>
+      </view>
+    </view>
+
+    <wd-datetime-picker
+      v-model="pickerValue"
+      v-model:visible="pickerVisible"
+      type="year-month"
+      title="选择年月"
+      :min-date="pickerMinDate"
+      :max-date="pickerMaxDate"
+      @confirm="handleMonthPick"
+    />
 
     <wd-toast />
     <wd-dialog />
@@ -133,8 +132,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, getCurrentInstance } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { ref, computed, getCurrentInstance } from 'vue'
+import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import tab from '@/plugins/tab'
 import { formatTime } from '@/utils/dateFormat'
 import { getEvDriveRecordsPage, delEvDriveRecords } from '@/api/ev-drive/list'
@@ -142,584 +141,645 @@ import { checkPermi } from '@/utils/permission'
 import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
 
-const DEFAULT_QUICK_DATE_TYPE = 'month'
+const MONTH_PAGE_SIZE = 100
+const MAX_PAGE_COUNT = 5
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 const { proxy } = getCurrentInstance()
 const toast = useToast()
 const dialog = useDialog()
 
-const queryParams = reactive({
-  pageNum: 1,
-  pageSize: 10,
-  params: {
-    beginTime: undefined,
-    endTime: undefined
-  }
-})
-const dateRangeText = ref('')
-const quickDateType = ref(DEFAULT_QUICK_DATE_TYPE)
-const pendingQuickDateType = ref(DEFAULT_QUICK_DATE_TYPE)
-const energyConsumeList = ref([])
+const currentMonth = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+const selectedTs = ref(Date.now())
+const records = ref([])
+const summary = ref({ totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 })
 const loading = ref(false)
-const hasMore = ref(true)
-const total = ref(0)
-const loadMoreStatus = ref('more')
-const summaryInfo = ref({
-  totalDistanceKm: 0,
-  totalElectricityConsumed: 0,
-  electricityPerKm: 0
+const pickerVisible = ref(false)
+const pickerValue = ref(currentMonth.value.getTime())
+const pickerMinDate = new Date(2000, 0, 1).getTime()
+const pickerMaxDate = Date.now()
+
+const toDayTimestamp = (dateLike) => {
+  const date = new Date(String(dateLike).slice(0, 10).replace(/-/g, '/'))
+  return isNaN(date.getTime()) ? 0 : date.getTime()
+}
+
+const isSameMonth = (date, target) =>
+  date.getFullYear() === target.getFullYear() && date.getMonth() === target.getMonth()
+
+const monthTitle = computed(
+  () => `${currentMonth.value.getFullYear()}年${currentMonth.value.getMonth() + 1}月`
+)
+
+const isCurrentMonth = computed(() => isSameMonth(currentMonth.value, new Date()))
+
+const calendarMin = computed(() => currentMonth.value.getTime())
+
+const calendarMax = computed(() => {
+  const month = currentMonth.value
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0)
+  return lastDay.getTime() + 24 * 60 * 60 * 1000 - 1
 })
-const showFilter = ref(false)
 
-const hasFilter = computed(() => quickDateType.value !== DEFAULT_QUICK_DATE_TYPE)
-const loadmoreState = computed(() => {
-  if (loadMoreStatus.value === 'noMore') return 'finished'
-  if (loadMoreStatus.value === 'loading') return 'loading'
-  return ''
+const calendarPanelHeight = computed(() => {
+  const month = currentMonth.value
+  const offset = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const rows = Math.ceil((offset + daysInMonth) / 7)
+  return rows * 60 + (rows - 1) * 4
 })
 
+const recordsByDay = computed(() => {
+  const map = {}
+  records.value.forEach((item) => {
+    const key = formatTime(item.driveDate, '{y}-{m}-{d}')
+    if (!key) return
+    if (!map[key]) map[key] = { distance: 0, count: 0 }
+    map[key].distance += Number(item.distanceKm) || 0
+    map[key].count += 1
+  })
+  return map
+})
 
-watch(showFilter, (val) => {
-  if (val) {
-    pendingQuickDateType.value = quickDateType.value
+const formatDistance = (value) => {
+  const num = Number(value) || 0
+  return `${(num >= 100 ? num.toFixed(0) : num.toFixed(1)).replace(/\.0$/, '')}km`
+}
+
+// 统一保留两位小数，避免汇总值与明细值的小数位不一致
+const formatNumber = (value) => {
+  const num = Number(value)
+  return isFinite(num) ? num.toFixed(2) : '0.00'
+}
+
+// 按当日里程分档，用于日历里 km 的阶梯颜色
+const distanceLevel = (distance) => {
+  if (distance > 100) return 'level-max'
+  if (distance > 50) return 'level-high'
+  if (distance > 20) return 'level-mid'
+  return 'level-low'
+}
+
+const calendarFormatter = computed(() => {
+  const map = recordsByDay.value
+  const endOfToday = new Date()
+  endOfToday.setHours(23, 59, 59, 999)
+  const endOfTodayTs = endOfToday.getTime()
+
+  return (day) => {
+    const key = formatTime(day.date, '{y}-{m}-{d}')
+    const info = map[key]
+    // 今天之后的日期禁止选择
+    if (day.date > endOfTodayTs) {
+      day.disabled = true
+    }
+    day.customClass = info ? `has-record ${distanceLevel(info.distance)}` : ''
+    day.bottomInfo = info ? formatDistance(info.distance) : ''
+    return day
   }
 })
 
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const selectedDayKey = computed(() => formatTime(selectedTs.value, '{y}-{m}-{d}'))
+const selectedDayLabel = computed(() => formatTime(selectedTs.value, '{m}月{d}日'))
+const selectedWeekday = computed(() => {
+  const date = new Date(selectedTs.value)
+  return isNaN(date.getTime()) ? '' : WEEKDAYS[date.getDay()]
+})
 
-const formatDateDisplay = (date) => formatTime(date, '{m}月{d}日')
-const getWeekday = (date) => {
-  if (!date) return ''
-  return WEEKDAYS[new Date(String(date).replace(/-/g, '/')).getDay()]
+const dayRecords = computed(() =>
+  records.value.filter((item) => formatTime(item.driveDate, '{y}-{m}-{d}') === selectedDayKey.value)
+)
+
+const monthRecordCount = computed(() => records.value.length)
+
+const monthQueryParams = computed(() => {
+  const month = currentMonth.value
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0)
+  return {
+    beginTime: formatTime(month, '{y}-{m}-{d} 00:00:00'),
+    endTime: formatTime(lastDay, '{y}-{m}-{d} 23:59:59')
+  }
+})
+
+// 选中一个月的默认日期：当月取今天，历史月份取最后一条有记录的日期
+const selectDefaultDay = () => {
+  const now = new Date()
+  if (isSameMonth(currentMonth.value, now)) {
+    selectedTs.value = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    return
+  }
+  const keys = Object.keys(recordsByDay.value).sort()
+  const lastKey = keys[keys.length - 1]
+  selectedTs.value = lastKey ? toDayTimestamp(lastKey) : calendarMin.value
+}
+
+let fetchSeq = 0
+
+const fetchMonthRecords = async ({ resetSelection = false } = {}) => {
+  const seq = ++fetchSeq
+  loading.value = true
+  const { beginTime, endTime } = monthQueryParams.value
+  try {
+    const list = []
+    let otherInfo = null
+    let pageNum = 1
+    while (pageNum <= MAX_PAGE_COUNT) {
+      const response = await getEvDriveRecordsPage({
+        pageNum,
+        pageSize: MONTH_PAGE_SIZE,
+        params: { beginTime, endTime }
+      })
+      if (seq !== fetchSeq) return
+      if (response.code !== 200) break
+      if (pageNum === 1) otherInfo = response.otherInfo
+      const pageList = response.data || []
+      list.push(...pageList)
+      const total = Number(response.total || 0)
+      if (list.length >= total || pageList.length < MONTH_PAGE_SIZE) break
+      pageNum++
+    }
+
+    records.value = list
+    summary.value = {
+      totalDistanceKm: otherInfo?.totalDistanceKm || 0,
+      totalElectricityConsumed: otherInfo?.totalElectricityConsumed || 0,
+      electricityPerKm: otherInfo?.electricityPerKm || 0
+    }
+    if (resetSelection) selectDefaultDay()
+  } catch (error) {
+    if (seq === fetchSeq) toast.info('获取行驶记录失败')
+  } finally {
+    if (seq === fetchSeq) {
+      loading.value = false
+      uni.stopPullDownRefresh()
+    }
+  }
+}
+
+const openMonthPicker = () => {
+  pickerValue.value = currentMonth.value.getTime()
+  pickerVisible.value = true
+}
+
+// 左右滑动切换月份
+let touchStartX = 0
+let touchStartY = 0
+
+const handleTouchStart = (event) => {
+  const touch = event.touches?.[0] || event.changedTouches?.[0]
+  if (!touch) return
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+}
+
+const handleTouchEnd = (event) => {
+  const touch = event.changedTouches?.[0]
+  if (!touch) return
+  const deltaX = touch.clientX - touchStartX
+  const deltaY = touch.clientY - touchStartY
+  // 仅响应水平方向的滑动，避免与日历纵向滚动冲突
+  if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY) * 1.5) return
+  changeMonth(deltaX < 0 ? 1 : -1)
+}
+
+const switchMonth = (nextMonth) => {
+  currentMonth.value = nextMonth
+  records.value = []
+  summary.value = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 }
+  selectedTs.value = nextMonth.getTime()
+  fetchMonthRecords({ resetSelection: true })
+}
+
+const handleMonthPick = ({ value }) => {
+  const date = new Date(value)
+  if (isNaN(date.getTime())) return
+  const now = new Date()
+  const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+  // 不允许切换到未来的月份
+  const nextMonth = new Date(Math.min(new Date(date.getFullYear(), date.getMonth(), 1).getTime(), currentMonthStart))
+  if (isSameMonth(nextMonth, currentMonth.value)) return
+  switchMonth(nextMonth)
+}
+
+const changeMonth = (delta) => {
+  if (delta > 0 && isCurrentMonth.value) return
+  const base = currentMonth.value
+  switchMonth(new Date(base.getFullYear(), base.getMonth() + delta, 1))
 }
 
 const handleAdd = () => {
   tab.navigateTo('/pages/ev-drive/list/add')
 }
 
-const formatDateTime = (date, isStart) => {
-  const fmt = isStart ? '{y}-{m}-{d} 00:00:00' : '{y}-{m}-{d} 23:59:59'
-  return formatTime(date, fmt)
-}
-
-const applyQuickDate = (type) => {
-  quickDateType.value = type
-  const now = new Date()
-  let beginTime, endTime, beginText, endText
-
-  switch (type) {
-    case 'month': {
-      const monthFirst = new Date(now.getFullYear(), now.getMonth(), 1)
-      const monthLast = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-      beginTime = formatDateTime(monthFirst, true)
-      endTime = formatDateTime(monthLast, false)
-      beginText = formatTime(monthFirst, '{y}-{m}-{d}')
-      endText = formatTime(monthLast, '{y}-{m}-{d}')
-      break
-    }
-    case 'lastMonth': {
-      const lastMonthFirst = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      const lastMonthLast = new Date(now.getFullYear(), now.getMonth(), 0)
-      beginTime = formatDateTime(lastMonthFirst, true)
-      endTime = formatDateTime(lastMonthLast, false)
-      beginText = formatTime(lastMonthFirst, '{y}-{m}-{d}')
-      endText = formatTime(lastMonthLast, '{y}-{m}-{d}')
-      break
-    }
-    case 'year': {
-      const lastYear = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
-      beginTime = formatDateTime(lastYear, true)
-      endTime = formatDateTime(now, false)
-      beginText = formatTime(lastYear, '{y}-{m}-{d}')
-      endText = formatTime(now, '{y}-{m}-{d}')
-      break
-    }
-  }
-  queryParams.params.beginTime = beginTime
-  queryParams.params.endTime = endTime
-  dateRangeText.value = `${beginText} 至 ${endText}`
-}
-
-const handleFilterConfirm = () => {
-  showFilter.value = false
-  if (pendingQuickDateType.value !== quickDateType.value) {
-    applyQuickDate(pendingQuickDateType.value)
-    handleQuery()
-  }
-}
-
-const getEnergyConsumeList = async (type = 'more') => {
-  if (loading.value) return
-  loading.value = true
-  try {
-    const response = await getEvDriveRecordsPage(queryParams)
-    if (response.code === 200) {
-      const list = response.data
-      const totalNum = response.total
-
-      summaryInfo.value = {
-        totalDistanceKm: response.otherInfo?.totalDistanceKm || 0,
-        totalElectricityConsumed: response.otherInfo?.totalElectricityConsumed || 0,
-        electricityPerKm: response.otherInfo?.electricityPerKm || 0
-      }
-
-      if (type === 'refresh' || queryParams.pageNum === 1) {
-        energyConsumeList.value = list
-      } else {
-        energyConsumeList.value = [...energyConsumeList.value, ...list]
-      }
-      total.value = totalNum
-      hasMore.value = energyConsumeList.value.length < totalNum
-      loadMoreStatus.value = hasMore.value ? 'more' : 'noMore'
-    }
-  } catch (error) {
-    loadMoreStatus.value = 'more'
-    toast.info('获取能耗数据错误')
-  } finally {
-    loading.value = false
-    if (type === 'refresh') {
-      uni.stopPullDownRefresh()
-    }
-  }
-}
-
 const handleDelete = (row) => {
-  const ids = [row.id]
-  dialog.confirm({ msg: '确定要删除这条能耗记录吗？' }).then(function () {
-    return delEvDriveRecords(ids)
-  }).then(() => {
-    toast.success('删除成功')
-    getEnergyConsumeList('refresh')
-  }).catch(() => {
-  })
+  dialog
+    .confirm({ msg: '确定要删除这条行驶记录吗？' })
+    .then(() => delEvDriveRecords([row.id]))
+    .then(() => {
+      toast.success('删除成功')
+      fetchMonthRecords()
+    })
+    .catch(() => {})
 }
 
-const handleQuery = () => {
-  queryParams.pageNum = 1
-  energyConsumeList.value = []
-  hasMore.value = true
-  loadMoreStatus.value = 'more'
-  summaryInfo.value = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 }
-  getEnergyConsumeList('refresh')
-}
-
-const resetQuery = () => {
-  pendingQuickDateType.value = DEFAULT_QUICK_DATE_TYPE
-  applyQuickDate(DEFAULT_QUICK_DATE_TYPE)
-  showFilter.value = false
-  handleQuery()
+// 供新增页返回时调用，刷新后自动选中新记录对应的日期
+const handleQuery = async () => {
+  const beforeIds = new Set(records.value.map((item) => item.id))
+  await fetchMonthRecords()
+  const added = records.value.find((item) => !beforeIds.has(item.id))
+  if (added) {
+    const ts = toDayTimestamp(added.driveDate)
+    if (ts) selectedTs.value = ts
+  }
 }
 
 onLoad((options) => {
   proxy.$setPageTitle(options.pageTitle)
-  applyQuickDate(DEFAULT_QUICK_DATE_TYPE)
-  handleQuery()
+  fetchMonthRecords({ resetSelection: true })
 })
 
 onPullDownRefresh(() => {
-  queryParams.pageNum = 1
-  energyConsumeList.value = []
-  hasMore.value = true
-  summaryInfo.value = { totalDistanceKm: 0, totalElectricityConsumed: 0, electricityPerKm: 0 }
-  getEnergyConsumeList('refresh')
+  if (loading.value) {
+    uni.stopPullDownRefresh()
+    return
+  }
+  fetchMonthRecords()
 })
 
-onReachBottom(() => {
-  if (hasMore.value && !loading.value) {
-    queryParams.pageNum++
-    getEnergyConsumeList('more')
-  }
-})
+defineExpose({ handleQuery })
 </script>
 
 <style lang="scss" scoped>
-$color-main: #409eff;
-$color-success: #67c23a;
-$color-gray: #909399;
-$color-text: #303133;
-$color-text-light: #606266;
-$color-border: #ebeef5;
-$color-bg: #f5f5f5;
-$color-card: #fff;
-
-.energy-consume-container {
-  background-color: $color-bg;
+.ev-drive-calendar-page {
   min-height: 100vh;
+  padding: 16rpx 24rpx 24rpx;
+  box-sizing: border-box;
+  background-color: var(--wot-filled-bottom, #f5f6f8);
+}
 
-  .top-bar {
-    position: sticky;
-    top: 0;
-    z-index: 100;
+.calendar-card,
+.summary-card {
+  background-color: #fff;
+  border-radius: 24rpx;
+  box-shadow: 0 4rpx 20rpx rgba(31, 35, 41, 0.05);
+}
+
+.calendar-card {
+  padding: 8rpx 16rpx 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  padding: 0 12rpx 8rpx;
+
+  .month-nav {
+    width: 64rpx;
+    height: 64rpx;
     display: flex;
     align-items: center;
-    gap: 20rpx;
-    padding: 20rpx 24rpx;
-    background-color: $color-card;
-    box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+    justify-content: center;
+    border-radius: 50%;
+    flex-shrink: 0;
 
-    .search-input-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 12rpx;
-      height: 72rpx;
-      padding: 0 24rpx;
-      background-color: #f5f7fa;
-      border-radius: 36rpx;
-
-      .filter-display {
-        flex: 1;
-        font-size: 28rpx;
-        color: $color-text;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
+    &:active {
+      background-color: rgba(0, 0, 0, 0.04);
     }
 
-    .add-btn {
-      width: 72rpx;
-      height: 72rpx;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: rgba($color-success, 0.1);
-      border-radius: 50%;
-      flex-shrink: 0;
-
-      &:active {
-        opacity: 0.7;
-      }
-    }
-
-    .filter-btn {
-      width: 72rpx;
-      height: 72rpx;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: #f5f7fa;
-      border-radius: 50%;
-      flex-shrink: 0;
-      position: relative;
-
-      &.active {
-        background-color: rgba($color-main, 0.1);
-
-        &::after {
-          content: '';
-          position: absolute;
-          top: 12rpx;
-          right: 12rpx;
-          width: 14rpx;
-          height: 14rpx;
-          background-color: $color-main;
-          border-radius: 50%;
-        }
-      }
-
-      &:active {
-        opacity: 0.7;
-      }
+    &.is-disabled {
+      pointer-events: none;
     }
   }
 
-  .drawer-content {
-    display: flex;
-    flex-direction: column;
-    background-color: $color-card;
-
-    .drawer-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 32rpx;
-      border-bottom: 1rpx solid $color-border;
-      flex-shrink: 0;
-
-      .drawer-title {
-        font-size: 32rpx;
-        font-weight: 600;
-        color: $color-text;
-      }
-    }
-
-    .drawer-body {
-      max-height: 55vh;
-      padding: 24rpx 32rpx;
-
-      .filter-group {
-        margin-bottom: 32rpx;
-
-        &:last-child {
-          margin-bottom: 0;
-        }
-
-        .filter-label {
-          font-size: 28rpx;
-          color: $color-text-light;
-          margin-bottom: 20rpx;
-        }
-
-        .chip-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 16rpx;
-
-          .chip {
-            padding: 14rpx 32rpx;
-            background-color: #f5f7fa;
-            border-radius: 8rpx;
-            font-size: 26rpx;
-            color: $color-text-light;
-            transition: all 0.2s;
-
-            &.active {
-              background-color: rgba($color-main, 0.1);
-              color: $color-main;
-              border: 1rpx solid $color-main;
-            }
-
-            &:active {
-              opacity: 0.7;
-            }
-          }
-        }
-      }
-    }
-
-    .drawer-footer {
-      display: flex;
-      gap: 24rpx;
-      padding: 24rpx 32rpx;
-      padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-      border-top: 1rpx solid $color-border;
-      flex-shrink: 0;
-
-      .drawer-btn {
-        flex: 1;
-        height: 84rpx;
-        line-height: 84rpx;
-        text-align: center;
-        border-radius: 12rpx;
-        font-size: 30rpx;
-
-        &.reset {
-          background-color: #f5f7fa;
-          color: $color-text-light;
-
-          &:active {
-            background-color: #e9e9eb;
-          }
-        }
-
-        &.confirm {
-          background-color: $color-main;
-          color: #fff;
-
-          &:active {
-            background-color: darken($color-main, 5%);
-          }
-        }
-      }
-    }
-  }
-
-  .energy-consume-list {
-    padding: 20rpx;
-
-    .load-more-tip {
-      text-align: center;
-      font-size: 24rpx;
-      color: $color-gray;
-      padding: 24rpx 0;
-    }
-
-    .summary-card {
-      margin-bottom: 20rpx;
-      padding: 24rpx 28rpx;
-      background-color: $color-card;
-      border-radius: 16rpx;
-      box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
-
-      .summary-row {
-        margin-bottom: 20rpx;
-      }
-
-      .summary-label {
-        display: flex;
-        align-items: center;
-        gap: 12rpx;
-
-        .label-bar {
-          width: 6rpx;
-          height: 24rpx;
-          background-color: $color-main;
-          border-radius: 3rpx;
-        }
-
-        text {
-          font-size: 26rpx;
-          color: $color-text-light;
-          font-weight: 500;
-        }
-      }
-
-      .summary-stats {
-        display: flex;
-        gap: 16rpx;
-
-        .stat-cell {
-          flex: 1;
-          padding: 20rpx 16rpx;
-          background-color: #f5f7fa;
-          border-radius: 12rpx;
-          display: flex;
-          flex-direction: column;
-
-          .stat-top {
-            display: flex;
-            align-items: baseline;
-            gap: 4rpx;
-            line-height: 1.2;
-          }
-
-          .stat-value {
-            font-size: 40rpx;
-            font-weight: 700;
-            color: $color-text;
-          }
-
-          .stat-unit {
-            font-size: 22rpx;
-            color: $color-gray;
-          }
-
-          .stat-label {
-            font-size: 22rpx;
-            color: $color-gray;
-            margin-top: 8rpx;
-          }
-        }
-      }
-    }
-
-    .record-item {
-      padding: 26rpx 28rpx;
-      background-color: $color-card;
-      border-radius: 20rpx;
-      box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
-      margin-bottom: 20rpx;
-      transition: transform 0.2s ease, opacity 0.2s ease;
-
-      &:last-child { margin-bottom: 0; }
-
-      &:active {
-        transform: scale(0.985);
-        opacity: 0.94;
-      }
-
-      .record-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 16rpx;
-      }
-
-      .head-date {
-        display: flex;
-        align-items: baseline;
-        gap: 10rpx;
-
-        .date-text {
-          font-size: 28rpx;
-          font-weight: 600;
-          color: $color-text;
-        }
-
-        .weekday {
-          font-size: 22rpx;
-          color: $color-gray;
-        }
-      }
-
-      .record-delete {
-        width: 48rpx;
-        height: 48rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-
-        &:active { background-color: #f5f7fa; }
-      }
-
-      .record-line {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16rpx;
-        padding: 6rpx 0;
-
-        .line-label {
-          font-size: 26rpx;
-          color: $color-gray;
-          flex-shrink: 0;
-        }
-
-        .line-value {
-          display: flex;
-          align-items: baseline;
-          gap: 4rpx;
-
-          .value-main {
-            font-size: 32rpx;
-            font-weight: 700;
-            color: $color-text;
-            line-height: 1.2;
-          }
-
-          .value-unit {
-            font-size: 22rpx;
-            color: $color-gray;
-          }
-
-          .value-sub {
-            margin-right: 12rpx;
-            font-size: 22rpx;
-            color: #b0b6c3;
-          }
-
-          .energy-text {
-            color: #f59f0a;
-          }
-        }
-      }
-    }
-  }
-
-  :deep(.page-empty) {
+  .month-title-wrap {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 120rpx 0;
-    background-color: $color-card;
-    border-radius: 16rpx;
-    margin: 24rpx;
 
-    .wd-empty__icon {
-      font-size: 100rpx;
-      color: #999;
-      width: auto;
-      height: auto;
+    .month-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6rpx;
+      padding: 4rpx 16rpx;
+      border-radius: 24rpx;
+
+      &:active {
+        background-color: rgba(0, 0, 0, 0.04);
+      }
     }
 
-    .wd-empty__text {
-      margin-top: 24rpx;
-      font-size: 28rpx;
-      color: $color-gray;
-      letter-spacing: 1rpx;
+    .month-title {
+      font-size: 32rpx;
+      font-weight: 600;
+      color: var(--wot-text-main, #1f2329);
+      line-height: 40rpx;
+    }
+  }
+}
+
+:deep(.ev-calendar) {
+  .wd-month-panel__weeks {
+    padding: 8rpx 8rpx;
+  }
+
+  .wd-month__days {
+    padding: 0 8rpx;
+  }
+
+  .wd-month__day.has-record .wd-month__day-text {
+    font-weight: 700;
+    color: var(--wot-primary-6, #667eea);
+  }
+
+  .wd-month__day.has-record .wd-month__day-bottom {
+    bottom: 0;
+    margin: 0 6px;
+    font-size: 20rpx;
+    font-weight: 600;
+    line-height: 24rpx;
+    border-radius: 8rpx;
+  }
+
+  // 里程阶梯色：低（绿）/ 中（蓝）/ 高（橙）/ 超高（红）
+  .wd-month__day.has-record.level-low .wd-month__day-bottom {
+    color: #00b42a;
+    background-color: rgba(0, 180, 42, 0.12);
+  }
+
+  .wd-month__day.has-record.level-mid .wd-month__day-bottom {
+    color: #1677ff;
+    background-color: rgba(22, 119, 255, 0.12);
+  }
+
+  .wd-month__day.has-record.level-high .wd-month__day-bottom {
+    color: #ff6b00;
+    background-color: rgba(255, 107, 0, 0.12);
+  }
+
+  .wd-month__day.has-record.level-max .wd-month__day-bottom {
+    color: #f53f3f;
+    background-color: rgba(245, 63, 63, 0.14);
+  }
+
+  .wd-month__day.is-selected .wd-month__day-container {
+    background: transparent !important;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      width: 30px;
+      height: 30px;
+      margin-left: -15px;
+      border-radius: 50%;
+      background-color: var(--wot-primary-6, #667eea);
+      z-index: 0;
+    }
+  }
+
+  .wd-month__day.is-selected .wd-month__day-text {
+    position: relative;
+    z-index: 1;
+    color: #fff;
+  }
+}
+
+.summary-card {
+  padding: 20rpx 24rpx;
+  margin-bottom: 16rpx;
+
+  .summary-head {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+
+    .label-bar {
+      width: 6rpx;
+      height: 24rpx;
+      border-radius: 3rpx;
+      background-color: var(--wot-primary-6, #667eea);
+    }
+
+    .summary-title {
+      font-size: 26rpx;
+      font-weight: 500;
+      color: var(--wot-text-secondary, #4e5969);
+    }
+
+    .summary-extra {
+      margin-left: auto;
+      font-size: 22rpx;
+      color: var(--wot-text-auxiliary, #8f959e);
+    }
+  }
+
+  .summary-body {
+    display: flex;
+    align-items: center;
+    margin-top: 14rpx;
+
+    .summary-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+
+      .value-line {
+        display: flex;
+        align-items: baseline;
+        gap: 4rpx;
+        line-height: 1.2;
+      }
+
+      .summary-value {
+        font-size: 40rpx;
+        font-weight: 700;
+        color: var(--wot-text-main, #1f2329);
+
+        &.primary {
+          color: var(--wot-primary-6, #667eea);
+        }
+      }
+
+      .summary-unit {
+        font-size: 22rpx;
+        color: var(--wot-text-auxiliary, #8f959e);
+      }
+
+      .summary-label {
+        margin-top: 8rpx;
+        font-size: 22rpx;
+        color: var(--wot-text-auxiliary, #8f959e);
+      }
+    }
+
+    .summary-split {
+      width: 1rpx;
+      height: 52rpx;
+      background-color: var(--wot-divider-light, rgba(0, 0, 0, 0.06));
+    }
+  }
+}
+
+.records-section {
+  .section-head {
+    display: flex;
+    align-items: center;
+    padding: 0 8rpx 10rpx;
+
+    .section-date {
+      display: flex;
+      align-items: baseline;
+      gap: 12rpx;
+
+      .date-text {
+        font-size: 30rpx;
+        font-weight: 600;
+        color: var(--wot-text-main, #1f2329);
+      }
+
+      .date-week {
+        font-size: 24rpx;
+        color: var(--wot-text-auxiliary, #8f959e);
+      }
+    }
+  }
+
+  .state-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24rpx 40rpx 28rpx;
+    background-color: #fff;
+    border-radius: 24rpx;
+
+    .state-text {
+      margin-top: 16rpx;
+      font-size: 24rpx;
+      color: var(--wot-text-auxiliary, #8f959e);
+    }
+  }
+
+  :deep(.day-empty) {
+    padding: 16rpx 0 8rpx;
+  }
+
+  .add-record-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 16rpx;
+    margin-bottom: calc(4rpx + env(safe-area-inset-bottom));
+
+    :deep(.add-record-btn) {
+      height: 72rpx;
+      padding: 0 56rpx;
+      border: none;
+      border-radius: 36rpx;
+      background: linear-gradient(135deg, #667eea, #764ba2) !important;
+      box-shadow: 0 8rpx 18rpx rgba(102, 126, 234, 0.28);
+
+      &::after {
+        border: none;
+      }
+
+      &:active {
+        opacity: 0.85;
+      }
+
+      .wd-button__text {
+        font-size: 26rpx;
+        font-weight: 500;
+        color: #ffffff;
+        letter-spacing: 1rpx;
+      }
+    }
+  }
+
+  .record-card {
+    position: relative;
+    padding: 26rpx 28rpx;
+    margin-bottom: 20rpx;
+    background-color: #fff;
+    border-radius: 24rpx;
+    box-shadow: 0 4rpx 16rpx rgba(31, 35, 41, 0.05);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    &:active {
+      transform: scale(0.985);
+      opacity: 0.94;
+    }
+  }
+
+  .record-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    .distance-block {
+      display: flex;
+      align-items: baseline;
+      gap: 6rpx;
+
+      .distance-value {
+        font-size: 52rpx;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--wot-text-main, #1f2329);
+      }
+
+      .distance-unit {
+        font-size: 24rpx;
+        color: var(--wot-text-auxiliary, #8f959e);
+      }
+    }
+
+    .record-delete {
+      width: 56rpx;
+      height: 56rpx;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+
+      &:active {
+        background-color: #f5f6f8;
+      }
+    }
+  }
+
+  .record-meta {
+    display: flex;
+    gap: 20rpx;
+    margin-top: 16rpx;
+
+    .meta-item {
+      flex: 1;
+      padding: 14rpx 20rpx;
+      border-radius: 16rpx;
+      background-color: var(--wot-filled-bottom, #f7f8fa);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+
+      .meta-label {
+        font-size: 24rpx;
+        color: var(--wot-text-auxiliary, #8f959e);
+      }
+
+      .meta-value {
+        font-size: 26rpx;
+        font-weight: 600;
+        color: var(--wot-text-main, #1f2329);
+      }
     }
   }
 }
