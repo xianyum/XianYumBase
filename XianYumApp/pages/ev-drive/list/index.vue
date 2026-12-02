@@ -133,7 +133,7 @@
 
 <script setup>
 import { ref, computed, getCurrentInstance } from 'vue'
-import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
+import { onLoad, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
 import tab from '@/plugins/tab'
 import { formatTime } from '@/utils/dateFormat'
 import { getEvDriveRecordsPage, delEvDriveRecords } from '@/api/ev-drive/list'
@@ -383,20 +383,23 @@ const handleDelete = (row) => {
     .catch(() => {})
 }
 
-// 供新增页返回时调用，刷新后自动选中新记录对应的日期
-const handleQuery = async () => {
-  const beforeIds = new Set(records.value.map((item) => item.id))
-  await fetchMonthRecords()
-  const added = records.value.find((item) => !beforeIds.has(item.id))
-  if (added) {
-    const ts = toDayTimestamp(added.driveDate)
+// 新增页保存成功后触发：刷新列表并选中新记录对应的日期
+const handleQuery = (driveDate) => {
+  const ts = toDayTimestamp(driveDate)
+  fetchMonthRecords().then(() => {
     if (ts) selectedTs.value = ts
-  }
+  })
 }
 
 onLoad((options) => {
   proxy.$setPageTitle(options.pageTitle)
+  uni.$on('refreshEvDriveRecords', handleQuery)
   fetchMonthRecords({ resetSelection: true })
+})
+
+onUnload(() => {
+  // 页面卸载时解绑事件，避免重复触发
+  uni.$off('refreshEvDriveRecords', handleQuery)
 })
 
 onPullDownRefresh(() => {
@@ -406,8 +409,6 @@ onPullDownRefresh(() => {
   }
   fetchMonthRecords()
 })
-
-defineExpose({ handleQuery })
 </script>
 
 <style lang="scss" scoped>

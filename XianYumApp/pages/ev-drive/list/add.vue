@@ -131,11 +131,8 @@ async function submitForm() {
       success = true
       toast.success('新增成功')
       setTimeout(() => {
-        const pages = getCurrentPages()
-        const prevPage = pages[pages.length - 2]
-        if (prevPage && prevPage.$vm) {
-          prevPage.$vm.handleQuery()
-        }
+        // 通知列表页刷新，并定位到新记录所在日期
+        uni.$emit('refreshEvDriveRecords', formData.driveDate)
         uni.navigateBack()
       }, 1000)
     }
