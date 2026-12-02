@@ -69,6 +69,12 @@
       }
     },
     {
+      "path": "pages/mine/deps/index",
+      "style": {
+        "navigationBarTitleText": "依赖查看"
+      }
+    },
+    {
       "path": "pages/mine/help/index",
       "style": {
         "navigationBarTitleText": "常见问题"

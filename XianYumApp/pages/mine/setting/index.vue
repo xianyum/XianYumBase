@@ -16,6 +16,13 @@
             </view>
           </template>
         </wd-cell>
+        <wd-cell title="依赖查看" is-link center border @click="handleToDeps">
+          <template #prefix>
+            <view class="menu-icon-box icon-purple">
+              <wd-icon name="code-square" size="20" color="#ffffff" />
+            </view>
+          </template>
+        </wd-cell>
         <wd-cell title="清理缓存" is-link center border @click="handleCleanTmp">
           <template #prefix>
             <view class="menu-icon-box icon-red">
@@ -69,6 +76,10 @@
 
   function shareApp(){
     tab.navigateTo('/pages/mine/share/index')
+  }
+
+  function handleToDeps() {
+    tab.navigateTo('/pages/mine/deps/index')
   }
 
   function handleToUpgrade() {
@@ -241,6 +252,10 @@
 
   .icon-cyan {
     background: linear-gradient(135deg, #22b8cf, #4dd4e8);
+  }
+
+  .icon-purple {
+    background: linear-gradient(135deg, #667eea, #764ba2);
   }
 
   .logout-card {
