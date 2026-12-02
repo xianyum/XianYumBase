@@ -368,7 +368,8 @@ const changeMonth = (delta) => {
 }
 
 const handleAdd = () => {
-  tab.navigateTo('/pages/ev-drive/list/add')
+  // 携带当前选中的日期，新增页默认并固定使用该日期
+  tab.navigateTo(`/pages/ev-drive/list/add?driveDate=${selectedDayKey.value}`)
 }
 
 const handleDelete = (row) => {

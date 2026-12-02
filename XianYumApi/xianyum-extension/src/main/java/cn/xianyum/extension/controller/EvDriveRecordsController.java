@@ -79,7 +79,7 @@ public class EvDriveRecordsController {
      */
     @Operation(summary = "新能源车行驶记录保存数据")
     @PostMapping(value = "/save")
-    @SaCheckPermission("ev-drive-records:save")
+    @SaCheckPermission("extension:ev-drive-records:save")
     @OperLog(operType = OperTypeEnum.ADD, desc = "新增新能源车行驶记录")
     public Results<Integer> insert(@RequestBody EvDriveRecordsRequest request) {
         return Results.success(this.evDriveRecordsService.save(request));
@@ -93,7 +93,7 @@ public class EvDriveRecordsController {
      */
     @Operation(summary = "新能源车行驶记录更新数据")
     @PutMapping(value = "/update")
-    @SaCheckPermission("ev-drive-records:update")
+    @SaCheckPermission("extension:ev-drive-records:update")
     @OperLog(operType = OperTypeEnum.EDIT, desc = "修改新能源车行驶记录")
     public Results<Integer> update(@RequestBody EvDriveRecordsRequest request) {
         return Results.success(this.evDriveRecordsService.update(request));
@@ -107,7 +107,7 @@ public class EvDriveRecordsController {
      */
     @Operation(summary = "新能源车行驶记录批量删除数据")
     @DeleteMapping(value = "/delete")
-    @SaCheckPermission("ev-drive-records:delete")
+    @SaCheckPermission("extension:ev-drive-records:delete")
     @OperLog(operType = OperTypeEnum.DELETE, desc = "删除新能源车行驶记录")
     public Results<Integer> delete(@RequestBody Long[] ids) {
         return Results.success(this.evDriveRecordsService.deleteById(ids));

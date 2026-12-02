@@ -1,21 +1,12 @@
 <template>
   <view class="form-container">
     <view class="form-card">
+      <!-- 驾驶日期：由列表页选中日期带入，仅展示不可修改 -->
       <view class="form-group">
         <view class="form-label required">驾驶日期</view>
-        <view class="picker-box" @tap="pickerVisible = true">
-          <text class="picker-text" :class="{ placeholder: !formData.driveDate }">
-            {{ formData.driveDate || '请选择驾驶日期' }}
-          </text>
-          <wd-icon name="calendar-line" size="16px" color="#c0c4cc" />
+        <view class="date-box">
+          <text class="date-text">{{ formData.driveDate }}</text>
         </view>
-        <wd-datetime-picker
-            v-model="driveDateTs"
-            v-model:visible="pickerVisible"
-            type="date"
-            title="选择驾驶日期"
-            :max-date="maxDate"
-        />
       </view>
 
       <!-- 行驶公里数 -->
@@ -62,7 +53,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { formatTime } from '@/utils/dateFormat'
 import { saveEvDriveRecords } from '@/api/ev-drive/list'
@@ -70,11 +61,7 @@ import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
 const toast = useToast()
 
-const maxDate = ref(Date.now())
 const submitting = ref(false)
-const pickerVisible = ref(false)
-// wd-datetime-picker 的值为时间戳，展示用的字符串单独维护
-const driveDateTs = ref(Date.now())
 
 const formData = reactive({
   driveDate: '',
@@ -98,9 +85,6 @@ function handleNumberInput(field) {
 }
 
 function validate() {
-  if (!formData.driveDate) {
-    return '请选择驾驶日期'
-  }
   if (!formData.distanceKm) {
     return '请输入行驶公里数'
   }
@@ -168,17 +152,9 @@ function cancel() {
   uni.navigateBack()
 }
 
-onLoad(() => {
-  // 默认选中今天，最大可选到今天（含当天）
-  const endOfToday = new Date()
-  endOfToday.setHours(23, 59, 59, 999)
-  maxDate.value = endOfToday.getTime()
-  driveDateTs.value = Date.now()
-  formData.driveDate = formatTime(new Date(driveDateTs.value), '{y}-{m}-{d}')
-})
-
-watch(driveDateTs, (ts) => {
-  formData.driveDate = ts ? formatTime(new Date(ts), '{y}-{m}-{d}') : ''
+onLoad((options) => {
+  // 驾驶日期由列表页选中的日期带入，新增页不可修改
+  formData.driveDate = options?.driveDate || formatTime(new Date(), '{y}-{m}-{d}')
 })
 </script>
 
@@ -220,31 +196,22 @@ watch(driveDateTs, (ts) => {
         font-size: 26rpx;
         color: #606266;
       }
-    }
-  }
 
-  /* 日期选择触发区 */
-  .picker-box {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 88rpx;
-    padding: 0 28rpx;
-    background-color: #f8f9fa;
-    border-radius: 12rpx;
-    box-sizing: border-box;
+      /* 日期仅展示，不可编辑 */
+      .date-box {
+        display: flex;
+        align-items: center;
+        height: 88rpx;
+        padding: 0 28rpx;
+        background-color: #f8f9fa;
+        border-radius: 12rpx;
+        box-sizing: border-box;
 
-    .picker-text {
-      font-size: 28rpx;
-      color: #2c3e50;
-
-      &.placeholder {
-        color: #909399;
+        .date-text {
+          font-size: 28rpx;
+          color: #2c3e50;
+        }
       }
-    }
-
-    &:active {
-      opacity: 0.8;
     }
   }
 
