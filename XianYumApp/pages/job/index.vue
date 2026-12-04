@@ -51,12 +51,11 @@
           </view>
         </view>
 
-        <view class="cron-row">
-          <text class="cron-label">CRON</text>
-          <text class="cron-pill">{{ item.cronExpression || '-' }}</text>
-        </view>
-
         <view class="meta-box">
+          <view class="meta-row">
+            <text class="lbl">CRON</text>
+            <text class="val mono">{{ item.cronExpression || '-' }}</text>
+          </view>
           <view class="meta-row">
             <text class="lbl">JobHandler</text>
             <text class="val mono">{{ item.jobHandler || '-' }}</text>
@@ -639,7 +638,7 @@ $color-card: #fff;
         align-items: center;
         justify-content: space-between;
         gap: 16rpx;
-        padding: 24rpx 28rpx 16rpx;
+        padding: 24rpx 28rpx 8rpx;
 
         .job-title {
           flex: 1;
@@ -674,31 +673,18 @@ $color-card: #fff;
         }
       }
 
-      .cron-row {
-        display: flex;
-        align-items: center;
-        gap: 12rpx;
-        padding: 0 28rpx 16rpx;
-
-        .cron-label {
-          flex-shrink: 0;
-          font-size: 22rpx;
-          color: $color-gray;
-        }
-      }
-
       .meta-box {
-        padding: 14rpx 28rpx 20rpx;
-        border-top: 1rpx solid #f5f6f8;
+        padding: 0 28rpx 20rpx;
 
         .meta-row {
           display: flex;
           align-items: flex-start;
-          padding: 4rpx 0;
+          padding: 8rpx 0;
           line-height: 1.6;
 
           .lbl {
-            width: 132rpx;
+            width: 150rpx;
+            margin-right: 16rpx;
             flex-shrink: 0;
             font-size: 24rpx;
             color: $color-gray;
