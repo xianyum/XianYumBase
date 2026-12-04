@@ -61,6 +61,20 @@ public class SchedulerTool {
         }
     }
 
+    /**
+     * 输出日志：存在任务执行工具时写入任务执行日志（同时输出服务日志），否则只输出服务日志
+     * @param tool 任务执行工具，可为null
+     * @param format 日志模板，占位符使用 {}
+     * @param args 模板参数
+     */
+    public static void logError(SchedulerTool tool, String format, Object... args) {
+        if (tool != null) {
+            tool.error(StrUtil.format(format, args));
+        } else {
+            log.error(format, args);
+        }
+    }
+
     private void record(String str, String level) {
         try {
             String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"));

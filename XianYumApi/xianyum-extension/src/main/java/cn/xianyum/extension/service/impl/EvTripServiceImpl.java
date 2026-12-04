@@ -134,10 +134,7 @@ public class EvTripServiceImpl implements EvTripService {
             }
             return ReturnT.SUCCESS;
         } catch (Exception e) {
-            log.error("Error during trip summary job", e);
-            if (tool != null) {
-                tool.error("行程汇总任务执行异常：" + e.getMessage());
-            }
+            SchedulerTool.logError(tool, "行程汇总任务执行异常：{}", e.getMessage());
             return ReturnT.FAILURE;
         }
     }
