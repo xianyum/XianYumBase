@@ -28,6 +28,7 @@ public class JobLogServiceImpl implements JobLogService {
 	public PageResponse<JobLogResponse> getPage(JobLogRequest request) {
 		Page<JobLogEntity> page = new Page<>(request.getPageNum(),request.getPageSize());
 		LambdaQueryWrapper<JobLogEntity> queryWrapper = Wrappers.<JobLogEntity>lambdaQuery()
+				.select(JobLogEntity.class, field -> !"log_message".equals(field.getColumn()))
 				.eq(null != request.getStatus(),JobLogEntity::getStatus,request.getStatus())
 				.eq(null != request.getJobId(),JobLogEntity::getJobId,request.getJobId())
 				.like(StrUtil.isNotEmpty(request.getJobName()),JobLogEntity::getJobName,request.getJobName())

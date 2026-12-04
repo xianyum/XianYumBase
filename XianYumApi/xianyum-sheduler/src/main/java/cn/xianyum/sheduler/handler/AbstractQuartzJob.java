@@ -89,8 +89,7 @@ public abstract class AbstractQuartzJob implements Job {
         }
         if (tool.getByteArrayOutputStream().size() > 0) {
             byte[] logBytes = tool.getByteArrayOutputStream().toByteArray();
-            // 这个日志暂时没有想好该怎么处理。后期优化
-            String logMessage = new String(logBytes, StandardCharsets.UTF_8);
+            jobLogEntity.setLogMessage(new String(logBytes, StandardCharsets.UTF_8));
         }
 
         Date startTime = threadLocal.get();

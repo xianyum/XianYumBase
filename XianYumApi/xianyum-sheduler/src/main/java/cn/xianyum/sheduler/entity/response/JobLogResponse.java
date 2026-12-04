@@ -23,6 +23,9 @@ public class JobLogResponse extends BaseResponse {
 
     private String exceptionInfo;
 
+    /** 执行日志 */
+    private String logMessage;
+
     private Date startTime;
 
     private Date stopTime;

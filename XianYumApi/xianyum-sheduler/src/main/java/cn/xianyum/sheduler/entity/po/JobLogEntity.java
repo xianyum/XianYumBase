@@ -38,6 +38,9 @@ public class JobLogEntity extends BaseEntity {
     /** 异常信息 */
     private String exceptionInfo;
 
+    /** 执行日志 */
+    private String logMessage;
+
     /** 开始时间 */
     private Date startTime;
 
