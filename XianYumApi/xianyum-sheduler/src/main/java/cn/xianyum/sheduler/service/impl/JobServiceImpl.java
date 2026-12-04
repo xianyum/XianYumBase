@@ -66,7 +66,9 @@ public class JobServiceImpl implements JobService {
 				.like(StrUtil.isNotEmpty(request.getJobHandler()),JobEntity::getJobHandler,request.getJobHandler())
 				.orderByDesc(JobEntity::getCreateTime);
 		IPage<JobEntity> pageResult = jobMapper.selectPage(page,queryWrapper);
-		return PageResponse.of(pageResult,JobResponse.class);
+		return PageResponse.of(pageResult,JobResponse.class,(response,entity) -> {
+			response.setNextValidTime(CronUtils.getNextExecution(entity.getCronExpression()));
+		});
 	}
 
 	@Override
