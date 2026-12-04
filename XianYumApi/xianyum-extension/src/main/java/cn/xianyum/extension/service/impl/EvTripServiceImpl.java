@@ -8,6 +8,7 @@ import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.enums.ReturnT;
 import cn.xianyum.common.utils.IdGeneratorUtil;
 import cn.xianyum.common.utils.RedisUtils;
+import cn.xianyum.common.utils.SchedulerTool;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.extension.dao.EvAutoReportMapper;
 import cn.xianyum.extension.dao.EvTripMapper;
@@ -74,6 +75,11 @@ public class EvTripServiceImpl implements EvTripService {
      */
     @Override
     public ReturnT doSummaryEvTrip() {
+        return doSummaryEvTrip(null);
+    }
+
+    @Override
+    public ReturnT doSummaryEvTrip(SchedulerTool tool) {
         LocalDateTime maxTime = LocalDateTime.of(1970, 1, 1, 0, 0);
         try {
             // 1. 获取上次处理的时间
@@ -81,6 +87,7 @@ public class EvTripServiceImpl implements EvTripService {
             if (StrUtil.isNotBlank(lastProcessedTimeStr)) {
                 maxTime = LocalDateTime.parse(lastProcessedTimeStr);
             }
+            SchedulerTool.logInfo(tool, "行程汇总开始，上次处理时间：{}", maxTime);
 
             // 2. 查询 is_parked=0 且 reportTime > lastProcessedTime 的行驶数据
             LambdaQueryWrapper<EvAutoReportEntity> queryWrapper = Wrappers.<EvAutoReportEntity>lambdaQuery()
@@ -88,20 +95,14 @@ public class EvTripServiceImpl implements EvTripService {
                     .gt(EvAutoReportEntity::getReportTime, maxTime)
                     .orderByAsc(EvAutoReportEntity::getReportTime);
             List<EvAutoReportEntity> reportList = evAutoReportMapper.selectList(queryWrapper);
-
             if (CollUtil.isEmpty(reportList)) {
-                log.info("No new driving data to process for trip summary");
                 return ReturnT.SUCCESS;
             }
 
             // 3. 将数据按行程拆分
             List<List<EvAutoReportEntity>> trips = splitTrips(reportList);
-
             // 4. 判断最后一次行程是否还在执行中
             boolean lastTripOngoing = isLastTripOngoing();
-
-            int savedTripCount = 0;
-
             // 5. 处理每个行程（最后一个行程如果还在执行中则不记录）
             for (int i = 0; i < trips.size(); i++) {
                 List<EvAutoReportEntity> tripData = trips.get(i).stream().filter(item->item.getIsParked() == 0).collect(Collectors.toList());
@@ -112,21 +113,14 @@ public class EvTripServiceImpl implements EvTripService {
 
                 // 如果是最后一个行程且还在执行中，跳过不记录
                 if (i == trips.size() - 1 && lastTripOngoing) {
+                    SchedulerTool.logInfo(tool, "最后一次行程仍在进行中，暂不保存");
                     continue;
                 }
 
                 EvTripEntity tripEntity = buildTripEntity(tripData);
                 int insertRows = evTripMapper.insert(tripEntity);
                 if(insertRows > 0){
-                    savedTripCount++;
-                    log.info("保存行程：开始时间={}，结束时间={}，行驶里程={}公里，行驶SOC：{}%‑{}%，起点地址={}，终点地址={}",
-                            DateUtil.formatLocalDateTime(tripEntity.getTripStartTime()),
-                            DateUtil.formatLocalDateTime(tripEntity.getTripEndTime()),
-                            tripEntity.getEndOdometer().subtract(tripEntity.getStartOdometer()),
-                            tripEntity.getStartSoc(),
-                            tripEntity.getEndSoc(),
-                            tripEntity.getStartAddress(),
-                            tripEntity.getEndAddress());
+                    SchedulerTool.logInfo(tool, "保存行程：开始时间={}，结束时间={}，行驶里程={}公里，行驶SOC：{}%‑{}%，起点地址={}，终点地址={}", DateUtil.formatLocalDateTime(tripEntity.getTripStartTime()), DateUtil.formatLocalDateTime(tripEntity.getTripEndTime()), tripEntity.getEndOdometer().subtract(tripEntity.getStartOdometer()), tripEntity.getStartSoc(), tripEntity.getEndSoc(), tripEntity.getStartAddress(), tripEntity.getEndAddress());
 
                     // 对行程轨迹数据进行清洗、排序、批量保存
                     saveTripPoints(tripEntity.getId(), tripData);
@@ -138,11 +132,12 @@ public class EvTripServiceImpl implements EvTripService {
                     }
                 }
             }
-            log.info("Trip summary completed. Saved {} trips. Last processed time: {}", savedTripCount, maxTime);
             return ReturnT.SUCCESS;
-
         } catch (Exception e) {
             log.error("Error during trip summary job", e);
+            if (tool != null) {
+                tool.error("行程汇总任务执行异常：" + e.getMessage());
+            }
             return ReturnT.FAILURE;
         }
     }

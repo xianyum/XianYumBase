@@ -448,8 +448,10 @@ export default {
     },
     /** 任务日志列表查询 */
     handleJobLog(row) {
-      const jobId = row.jobId || 0;
-      this.$router.push({ name: "Log", params: {'jobId': jobId} });
+      this.$router.push({
+        name: "Log",
+        params: { jobHandler: row.jobHandler }
+      });
     },
     /** 新增按钮操作 */
     handleAdd() {

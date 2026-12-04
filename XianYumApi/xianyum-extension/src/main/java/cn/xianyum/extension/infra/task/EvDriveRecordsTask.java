@@ -37,11 +37,12 @@ public class EvDriveRecordsTask implements IJobHandler {
         LocalDate yesterday = LocalDate.now().minusDays(1);
         LocalDateTime yesterdayStart = yesterday.atStartOfDay();
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        tool.info("开始统计行车记录，统计时间范围：" + yesterdayStart + " ~ " + todayStart);
         LambdaQueryWrapper<EvTripEntity> queryWrapper = Wrappers.<EvTripEntity>lambdaQuery()
                 .ge(EvTripEntity::getTripStartTime, yesterdayStart)
                 .lt(EvTripEntity::getTripStartTime, todayStart);
         List<EvTripEntity> tripList = evTripMapper.selectList(queryWrapper);
-
+        tool.info("查询到行程数据 " + tripList.size() + " 条");
         if (CollUtil.isEmpty(tripList)) {
             return ReturnT.SUCCESS;
         }
@@ -53,13 +54,17 @@ public class EvDriveRecordsTask implements IJobHandler {
                 if (tripDistance.compareTo(BigDecimal.ZERO) > 0) {
                     totalDistance = totalDistance.add(tripDistance);
                 }
+            } else {
+                tool.warn("行程[" + trip.getId() + "]缺少里程数据，已跳过里程累加");
             }
             if (trip.getTripConsumeKwh() != null) {
                 totalElectricity = totalElectricity.add(trip.getTripConsumeKwh());
             }
         }
         int distanceKm = totalDistance.intValue();
+        tool.info("统计完成，总里程：" + distanceKm + "km，总耗电量：" + totalElectricity + "kWh");
         if (distanceKm <= 0 && totalElectricity.compareTo(BigDecimal.ZERO) <= 0) {
+            tool.warn("总里程和总耗电量均为0，无需生成行车记录");
             return ReturnT.SUCCESS;
         }
 

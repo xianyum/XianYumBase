@@ -76,9 +76,9 @@
           <el-tag v-else type="success" size="small">正常</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="执行时间" align="center" prop="jobRunTime" width="180">
+      <el-table-column label="执行耗时" align="center" prop="jobRunTime" width="180">
         <template v-slot="scope">
-          <span>{{ scope.row.jobRunTime }}ms</span>
+          <span>{{ formatDuration(scope.row.jobRunTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="执行ip" align="center" prop="executeIp"/>
@@ -100,7 +100,7 @@
             type="text"
             icon="el-icon-view"
             @click="handleView(scope.row)"
-          >详细</el-button>
+          >详情</el-button>
           <el-button
             size="mini"
             type="text"
@@ -121,43 +121,49 @@
     />
 
     <!-- 调度日志详细 -->
-    <el-dialog title="调度日志详细" :visible.sync="open" width="45%" append-to-body>
-      <el-form ref="form" :model="form" label-width="120px" size="mini">
-        <el-row>
-          <el-col :span="12">
-            <el-form-item label="日志编号：">{{ form.id }}</el-form-item>
-            <el-form-item label="开始时间：">{{ parseTime(form.startTime) }}</el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="任务名称：">{{ form.jobName }}</el-form-item>
-            <el-form-item label="结束时间：">{{ parseTime(form.stopTime) }}</el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-col :span="12">
-              <el-form-item label="执行耗时：">{{ form.jobRunTime }}ms</el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="执行状态：">
-                <div v-if="form.status == 0">正常</div>
-                <div v-else-if="form.status == 1">失败</div>
-              </el-form-item>
-            </el-col>
+    <el-dialog
+      title="执行日志详情"
+      :visible.sync="open"
+      width="820px"
+      top="6vh"
+      append-to-body
+      custom-class="job-log-detail-dialog"
+    >
+      <div v-loading="detailLoading" class="job-log-detail">
+        <el-descriptions :column="2" border size="small" class="basic-info">
+          <el-descriptions-item label="任务名称">{{ form.jobName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="任务Handler">{{ form.jobHandler || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="执行状态">
+            <el-tag v-if="form.status == 1" size="small" type="danger">失败</el-tag>
+            <el-tag v-else size="small" type="success">正常</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="执行IP">{{ form.executeIp || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="开始时间">{{ parseTime(form.startTime) || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="结束时间">{{ parseTime(form.stopTime) || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="执行耗时">{{ formatDuration(form.jobRunTime) }}</el-descriptions-item>
+        </el-descriptions>
 
-          </el-col>
-          <el-col :span="24">
-            <el-col :span="12">
-            <el-form-item label="JobHandler：">{{ form.jobHandler }}</el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="执行ip：">{{ form.executeIp }}</el-form-item>
-            </el-col>
+        <div v-if="form.exceptionInfo" class="exception-block">
+          <div class="exception-header">
+            <i class="el-icon-warning"></i>
+            <span>异常信息</span>
+          </div>
+          <pre class="exception-content">{{ form.exceptionInfo }}</pre>
+        </div>
 
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="异常信息：" v-if="form.status == 1">{{ form.exceptionInfo }}</el-form-item>
-          </el-col>
-        </el-row>
-      </el-form>
+        <div v-if="form.logMessage" class="log-block">
+          <div class="log-header">
+            <span><i class="el-icon-document"></i> 执行日志</span>
+            <el-button
+              type="text"
+              size="mini"
+              icon="el-icon-document-copy"
+              @click="handleCopyLog"
+            >复制日志</el-button>
+          </div>
+          <pre class="log-content">{{ form.logMessage }}</pre>
+        </div>
+      </div>
       <div slot="footer" class="dialog-footer">
         <el-button @click="open = false">关 闭</el-button>
       </div>
@@ -166,8 +172,7 @@
 </template>
 
 <script>
-import { getJob} from "@/api/job/job";
-import { listJobLog, delJobLog, cleanJobLog } from "@/api/job/jobLog";
+import { listJobLog, getJobLog, delJobLog, cleanJobLog } from "@/api/job/jobLog";
 
 export default {
   name: "JobLog",
@@ -187,6 +192,8 @@ export default {
       jobLogList: [],
       // 是否显示弹出层
       open: false,
+      // 详情加载状态
+      detailLoading: false,
       // 日期范围
       dateRange: [],
       // 表单参数
@@ -212,7 +219,10 @@ export default {
     };
   },
   created() {
-    this.queryParams.jobId = this.$route.params.jobId
+    // 从任务列表点击「调度日志」进入时，回显 JobHandler 查询条件
+    const routeParams = this.$route.params || {};
+    const routeQuery = this.$route.query || {};
+    this.queryParams.jobHandler = routeParams.jobHandler || routeQuery.jobHandler;
     this.getList();
   },
   methods: {
@@ -236,7 +246,9 @@ export default {
     resetQuery() {
       this.dateRange = [];
       this.resetForm("queryForm");
-      this.queryParams.jobId = undefined
+      this.queryParams.jobId = undefined;
+      this.queryParams.jobName = undefined;
+      this.queryParams.jobHandler = undefined;
       this.handleQuery();
     },
     // 多选框选中数据
@@ -244,10 +256,60 @@ export default {
       this.ids = selection.map(item => item.id);
       this.multiple = !selection.length;
     },
-    /** 详细按钮操作 */
+    /** 详情按钮操作（含执行日志） */
     handleView(row) {
       this.open = true;
-      this.form = row;
+      this.detailLoading = true;
+      // 先用列表数据兜底展示，详情接口返回后以详情数据为准
+      this.form = Object.assign({}, row, { logMessage: null });
+      getJobLog(row.id).then(response => {
+        this.form = response.data || {};
+        this.detailLoading = false;
+      }).catch(() => {
+        this.detailLoading = false;
+      });
+    },
+    /** 执行耗时格式化：毫秒转可读文本 */
+    formatDuration(value) {
+      if (value === null || value === undefined || value === '') {
+        return '-';
+      }
+      const ms = Number(value);
+      if (isNaN(ms)) {
+        return '-';
+      }
+      return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
+    },
+    /** 复制执行日志 */
+    handleCopyLog() {
+      const text = this.form.logMessage || '';
+      if (!text) {
+        this.$modal.msgWarning('暂无执行日志');
+        return;
+      }
+      const success = () => this.$modal.msgSuccess('日志已复制到剪贴板');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(success).catch(() => this.fallbackCopy(text, success));
+      } else {
+        this.fallbackCopy(text, success);
+      }
+    },
+    /** 剪贴板降级方案 */
+    fallbackCopy(text, success) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.top = '-9999px';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        success();
+      } catch (e) {
+        this.$modal.msgError('复制失败，请手动选择日志复制');
+      }
+      document.body.removeChild(textarea);
     },
     /** 删除按钮操作 */
     handleDelete(row) {
@@ -273,3 +335,88 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.job-log-detail .basic-info {
+  margin-bottom: 16px;
+}
+
+.job-log-detail .exception-block {
+  margin-bottom: 16px;
+  border: 1px solid #fbc4c4;
+  border-radius: 4px;
+  background: #fef0f0;
+  overflow: hidden;
+}
+
+.job-log-detail .exception-header {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f56c6c;
+  border-bottom: 1px solid #fbc4c4;
+}
+
+.job-log-detail .exception-header i {
+  margin-right: 6px;
+}
+
+.job-log-detail .exception-content {
+  margin: 0;
+  padding: 12px;
+  max-height: 200px;
+  overflow: auto;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #c45656;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.job-log-detail .log-block {
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.job-log-detail .log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #303133;
+  background: #f5f7fa;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.job-log-detail .log-header i {
+  margin-right: 6px;
+}
+
+.job-log-detail .log-content {
+  margin: 0;
+  padding: 12px;
+  max-height: 360px;
+  overflow: auto;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #303133;
+  background: #f7f8fa;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+</style>
+
+<style>
+@media (max-width: 900px) {
+  .job-log-detail-dialog {
+    width: 92% !important;
+    margin-top: 5vh !important;
+  }
+}
+</style>

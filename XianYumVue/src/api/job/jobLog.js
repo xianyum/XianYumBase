@@ -10,6 +10,14 @@ export function listJobLog(query) {
   })
 }
 
+// 查询调度日志详情（含执行日志）
+export function getJobLog(id) {
+  return request({
+    url: '/xym-sheduler/v1/jobLog/getById/' + id,
+    method: 'get'
+  })
+}
+
 // 删除调度日志
 export function delJobLog(data) {
   return request({

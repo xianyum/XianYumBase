@@ -2,6 +2,7 @@ package cn.xianyum.extension.service;
 
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.enums.ReturnT;
+import cn.xianyum.common.utils.SchedulerTool;
 import cn.xianyum.extension.entity.request.EvTripRequest;
 import cn.xianyum.extension.entity.response.EvTripResponse;
 
@@ -16,6 +17,13 @@ public interface EvTripService {
      * @return
      */
     ReturnT doSummaryEvTrip();
+
+    /**
+     * 汇总行程
+     * @param tool 调度工具，传入时执行日志会写入任务日志
+     * @return
+     */
+    ReturnT doSummaryEvTrip(SchedulerTool tool);
 
     /**
      * 分页查询行程

@@ -21,6 +21,8 @@ public class SummaryEvTripTask implements IJobHandler {
 
     @Override
     public ReturnT execute(Map<String, String> jobParamsMap, SchedulerTool tool) throws Exception {
-        return evTripService.doSummaryEvTrip();
+        ReturnT returnT = evTripService.doSummaryEvTrip(tool);
+        tool.info("行程汇总任务执行结束，执行结果：" + returnT.getValue());
+        return returnT;
     }
 }
