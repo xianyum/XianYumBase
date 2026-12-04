@@ -235,6 +235,32 @@
         "backgroundColor": "#f5f5f5",
         "backgroundTextStyle": "dark"
       }
+    },
+    {
+      "path": "pages/job/index",
+      "style": {
+        "navigationBarTitleText": "定时任务",
+        "enablePullDownRefresh": true,
+        "backgroundColor": "#f5f5f5",
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/job/edit",
+      "style": {
+        "navigationBarTitleText": "新增定时任务",
+        "backgroundColor": "#f5f5f5",
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/job/log",
+      "style": {
+        "navigationBarTitleText": "调度日志",
+        "enablePullDownRefresh": true,
+        "backgroundColor": "#f5f5f5",
+        "backgroundTextStyle": "dark"
+      }
     }
   ],
   "tabBar": {

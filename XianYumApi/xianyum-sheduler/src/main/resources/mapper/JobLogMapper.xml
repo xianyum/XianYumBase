@@ -7,4 +7,19 @@
     <update id="truncateLog">
         truncate table job_log
     </update>
+
+    <select id="selectStatusCount" resultType="cn.xianyum.sheduler.entity.response.JobLogCountResponse">
+        select
+            ifnull(sum(case when status = 0 then 1 else 0 end), 0) as successCount,
+            ifnull(sum(case when status = 1 then 1 else 0 end), 0) as failCount
+        from job_log
+        <where>
+            <if test="jobName != null and jobName != ''">
+                and job_name like concat('%', #{jobName}, '%')
+            </if>
+            <if test="jobHandler != null and jobHandler != ''">
+                and job_handler like concat('%', #{jobHandler}, '%')
+            </if>
+        </where>
+    </select>
 </mapper>

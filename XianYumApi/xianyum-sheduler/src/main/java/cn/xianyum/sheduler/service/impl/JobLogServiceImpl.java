@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.xianyum.sheduler.dao.JobLogMapper;
 import cn.xianyum.sheduler.entity.po.JobLogEntity;
 import cn.xianyum.sheduler.entity.request.JobLogRequest;
+import cn.xianyum.sheduler.entity.response.JobLogCountResponse;
 import cn.xianyum.sheduler.entity.response.JobLogResponse;
 import cn.xianyum.sheduler.service.JobLogService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -90,4 +91,8 @@ public class JobLogServiceImpl implements JobLogService {
 		return jobLogMapper.selectCount(null);
 	}
 
+	@Override
+	public JobLogCountResponse getStatusCount(JobLogRequest request) {
+		return jobLogMapper.selectStatusCount(request.getJobName(), request.getJobHandler());
+	}
 }

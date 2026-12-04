@@ -51,7 +51,6 @@ public class JobLogController {
     @GetMapping(value = "/getById/{id}")
     @OperLog(operType = OperTypeEnum.QUERY, desc = "根据ID查询定时任务日志")
     public Results getById(@PathVariable Long id) {
-
         JobLogResponse response = jobLogService.getById(id);
         return Results.success(response);
     }
@@ -93,5 +92,16 @@ public class JobLogController {
     @OperLog(operType = OperTypeEnum.QUERY, desc = "获取任务调度数量")
     public Results getJobLogCount() {
         return Results.success(jobLogService.getJobLogCount());
+    }
+
+    /**
+     * 获取任务执行成功、失败数量
+     *
+     */
+    @Operation(summary = "获取任务执行成功失败数量")
+    @GetMapping(value = "/getStatusCount")
+    @OperLog(operType = OperTypeEnum.QUERY, desc = "获取任务执行成功失败数量")
+    public Results getStatusCount(JobLogRequest request) {
+        return Results.success(jobLogService.getStatusCount(request));
     }
 }
