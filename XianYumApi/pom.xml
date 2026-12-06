@@ -32,30 +32,28 @@
     <properties>
         <revision>0.0.1-SNAPSHOT</revision>
         <java.version>21</java.version>
-        <spring-boot.version>3.5.7</spring-boot.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <dynamic.datasource.boot.version>4.5.0</dynamic.datasource.boot.version>
-        <mybatisplus.boot.version>3.5.17</mybatisplus.boot.version>
-        <fastjson.version>2.0.65</fastjson.version>
-        <okhttp.version>5.5.0</okhttp.version>
+        <dynamic.datasource.boot.version>4.6.0</dynamic.datasource.boot.version>
+        <mybatisplus.boot.version>3.5.19</mybatisplus.boot.version>
+        <fastjson.version>2.0.66</fastjson.version>
+        <okhttp.version>5.5.1</okhttp.version>
         <lombok.version>1.18.48</lombok.version>
         <druid.version>1.2.28</druid.version>
         <easy.excel.version>4.0.3</easy.excel.version>
         <alipay.version>4.34.0.ALL</alipay.version>
         <bitwalker.version>1.21</bitwalker.version>
-        <oshi.version>7.6.1</oshi.version>
+        <oshi.version>7.8.2</oshi.version>
         <quartz.version>2.5.2</quartz.version>
         <prometheus.version>1.16.0</prometheus.version>
-        <cglib.version>3.3.0</cglib.version>
         <jakarta.version>6.0.0</jakarta.version>
         <springdoc.version>2.9.1</springdoc.version>
         <mybatis.spring.version>3.0.5</mybatis.spring.version>
         <moquette.version>0.17</moquette.version>
         <x.file.storage.version>2.3.0</x.file.storage.version>
-        <qiniu.version>7.12.1</qiniu.version>
-        <tianai.captcha.version>1.5.5</tianai.captcha.version>
+        <qiniu.version>7.19.0</qiniu.version>
+        <tianai.captcha.version>1.5.6</tianai.captcha.version>
         <spring-ai.version>1.0.0-M6</spring-ai.version>
-        <hutool-all.version>5.8.47</hutool-all.version>
+        <hutool-all.version>5.8.48</hutool-all.version>
         <cosid.version>2.15.2</cosid.version>
         <sa-token.version>1.46.0</sa-token.version>
         <p6spy.version>1.12.1</p6spy.version>
@@ -279,12 +277,6 @@
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-apikey</artifactId>
                 <version>${sa-token.version}</version>
-            </dependency>
-
-            <dependency>
-                <artifactId>cglib</artifactId>
-                <groupId>cglib</groupId>
-                <version>${cglib.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
