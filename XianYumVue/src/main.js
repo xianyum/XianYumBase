@@ -1,14 +1,16 @@
-import Vue from 'vue'
+import { createApp } from 'vue'
 
 import Cookies from 'js-cookie'
 
-import Element from 'element-ui'
+import ElementPlus from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import 'element-plus/dist/index.css'
 import './assets/styles/element-variables.scss'
 
 import '@/assets/styles/index.scss' // global css
 import '@/assets/styles/ruoyi.scss' // ruoyi css
-import App from './App'
-import store from './store'
+import App from './App.vue'
+import pinia from './store'
 import router from './router'
 import directive from './directive' // directive
 import plugins from './plugins' // plugins
@@ -17,8 +19,9 @@ import { download } from '@/utils/request'
 import './assets/icons' // icon
 import './permission' // permission control
 import { getDicts } from "@/api/system/dict/data";
-import { getPublicSystemConstant,getPrivateSystemConstant } from "@/api/common/systemConstant";
+import { getPublicSystemConstant, getPrivateSystemConstant } from "@/api/common/systemConstant";
 import { parseTime, resetForm, addDateRange, selectDictLabel, selectDictLabels, handleTree } from "@/utils/ruoyi";
+import SvgIcon from '@/components/SvgIcon'
 // 分页组件
 import Pagination from "@/components/Pagination";
 // 自定义表格工具组件
@@ -33,55 +36,48 @@ import ImageUpload from "@/components/ImageUpload"
 import ImagePreview from "@/components/ImagePreview"
 // 字典标签组件
 import DictTag from '@/components/DictTag'
-// 头部标签组件
-import VueMeta from 'vue-meta'
 // 字典数据组件
 import DictData from '@/components/DictData'
 
+const app = createApp(App)
+
 // 全局方法挂载
-Vue.prototype.getDicts = getDicts
-Vue.prototype.getPublicSystemConstant = getPublicSystemConstant
-Vue.prototype.getPrivateSystemConstant = getPrivateSystemConstant
-Vue.prototype.parseTime = parseTime
-Vue.prototype.resetForm = resetForm
-Vue.prototype.addDateRange = addDateRange
-Vue.prototype.selectDictLabel = selectDictLabel
-Vue.prototype.selectDictLabels = selectDictLabels
-Vue.prototype.download = download
-Vue.prototype.handleTree = handleTree
+app.config.globalProperties.getDicts = getDicts
+app.config.globalProperties.getPublicSystemConstant = getPublicSystemConstant
+app.config.globalProperties.getPrivateSystemConstant = getPrivateSystemConstant
+app.config.globalProperties.parseTime = parseTime
+app.config.globalProperties.resetForm = resetForm
+app.config.globalProperties.addDateRange = addDateRange
+app.config.globalProperties.selectDictLabel = selectDictLabel
+app.config.globalProperties.selectDictLabels = selectDictLabels
+app.config.globalProperties.download = download
+app.config.globalProperties.handleTree = handleTree
 
 // 全局组件挂载
-Vue.component('DictTag', DictTag)
-Vue.component('Pagination', Pagination)
-Vue.component('RightToolbar', RightToolbar)
-Vue.component('Editor', Editor)
-Vue.component('FileUpload', FileUpload)
-Vue.component('ImageUpload', ImageUpload)
-Vue.component('ImagePreview', ImagePreview)
+app.component('DictTag', DictTag)
+app.component('Pagination', Pagination)
+app.component('RightToolbar', RightToolbar)
+app.component('Editor', Editor)
+app.component('FileUpload', FileUpload)
+app.component('ImageUpload', ImageUpload)
+app.component('ImagePreview', ImagePreview)
+app.component('SvgIcon', SvgIcon)
 
-Vue.use(directive)
-Vue.use(plugins)
-Vue.use(VueMeta)
-DictData.install()
+app.use(directive)
+app.use(plugins)
 
-/**
- * If you don't want to use mock-server
- * you want to use MockJs for mock api
- * you can execute: mockXHR()
- *
- * Currently MockJs will be used in the production environment,
- * please remove it before going online! ! !
- */
+let size = Cookies.get('size') || 'default'
+if (size === 'medium') size = 'default'
+if (size === 'mini') size = 'small'
 
-Vue.use(Element, {
-  size: Cookies.get('size') || 'medium' // set element-ui default size
+app.use(ElementPlus, {
+  locale: zhCn,
+  size
 })
 
-Vue.config.productionTip = false
+app.use(pinia)
+app.use(router)
 
-new Vue({
-  el: '#app',
-  router,
-  store,
-  render: h => h(App)
-})
+DictData.install(app)
+
+app.mount('#app')

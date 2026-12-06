@@ -6,7 +6,7 @@
           v-model="queryParams.proxyName"
           placeholder="请输入客户端秘钥"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="客户端秘钥" prop="proxyId">
@@ -14,7 +14,7 @@
           v-model="queryParams.proxyId"
           placeholder="请输入客户端秘钥"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="公网端口" prop="inetPort">
@@ -22,13 +22,13 @@
           v-model="queryParams.inetPort"
           placeholder="请输入公网端口  "
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
 
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -37,8 +37,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['xianyu:proxy-details:save']"
         >新增</el-button>
@@ -47,8 +47,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['xianyu:proxy-details:update']"
@@ -58,8 +58,8 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['xianyu:proxy-details:delete']"
@@ -67,10 +67,10 @@
       </el-col>
       <el-col :span="1.5">
         <el-tooltip class="item" effect="light" content="当您对远程配置有做更改的时候，需要把数据刷入系统，保证客户端生效！" placement="top-start">
-          <el-button plain v-hasPermi="['xianyu:proxy:flush']" size="mini" icon="el-icon-position" type="info" @click="flushProxy">刷入系统</el-button>
+          <el-button plain v-hasPermi="['xianyu:proxy:flush']" size="small" :icon="Position" type="info" @click="flushProxy">刷入系统</el-button>
         </el-tooltip>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="detailsList" @selection-change="handleSelectionChange">
@@ -91,16 +91,18 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['xianyu:proxy-details:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['xianyu:proxy-details:delete']"
           >删除</el-button>
@@ -111,13 +113,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改客户端配置详细对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="客户端名称" prop="proxyId">
           <el-select v-model="form.proxyId" placeholder="请选择客户端" filterable :disabled="form.id">
@@ -140,10 +142,12 @@
           <el-input v-model="form.lan" placeholder="代理地址，格式ip:port"></el-input>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -151,11 +155,18 @@
 <script>
 import { listDetails, getDetails, delDetails, addDetails, updateDetails } from "@/api/xianyu/proxyDetails";
 import { flushProxy ,getAllProxyList} from "@/api/xianyu/proxy";
+import { Search, Refresh, Plus, Edit, Delete, Position } from '@element-plus/icons-vue'
 
 export default {
   name: "Details",
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      Position,
       proxyList: [],
       // 遮罩层
       loading: true,

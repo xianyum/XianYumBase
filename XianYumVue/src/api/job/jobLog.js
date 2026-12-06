@@ -1,5 +1,4 @@
 import request from '@/utils/request'
-import data from '@/views/system/dict/data'
 
 // 查询调度日志列表
 export function listJobLog(query) {

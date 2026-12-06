@@ -6,11 +6,11 @@
           v-model="queryParams.menuName"
           placeholder="请输入菜单名称"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="菜单状态" clearable>
+        <el-select v-model="queryParams.status" placeholder="菜单状态" clearable style="width: 200px">
           <el-option
             v-for="dict in dict.type.sys_normal_disable"
             :key="dict.value"
@@ -20,8 +20,8 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -30,8 +30,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['system:role:save']"
         >新增</el-button>
@@ -40,12 +40,12 @@
         <el-button
           type="info"
           plain
-          icon="el-icon-sort"
-          size="mini"
+          :icon="Sort"
+          size="small"
           @click="toggleExpandAll"
         >展开/折叠</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table
@@ -92,33 +92,37 @@
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['system:role:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-plus"
+            size="small"
+            type="primary"
+            link
+            :icon="Plus"
             @click="handleAdd(scope.row)"
             v-hasPermi="['system:role:save']"
           >新增</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-document-copy"
+            size="small"
+            type="primary"
+            link
+            :icon="DocumentCopy"
             @click="handleCopy(scope.row)"
             v-hasPermi="['system:role:save']"
           >复制</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['system:role:delete']"
           >删除</el-button>
@@ -127,16 +131,17 @@
     </el-table>
 
     <!-- 添加或修改菜单对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="680px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="680px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="100px">
         <el-row>
           <el-col :span="24">
             <el-form-item label="上级菜单" prop="parentId">
-              <treeselect
+              <el-tree-select
                 v-model="form.parentId"
-                :options="menuOptions"
-                :normalizer="normalizer"
-                :show-count="true"
+                :data="menuOptions"
+                :props="{ value: 'menuId', label: 'menuName', children: 'children' }"
+                check-strictly
+                :render-after-expand="false"
                 placeholder="选择上级菜单"
               />
             </el-form-item>
@@ -145,9 +150,9 @@
           <el-col :span="12">
             <el-form-item label="菜单类型" prop="menuType">
               <el-radio-group v-model="form.menuType">
-                <el-radio label="M">目录</el-radio>
-                <el-radio label="C">菜单</el-radio>
-                <el-radio label="F">按钮</el-radio>
+                <el-radio value="M">目录</el-radio>
+                <el-radio value="C">菜单</el-radio>
+                <el-radio value="F">按钮</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
@@ -178,15 +183,18 @@
                 @show="$refs['iconSelect'].reset()"
               >
                 <IconSelect ref="iconSelect" @selected="selected" :active-icon="form.icon" />
-                <el-input slot="reference" v-model="form.icon" placeholder="点击选择图标">
-                  <svg-icon
-                    v-if="form.icon"
-                    slot="prefix"
-                    :icon-class="form.icon"
-                    style="width: 25px;"
-                  />
-                  <i v-else slot="prefix" class="el-icon-search el-input__icon" />
-                </el-input>
+                <template #reference>
+                  <el-input v-model="form.icon" placeholder="点击选择图标">
+                    <template #prefix>
+                      <svg-icon
+                        v-if="form.icon"
+                        :icon-class="form.icon"
+                        style="width: 25px;"
+                      />
+                      <el-icon v-else><Search /></el-icon>
+                    </template>
+                  </el-input>
+                </template>
               </el-popover>
             </el-form-item>
           </el-col>
@@ -204,109 +212,109 @@
 
           <el-col :span="12" v-if="form.menuType != 'F'">
             <el-form-item prop="isFrame">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="选择是外链则路由地址需要以`http(s)://`开头" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             是否外链
-          </span>
+          </template>
               <el-radio-group v-model="form.isFrame">
-                <el-radio label="0">是</el-radio>
-                <el-radio label="1">否</el-radio>
+                <el-radio value="0">是</el-radio>
+                <el-radio value="1">否</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
           <el-col :span="12" v-if="form.menuType != 'F'">
             <el-form-item prop="path">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="访问的路由地址，如：`user`，如外网地址需内链访问则以`http(s)://`开头" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             路由地址
-          </span>
+          </template>
               <el-input v-model="form.path" placeholder="请输入路由地址" />
             </el-form-item>
           </el-col>
 
           <el-col :span="12" v-if="form.menuType == 'C'">
             <el-form-item prop="component">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="访问的组件路径，如：`system/user/index`，默认在`views`目录下" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             组件路径
-          </span>
+          </template>
               <el-input v-model="form.component" placeholder="请输入组件路径" />
             </el-form-item>
           </el-col>
           <el-col :span="12" v-if="form.menuType != 'M'">
             <el-form-item prop="perms">
               <el-input v-model="form.perms" placeholder="请输入权限标识" maxlength="100" />
-              <span slot="label">
+              <template #label>
             <el-tooltip content="控制器中定义的权限字符" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             权限字符
-          </span>
+          </template>
             </el-form-item>
           </el-col>
 
           <el-col :span="12" v-if="form.menuType == 'C'">
             <el-form-item prop="query">
               <el-input v-model="form.query" placeholder="请输入路由参数" maxlength="255" />
-              <span slot="label">
+              <template #label>
             <el-tooltip content='访问路由的默认传递参数，如：`{"id": 1, "name": "ry"}`' placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             路由参数
-          </span>
+          </template>
             </el-form-item>
           </el-col>
           <el-col :span="12" v-if="form.menuType == 'C'">
             <el-form-item prop="isCache">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="选择是则会被`keep-alive`缓存，需要匹配组件的`name`和地址保持一致" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             是否缓存
-          </span>
+          </template>
               <el-radio-group v-model="form.isCache">
-                <el-radio label="0">缓存</el-radio>
-                <el-radio label="1">不缓存</el-radio>
+                <el-radio value="0">缓存</el-radio>
+                <el-radio value="1">不缓存</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
 
           <el-col :span="12" v-if="form.menuType != 'F'">
             <el-form-item prop="visible">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="选择隐藏则路由将不会出现在侧边栏，但仍然可以访问" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             显示状态
-          </span>
+          </template>
               <el-radio-group v-model="form.visible">
                 <el-radio
                   v-for="dict in dict.type.sys_show_hide"
                   :key="dict.value"
-                  :label="dict.value"
+                  :value="dict.value"
                 >{{dict.label}}</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item prop="status">
-          <span slot="label">
+          <template #label>
             <el-tooltip content="选择停用则路由将不会出现在侧边栏，也不能被访问" placement="top">
-            <i class="el-icon-question"></i>
+            <el-icon><QuestionFilled /></el-icon>
             </el-tooltip>
             菜单状态
-          </span>
+          </template>
               <el-radio-group v-model="form.status">
                 <el-radio
                   v-for="dict in dict.type.sys_normal_disable"
                   :key="dict.value"
-                  :label="dict.value"
+                  :value="dict.value"
                 >{{dict.label}}</el-radio>
               </el-radio-group>
             </el-form-item>
@@ -323,26 +331,34 @@
           </el-col>
         </el-row>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script>
 import { listMenu, getMenu, delMenu, addMenu, updateMenu } from "@/api/system/menu";
-import Treeselect from "@riophae/vue-treeselect";
-import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 import IconSelect from "@/components/IconSelect";
+import { Search, Refresh, Plus, Edit, Delete, Sort, DocumentCopy, QuestionFilled } from '@element-plus/icons-vue'
 
 export default {
   name: "Menu",
   dicts: ['sys_show_hide', 'sys_normal_disable','platform_type'],
-  components: { Treeselect, IconSelect },
+  components: { IconSelect, QuestionFilled },
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      Sort,
+      DocumentCopy,
       // 遮罩层
       loading: true,
       // 显示搜索条件

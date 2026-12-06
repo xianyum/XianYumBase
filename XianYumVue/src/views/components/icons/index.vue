@@ -8,9 +8,9 @@
       <el-tab-pane label="Icons">
         <div v-for="item of svgIcons" :key="item">
           <el-tooltip placement="top">
-            <div slot="content">
-              {{ generateIconCode(item) }}
-            </div>
+            <template #content>
+              <div>{{ generateIconCode(item) }}</div>
+            </template>
             <div class="icon-item">
               <svg-icon :icon-class="item" class-name="disabled" />
               <span>{{ item }}</span>
@@ -18,14 +18,16 @@
           </el-tooltip>
         </div>
       </el-tab-pane>
-      <el-tab-pane label="Element-UI Icons">
+      <el-tab-pane label="Element-Plus Icons">
         <div v-for="item of elementIcons" :key="item">
           <el-tooltip placement="top">
-            <div slot="content">
-              {{ generateElementIconCode(item) }}
-            </div>
+            <template #content>
+              <div>{{ generateElementIconCode(item) }}</div>
+            </template>
             <div class="icon-item">
-              <i :class="'el-icon-' + item" />
+              <el-icon :size="30">
+                <component :is="elementIconComponents[item]" />
+              </el-icon>
               <span>{{ item }}</span>
             </div>
           </el-tooltip>
@@ -38,13 +40,15 @@
 <script>
 import svgIcons from './svg-icons'
 import elementIcons from './element-icons'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 export default {
   name: 'Icons',
   data() {
     return {
       svgIcons,
-      elementIcons
+      elementIcons,
+      elementIconComponents: ElementPlusIconsVue
     }
   },
   methods: {
@@ -52,7 +56,7 @@ export default {
       return `<svg-icon icon-class="${symbol}" />`
     },
     generateElementIconCode(symbol) {
-      return `<i class="el-icon-${symbol}" />`
+      return `<el-icon><${symbol} /></el-icon>`
     }
   }
 }

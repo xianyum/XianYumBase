@@ -6,7 +6,7 @@
           v-model="queryParams.jobName"
           placeholder="请输入任务名称"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="JobHandler" prop="jobHandler">
@@ -14,12 +14,12 @@
           v-model="queryParams.jobHandler"
           placeholder="请输入JobHandler"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -28,8 +28,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['job:mange:save']"
         >新增</el-button>
@@ -38,8 +38,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['job:mange:update']"
@@ -49,14 +49,14 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['job:mange:delete']"
         >删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
@@ -80,29 +80,33 @@
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['job:mange:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['job:mange:delete']"
           >删除</el-button>
-          <el-dropdown size="mini" @command="(command) => handleCommand(command, scope.row)">
-            <el-button size="mini" type="text" icon="el-icon-d-arrow-right">更多</el-button>
-            <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item command="handleRun" icon="el-icon-caret-right" v-hasPermi="['job:mange:once']">执行一次</el-dropdown-item>
-              <el-dropdown-item command="handleView" icon="el-icon-view" v-hasPermi="['job:mange:query']">任务详细</el-dropdown-item>
-              <el-dropdown-item command="handleJobLog" icon="el-icon-s-operation" v-hasPermi="['job:log:page']">调度日志</el-dropdown-item>
-            </el-dropdown-menu>
+          <el-dropdown size="small" style="margin-left: 12px" @command="(command) => handleCommand(command, scope.row)">
+            <el-button size="small" type="primary" link :icon="DArrowRight">更多</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="handleRun" :icon="CaretRight" v-hasPermi="['job:mange:once']">执行一次</el-dropdown-item>
+                <el-dropdown-item command="handleView" :icon="View" v-hasPermi="['job:mange:query']">任务详细</el-dropdown-item>
+                <el-dropdown-item command="handleJobLog" :icon="Operation" v-hasPermi="['job:log:page']">调度日志</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
           </el-dropdown>
         </template>
       </el-table-column>
@@ -111,13 +115,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改定时任务对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="800px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="800px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="125px">
         <el-row>
           <el-col :span="24">
@@ -127,26 +131,26 @@
           </el-col>
           <el-col :span="24">
             <el-form-item prop="jobHandler">
-              <span slot="label">
+              <template #label>
                 JobHandler
                 <el-tooltip placement="top">
-                  <div slot="content">
+                  <template #content>
                     使用示例：java注解@JobHandler("testJob")
                     <br/>必须实现IJobHandler类，重写execute方法
-                  </div>
-                  <i class="el-icon-question"></i>
+                  </template>
+                  <el-icon><QuestionFilled /></el-icon>
                 </el-tooltip>
-              </span>
+              </template>
               <el-input v-model="form.jobHandler" placeholder="请输入JobHandler(spring bean名称)"/>
             </el-form-item>
           </el-col>
           <el-col :span="24">
             <el-form-item label="cron表达式" prop="cronExpression">
               <el-input v-model="form.cronExpression" placeholder="请输入cron执行表达式">
-                <template slot="append">
+                <template #append>
                   <el-button type="primary" @click="handleShowCron">
                     生成表达式
-                    <i class="el-icon-time el-icon--right"></i>
+                    <el-icon class="el-icon--right"><Timer /></el-icon>
                   </el-button>
                 </template>
               </el-input>
@@ -154,16 +158,16 @@
           </el-col>
           <el-col :span="24">
             <el-form-item prop="jobParams">
-              <span slot="label">
+              <template #label>
                 任务参数
                 <el-tooltip placement="top">
-                  <div slot="content">
+                  <template #content>
                     使用示例：可以在execute方法里直接用jobMapParams进行使用
                     <br/>格式必须为JSON，value为字符串
-                  </div>
-                  <i class="el-icon-question"></i>
+                  </template>
+                  <el-icon><QuestionFilled /></el-icon>
                 </el-tooltip>
-              </span>
+              </template>
               <el-input v-model="form.jobParams" placeholder="任务参数（json格式）"></el-input>
             </el-form-item>
           </el-col>
@@ -171,26 +175,26 @@
           <el-col :span="24">
             <el-form-item label="执行策略" prop="misfirePolicy">
               <el-radio-group v-model="form.misfirePolicy" size="small">
-                <el-radio-button :label="0">默认策略</el-radio-button>
-                <el-radio-button :label="1">立即执行</el-radio-button>
-                <el-radio-button :label="2">执行一次</el-radio-button>
-                <el-radio-button :label="3">放弃执行</el-radio-button>
+                <el-radio-button :value="0">默认策略</el-radio-button>
+                <el-radio-button :value="1">立即执行</el-radio-button>
+                <el-radio-button :value="2">执行一次</el-radio-button>
+                <el-radio-button :value="3">放弃执行</el-radio-button>
               </el-radio-group>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="是否并发" prop="concurrent">
               <el-radio-group v-model="form.concurrent" size="small">
-                <el-radio-button label="0">允许</el-radio-button>
-                <el-radio-button label="1">禁止</el-radio-button>
+                <el-radio-button value="0">允许</el-radio-button>
+                <el-radio-button value="1">禁止</el-radio-button>
               </el-radio-group>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="状态" prop="status">
               <el-radio-group v-model="form.status" size="small">
-                <el-radio label=0>正常</el-radio>
-                <el-radio label=1>暂停</el-radio>
+                <el-radio value=0>正常</el-radio>
+                <el-radio value=1>暂停</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
@@ -214,19 +218,21 @@
           </el-col>
         </el-row>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
-    <el-dialog title="Cron表达式生成器" :visible.sync="openCron" append-to-body destroy-on-close class="scrollbar">
+    <el-dialog title="Cron表达式生成器" v-model="openCron" append-to-body destroy-on-close class="scrollbar">
       <crontab @hide="openCron=false" @fill="crontabFill" :expression="expression"></crontab>
     </el-dialog>
 
     <!-- 任务日志详细 -->
-    <el-dialog title="任务详细" :visible.sync="openView" width="700px" append-to-body>
-      <el-form ref="form" :model="form" label-width="120px" size="mini">
+    <el-dialog title="任务详细" v-model="openView" width="700px" append-to-body>
+      <el-form ref="form" :model="form" label-width="120px" size="small">
         <el-row>
           <el-col :span="12">
             <el-form-item label="任务编号：">{{ form.jobId }}</el-form-item>
@@ -273,9 +279,11 @@
           </el-col>
         </el-row>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="openView = false">关 闭</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="openView = false">关 闭</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -284,12 +292,22 @@
 import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } from "@/api/job/job";
 import Crontab from '@/components/Crontab'
 import { getMessageTypeList } from '@/api/message/messageTypeConfig'
+import { Search, Refresh, Plus, Edit, Delete, DArrowRight, CaretRight, View, Operation, QuestionFilled, Timer } from '@element-plus/icons-vue'
 
 export default {
-  components: { Crontab },
+  components: { Crontab, QuestionFilled, Timer },
   name: "Job",
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      DArrowRight,
+      CaretRight,
+      View,
+      Operation,
       messageTypeList: [],
       // 遮罩层
       loading: true,

@@ -6,8 +6,8 @@
           v-model="queryParams.productName"
           placeholder="请输入商品名称"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="运营商" prop="operator">
@@ -15,7 +15,7 @@
           v-model="queryParams.operator"
           placeholder="请选择运营商"
           clearable
-          style="width: 240px"
+          style="width: 200px"
         >
           <el-option
             v-for="item in operatorList"
@@ -26,9 +26,9 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
-        <el-button type="success" icon="el-icon-s-shop" size="mini" @click="clickShop">号卡店铺</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
+        <el-button type="success" :icon="Shop" size="small" @click="clickShop">号卡店铺</el-button>
       </el-form-item>
     </el-form>
 
@@ -74,9 +74,10 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-share"
+            size="small"
+            type="primary"
+            link
+            :icon="Share"
             @click="goMyUrl(scope.row)"
           >专属链接</el-button>
         </template>
@@ -86,8 +87,8 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
@@ -96,11 +97,16 @@
 
 <script>
 import { getHaoKaLotPage } from "@/api/monitor/haoKaLot.js";
+import { Search, Refresh, Shop, Share } from '@element-plus/icons-vue';
 
 export default {
   name: "JobLog",
   data() {
     return {
+      Search,
+      Refresh,
+      Shop,
+      Share,
       // 遮罩层
       loading: true,
       // 选中数组

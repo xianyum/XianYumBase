@@ -81,7 +81,7 @@
   margin-top: 6vh !important;
 }
 
-.el-dialog__wrapper.scrollbar .el-dialog .el-dialog__body {
+.el-dialog.scrollbar .el-dialog__body {
   overflow: auto;
   overflow-x: hidden;
   max-height: 70vh;
@@ -89,19 +89,18 @@
 }
 
 .el-table {
-  .el-table__header-wrapper, .el-table__fixed-header-wrapper {
+  .el-table__header-wrapper {
+    /* 表头行整体铺底色，固定列单元格 background:inherit 才能继承到同一底色 */
+    tr {
+      background-color: #f8f8f9;
+    }
+
     th {
       word-break: break-word;
       background-color: #f8f8f9;
       color: #515a6e;
       height: 40px;
       font-size: 13px;
-    }
-  }
-
-  .el-table__body-wrapper {
-    .el-button [class*="el-icon-"] + span {
-      margin-left: 1px;
     }
   }
 }
@@ -146,19 +145,19 @@
   }
 }
 
-.el-table .fixed-width .el-button--mini {
+.el-table .fixed-width .el-button--small {
   padding-left: 0;
   padding-right: 0;
   width: inherit;
 }
 
 /** 表格更多操作下拉样式 */
-.el-table .el-dropdown-link,.el-table .el-dropdown-selfdefine {
+.el-table .el-dropdown-link {
   cursor: pointer;
   margin-left: 5px;
 }
 
-.el-table .el-dropdown, .el-icon-arrow-down {
+.el-table .el-dropdown {
   font-size: 12px;
 }
 
@@ -296,18 +295,15 @@
 }
 
 
-.el-tooltip__popper{
-  max-width:50%;
-  padding-bottom: 5px!important;
+.el-popper.is-dark {
+  max-width: 50%;
+  padding-bottom: 5px !important;
   display: -webkit-box;
   overflow: hidden;
   text-overflow: ellipsis;
   -webkit-line-clamp: 15;
   -webkit-box-orient: vertical;
-
-}
-.el-tooltip__popper,.el-tooltip__popper.is-dark{
-  background:rgb(48, 65, 86) !important;
+  background: rgb(48, 65, 86) !important;
   color: #fff !important;
   line-height: 24px;
 }

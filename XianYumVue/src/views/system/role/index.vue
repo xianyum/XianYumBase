@@ -6,8 +6,8 @@
           v-model="queryParams.roleName"
           placeholder="请输入角色名称"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="角色编码" prop="roleCode">
@@ -15,8 +15,8 @@
           v-model="queryParams.roleCode"
           placeholder="请输入角色编码"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="状态" prop="status">
@@ -24,7 +24,7 @@
           v-model="queryParams.status"
           placeholder="角色状态"
           clearable
-          style="width: 240px"
+          style="width: 200px"
         >
           <el-option
             v-for="dict in dict.type.sys_normal_disable"
@@ -35,8 +35,8 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -45,8 +45,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['system:role:save']"
         >新增
@@ -56,8 +56,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['system:role:update']"
@@ -68,15 +68,15 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['system:role:delete']"
         >删除
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
@@ -108,9 +108,10 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="250px">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-circle-plus-outline"
+            size="small"
+            type="primary"
+            link
+            :icon="CirclePlus"
             @click="authorizeRole(scope.row)"
             v-if="scope.row.roleCode !== 'admin'"
             v-hasPermi="['system:role:authorize']"
@@ -118,28 +119,34 @@
           </el-button>
           <el-popover
             placement="left"
+            :width="320"
             trigger="click">
             <el-table :data="userData">
               <el-table-column width="100" property="username" label="账号"></el-table-column>
               <el-table-column width="170" property="nickName" label="用户名称"></el-table-column>
             </el-table>
-            <el-button style="margin-left: 6px" v-hasPermi="['system:role:user']" slot="reference" size="mini"
-                       type="text" icon="el-icon-user" @click="getUser(scope.row)">已分配用户</el-button>
+            <template #reference>
+              <el-button style="margin-left: 6px" v-hasPermi="['system:role:user']" size="small"
+                         type="primary"
+                         link :icon="User" @click="getUser(scope.row)">已分配用户</el-button>
+            </template>
           </el-popover>
           <el-button
             style="margin-left: 6px"
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['system:role:update']"
             v-if="scope.row.roleCode !== 'admin'"
           >修改
           </el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['system:role:delete']"
             v-if="scope.row.roleCode !== 'admin'"
@@ -152,21 +159,23 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改角色配置对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="100px">
         <el-form-item prop="roleCode">
-          <span slot="label">
-            <el-tooltip content="用于接口和按钮权限控制字符！" placement="top">
-              <i class="el-icon-question"></i>
-            </el-tooltip>
-            角色编码
-          </span>
+          <template #label>
+            <span class="role-code-label">
+              <el-tooltip content="用于接口和按钮权限控制字符！" placement="top">
+                <el-icon><QuestionFilled /></el-icon>
+              </el-tooltip>
+              角色编码
+            </span>
+          </template>
           <el-input v-model="form.roleCode" placeholder="请输入角色编码"/>
         </el-form-item>
         <el-form-item label="角色名称" prop="roleName">
@@ -180,7 +189,7 @@
             <el-radio
               v-for="dict in dict.type.sys_normal_disable"
               :key="dict.value"
-              :label="dict.value"
+              :value="dict.value"
             >{{ dict.label }}
             </el-radio>
           </el-radio-group>
@@ -202,15 +211,17 @@
           <el-input v-model="form.remark" type="textarea" placeholder="请输入内容"></el-input>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
     <!-- 添加或修改角色配置对话框 -->
-    <el-dialog title="角色授权" :visible.sync="authorizeRoleTag" width="800px" append-to-body>
-      <el-tabs tab-position="left" v-model="activeName" @tab-click="handleMenuOrDataPermissionClick">
+    <el-dialog title="角色授权" v-model="authorizeRoleTag" width="800px" append-to-body>
+      <el-tabs class="auth-tabs" tab-position="left" v-model="activeName" @tab-click="handleMenuOrDataPermissionClick">
         <el-tab-pane label="菜单权限" name="menuPermissionTab">
           <el-form ref="menuPermissionForm" :model="menuPermissionForm">
             <el-form-item>
@@ -240,7 +251,7 @@
                 <el-radio
                   v-for="dict in dict.type.sys_data_scope"
                   :key="dict.value"
-                  :label="dict.value"
+                  :value="dict.value"
                 >{{ dict.label }}
                 </el-radio>
               </el-radio-group>
@@ -248,10 +259,12 @@
           </el-form>
         </el-tab-pane>
       </el-tabs>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="saveMenuOrDataPermission">确 定</el-button>
-        <el-button @click="cancelAuthorizeRoleTag">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="saveMenuOrDataPermission">确 定</el-button>
+          <el-button @click="cancelAuthorizeRoleTag">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
 
@@ -261,12 +274,21 @@
 <script>
 import {listRole, getRole, delRole, addRole, updateRole, changeRoleStatus ,changeDataScope,authorizationMenu,getUserByRoleId} from "@/api/system/role";
 import {treeselect as menuTreeselect, roleMenuTreeselect} from "@/api/system/menu";
+import { Search, Refresh, Plus, Edit, Delete, CirclePlus, User, QuestionFilled } from '@element-plus/icons-vue'
 
 export default {
   name: "Role",
   dicts: ['sys_normal_disable', 'sys_data_scope'],
+  components: { QuestionFilled },
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      CirclePlus,
+      User,
       // 遮罩层
       loading: true,
       // 选中数组
@@ -593,3 +615,24 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.role-code-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.role-code-label .el-icon {
+  margin-right: 3px;
+}
+
+.auth-tabs :deep(.el-form-item__content) {
+  display: block;
+}
+
+.auth-tabs :deep(.tree-border) {
+  width: 100%;
+  max-height: 400px;
+  overflow: auto;
+}
+</style>

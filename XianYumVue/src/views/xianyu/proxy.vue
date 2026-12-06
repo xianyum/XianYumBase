@@ -6,7 +6,7 @@
           v-model="queryParams.name"
           placeholder="请输入客户端名称"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="客户端名称" prop="id">
@@ -14,12 +14,12 @@
           v-model="queryParams.id"
           placeholder="请输入客户端名称"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -28,8 +28,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['xianyu:proxy:save']"
         >新增</el-button>
@@ -38,8 +38,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['xianyu:proxy:update']"
@@ -49,8 +49,8 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['xianyu:proxy:delete']"
@@ -58,10 +58,10 @@
       </el-col>
       <el-col :span="1.5">
         <el-tooltip class="item" effect="light" content="当您对远程配置有做更改的时候，需要把数据刷入系统，保证客户端生效！" placement="top-start">
-          <el-button plain v-hasPermi="['xianyu:proxy:flush']" size="mini" icon="el-icon-position" type="info" @click="flushProxy">刷入系统</el-button>
+          <el-button plain v-hasPermi="['xianyu:proxy:flush']" size="small" :icon="Position" type="info" @click="flushProxy">刷入系统</el-button>
         </el-tooltip>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="proxyList" @selection-change="handleSelectionChange">
@@ -85,30 +85,34 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="250px">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-arrow-up"
+            size="small"
+            type="primary"
+            link
+            :icon="ArrowUp"
             @click="sendEmail(scope.row.id)"
             v-hasPermi="['xianyu:proxy:send-email']"
           >发送配置</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-arrow-down"
+            size="small"
+            type="primary"
+            link
+            :icon="ArrowDown"
             @click="downloadConfig(scope.row.id)"
             v-hasPermi="['xianyu:proxy:download']"
           >生成配置</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['xianyu:proxy:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['xianyu:proxy:delete']"
           >删除</el-button>
@@ -119,21 +123,21 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改客户端管理对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="95px">
         <el-form-item label="客户端名称" prop="name">
           <el-input v-model="form.name" placeholder="请输入客户端名称" />
         </el-form-item>
         <el-form-item label="上线通知" prop="notify">
           <el-radio-group v-model="form.notify">
-            <el-radio :label=1>通知</el-radio>
-            <el-radio :label=0>不通知</el-radio>
+            <el-radio :value=1>通知</el-radio>
+            <el-radio :value=0>不通知</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="绑定用户" prop="bindUserId">
@@ -148,21 +152,32 @@
         </el-select>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script>
 import { listProxy, getProxy, delProxy, addProxy, updateProxy ,sendConfigByEmail ,flushProxy ,getProxyBindUser} from "@/api/xianyu/proxy";
+import { Search, Refresh, Plus, Edit, Delete, Position, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
 
 export default {
   name: "Proxy",
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      Position,
+      ArrowUp,
+      ArrowDown,
       // 遮罩层
       loading: true,
       // 选中数组

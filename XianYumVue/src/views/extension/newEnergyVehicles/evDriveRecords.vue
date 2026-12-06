@@ -11,7 +11,7 @@
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           :default-time="['00:00:00', '23:59:59']"
-          :picker-options="pickerOptions"
+          :shortcuts="shortcuts"
         ></el-date-picker>
       </el-form-item>
       <el-form-item label="状态">
@@ -35,8 +35,8 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -45,8 +45,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['sev-drive-records:save']"
         >新增
@@ -56,8 +56,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['ev-drive-records:update']"
@@ -68,22 +68,22 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['ev-drive-records:delete']"
         >删除
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="evDriveList" show-summary :summary-method="summaryMethod"
               @selection-change="handleSelectionChange"
     >
       <el-table-column type="selection" width="55" align="center"/>
-      <el-table-column label="序号" type="index" align="center" width="50"/>
+      <el-table-column label="序号" type="index" align="center" width="60"/>
       <el-table-column label="驾驶日期" align="center" prop="driveDate" width="180">
         <template v-slot="scope">
           <span>{{ parseTime(scope.row.driveDate, '{y}-{m}-{d}') }}</span>
@@ -107,17 +107,19 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['ev-drive-records:update']"
           >修改
           </el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['ev-drive-records:delete']"
           >删除
@@ -128,13 +130,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改行驶记录对话框 -->
-    <el-dialog :title="title" :visible.sync="open" :width="dialogWidth" append-to-body>
+    <el-dialog :title="title" v-model="open" :width="dialogWidth" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="130px">
         <el-form-item label="驾驶日期" prop="driveDate">
           <el-date-picker
@@ -161,13 +163,21 @@
           </el-select>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+:deep(.el-table__footer-wrapper .cell) {
+  white-space: nowrap;
+}
+</style>
 
 <script>
 import {
@@ -177,12 +187,18 @@ import {
   delEvDriveRecords,
   getEvDriveRecords
 } from '@/api/extension/evDriveRecords'
+import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'evDriveRecords',
   dicts: ['ev_drive_matter'],
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
       sendWechatLoading: false,
       drawer: false,
       direction: 'rtl',
@@ -224,78 +240,76 @@ export default {
         vehicleNo: undefined,
         matter: undefined
       },
-      pickerOptions: {
-        shortcuts: [
-          {
-            text: '上个月',
-            onClick(picker) {
-              const end = new Date(); // 当前日期
-              const start = new Date();
-              console.log(start)
-              // 设置上个月的最后一天
-              end.setMonth(end.getMonth()); // 上个月
-              end.setDate(0); // 上个月的最后一天
-              end.setHours(23)
-              end.setMinutes(59)
-              end.setSeconds(59)
-              // 设置上个月的第一天
-              start.setMonth(end.getMonth()); // 上个月
-              start.setDate(1); // 上个月的1号
-              start.setHours(0)
-              start.setMinutes(0)
-              start.setSeconds(0)
-              picker.$emit('pick', [start, end]);
-            }
-          }, {
-            text: '近三个月',
-            onClick(picker) {
-              const end = new Date()
-              const start = new Date()
-              start.setMonth(start.getMonth() - 3)
-              picker.$emit('pick', [start, end])
-            }
-          }, {
-            text: '近半年',
-            onClick(picker) {
-              const end = new Date()
-              const start = new Date()
-              start.setMonth(start.getMonth() - 6)
-              picker.$emit('pick', [start, end])
-            }
-          }, {
-            text: '今年',
-            onClick(picker) {
-              const end = new Date()
-              const start = new Date()
-              start.setMonth(0)  // 今年的1月1日
-              start.setDate(1)   // 今年的1月1日
-              start.setHours(0)
-              start.setMinutes(0)
-              start.setSeconds(0)
-              picker.$emit('pick', [start, end])
-            }
-          }, {
-            text: '去年',
-            onClick(picker) {
-              const end = new Date()
-              const start = new Date()
-              start.setFullYear(start.getFullYear() - 1)  // 去年
-              start.setMonth(0)  // 去年的1月1日
-              start.setDate(1)   // 去年的1月1日
-              start.setHours(0)
-              start.setMinutes(0)
-              start.setSeconds(0)
-              end.setFullYear(end.getFullYear() - 1)  // 去年的12月31日
-              end.setMonth(11)   // 去年的12月
-              end.setDate(31)    // 去年的12月31日
-              end.setHours(23)
-              end.setMinutes(59)
-              end.setSeconds(59)
-              picker.$emit('pick', [start, end])
-            }
+      shortcuts: [
+        {
+          text: '上个月',
+          value: () => {
+            const end = new Date(); // 当前日期
+            const start = new Date();
+            console.log(start)
+            // 设置上个月的最后一天
+            end.setMonth(end.getMonth()); // 上个月
+            end.setDate(0); // 上个月的最后一天
+            end.setHours(23)
+            end.setMinutes(59)
+            end.setSeconds(59)
+            // 设置上个月的第一天
+            start.setMonth(end.getMonth()); // 上个月
+            start.setDate(1); // 上个月的1号
+            start.setHours(0)
+            start.setMinutes(0)
+            start.setSeconds(0)
+            return [start, end];
           }
-        ]
-      },
+        }, {
+          text: '近三个月',
+          value: () => {
+            const end = new Date()
+            const start = new Date()
+            start.setMonth(start.getMonth() - 3)
+            return [start, end]
+          }
+        }, {
+          text: '近半年',
+          value: () => {
+            const end = new Date()
+            const start = new Date()
+            start.setMonth(start.getMonth() - 6)
+            return [start, end]
+          }
+        }, {
+          text: '今年',
+          value: () => {
+            const end = new Date()
+            const start = new Date()
+            start.setMonth(0)  // 今年的1月1日
+            start.setDate(1)   // 今年的1月1日
+            start.setHours(0)
+            start.setMinutes(0)
+            start.setSeconds(0)
+            return [start, end]
+          }
+        }, {
+          text: '去年',
+          value: () => {
+            const end = new Date()
+            const start = new Date()
+            start.setFullYear(start.getFullYear() - 1)  // 去年
+            start.setMonth(0)  // 去年的1月1日
+            start.setDate(1)   // 去年的1月1日
+            start.setHours(0)
+            start.setMinutes(0)
+            start.setSeconds(0)
+            end.setFullYear(end.getFullYear() - 1)  // 去年的12月31日
+            end.setMonth(11)   // 去年的12月
+            end.setDate(31)    // 去年的12月31日
+            end.setHours(23)
+            end.setMinutes(59)
+            end.setSeconds(59)
+            return [start, end]
+          }
+        }
+      ],
       // 表单参数
       form: {
         id: undefined,
@@ -335,7 +349,7 @@ export default {
     this.adjustDialogWidth()
     window.addEventListener('resize', this.adjustDialogWidth) // 响应式处理
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('resize', this.adjustDialogWidth)
   },
   methods: {

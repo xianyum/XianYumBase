@@ -7,7 +7,7 @@
           placeholder="请输入名称"
           clearable
           style="width: 200px"
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="ApiKey" prop="apiKey">
@@ -15,19 +15,19 @@
           v-model="queryParams.apiKey"
           placeholder="请输入 ApiKey"
           clearable
-          style="width: 220px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="状态" prop="isValid">
-        <el-select v-model="queryParams.isValid" placeholder="全部" clearable style="width: 120px">
+        <el-select v-model="queryParams.isValid" placeholder="全部" clearable style="width: 200px">
           <el-option label="生效" :value="true" />
           <el-option label="禁用" :value="false" />
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -36,8 +36,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['system:apiKey:save']"
         >新增</el-button>
@@ -46,8 +46,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['system:apiKey:update']"
@@ -57,14 +57,14 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['system:apiKey:delete']"
         >删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="apiKeyList" @selection-change="handleSelectionChange">
@@ -78,9 +78,10 @@
               <span class="api-key-text">{{ scope.row.apiKey }}</span>
             </el-tooltip>
             <el-button
-              type="text"
-              size="mini"
-              icon="el-icon-document-copy"
+              type="primary"
+              link
+              size="small"
+              :icon="DocumentCopy"
               title="复制"
               v-clipboard:copy="scope.row.apiKey"
               v-clipboard:success="handleCopySuccess"
@@ -99,7 +100,7 @@
           <el-tag
             v-for="item in scope.row.scopes"
             :key="item"
-            size="mini"
+            size="small"
             style="margin-right: 4px"
           >{{ item }}</el-tag>
           <span v-if="!scope.row.scopes || scope.row.scopes.length === 0">-</span>
@@ -107,7 +108,7 @@
       </el-table-column>
       <el-table-column label="到期时间" align="center" prop="expiresTime" width="160">
         <template v-slot="scope">
-          <el-tag v-if="isNeverExpires(scope.row.expiresTime)" size="mini" type="warning">永不过期</el-tag>
+          <el-tag v-if="isNeverExpires(scope.row.expiresTime)" size="small" type="warning">永不过期</el-tag>
           <span v-else>{{ parseTime(scope.row.expiresTime) }}</span>
         </template>
       </el-table-column>
@@ -125,16 +126,18 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['system:apiKey:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['system:apiKey:delete']"
           >删除</el-button>
@@ -145,13 +148,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改 API Key 对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="600px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="600px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="ApiKey" prop="apiKey">
           <el-input
@@ -198,15 +201,15 @@
         </el-form-item>
         <el-form-item label="到期时间" prop="expiresTime">
           <el-radio-group v-model="form.expiresType" @change="handleExpiresTypeChange">
-            <el-radio label="never">永不过期</el-radio>
-            <el-radio label="custom">指定时间</el-radio>
+            <el-radio value="never">永不过期</el-radio>
+            <el-radio value="custom">指定时间</el-radio>
           </el-radio-group>
           <el-date-picker
             v-if="form.expiresType === 'custom'"
             v-model="form.expiresTime"
             type="datetime"
             value-format="timestamp"
-            :picker-options="expiresTimePickerOptions"
+            :disabled-date="expiresTimePickerOptions.disabledDate"
             placeholder="请选择到期时间"
             style="width: 200px; margin-left: 10px"
           />
@@ -215,10 +218,12 @@
           <el-switch v-model="form.isValid" active-text="生效" inactive-text="禁用" />
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -226,11 +231,18 @@
 <script>
 import { listApiKey, getApiKey, addApiKey, updateApiKey, delApiKey, getScopeList } from '@/api/system/apiKey'
 import { listUser } from '@/api/system/user'
+import { Search, Refresh, Plus, Edit, Delete, DocumentCopy } from '@element-plus/icons-vue'
 
 export default {
   name: 'ApiKey',
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      DocumentCopy,
       // 遮罩层
       loading: true,
       // 选中数组

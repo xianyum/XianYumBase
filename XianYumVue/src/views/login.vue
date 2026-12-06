@@ -36,9 +36,11 @@
               type="text"
               auto-complete="off"
               placeholder="账号"
-              @keyup.enter.native="handleLogin"
+              @keyup.enter="handleLogin"
             >
-              <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
+              <template #prefix>
+                <svg-icon icon-class="user" class="el-input__icon input-icon" />
+              </template>
             </el-input>
           </el-form-item>
           <el-form-item prop="password">
@@ -47,9 +49,11 @@
               type="password"
               auto-complete="off"
               placeholder="密码"
-              @keyup.enter.native="handleLogin"
+              @keyup.enter="handleLogin"
             >
-              <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
+              <template #prefix>
+                <svg-icon icon-class="password" class="el-input__icon input-icon" />
+              </template>
             </el-input>
           </el-form-item>
           <el-checkbox v-model="loginForm.rememberMe" style="margin:0px 0px 20px 0px;">记住密码</el-checkbox>
@@ -61,10 +65,10 @@
           <el-form-item style="width:100%;">
             <el-button
               :loading="loading"
-              size="medium"
+              size="default"
               type="primary"
               style="width:100%;"
-              @click.native.prevent="handleLogin"
+              @click.prevent="handleLogin"
             >
               <span v-if="!loading">登 录</span>
               <span v-else>登 录 中...</span>
@@ -103,20 +107,21 @@
           <div v-if="qrcodeSrc" class="qrcode-img">
             <img :src="qrcodeSrc" alt="扫码登录二维码" />
             <div v-if="isLoginLoading" class="login-loading-mask">
-              <i class="el-icon-loading"></i>
+              <el-icon class="is-loading"><Loading /></el-icon>
               <span>登录中...</span>
             </div>
           </div>
           <!-- 加载中状态 -->
           <div v-else class="qrcode-loading">
-            <i class="el-icon-loading" style="font-size: 24px; margin-bottom: 8px;"></i>
+            <el-icon class="is-loading" style="font-size: 24px; margin-bottom: 8px;"><Loading /></el-icon>
             <p>正在生成二维码...</p>
           </div>
           <p class="qrcode-tip">请使用XianYum App扫码登录</p>
 
           <div class="qrcode-actions">
             <el-button
-              type="text"
+              type="primary"
+              link
               @click="refreshQrcode"
               class="refresh-qrcode-btn"
               :loading="isRefreshing"
@@ -125,7 +130,7 @@
             </el-button>
             <!-- 登录状态提示 -->
             <div v-if="qrcodeStatusText" class="qrcode-status" :class="getStatusClass()">
-              <i class="status-icon" :class="getStatusIcon()"></i>
+              <el-icon class="status-icon"><component :is="getStatusIcon()" /></el-icon>
               <span class="status-text">{{ qrcodeStatusText }}</span>
             </div>
           </div>
@@ -146,13 +151,16 @@
 <script>
 import Cookies from "js-cookie";
 import { encrypt, decrypt } from '@/utils/jsencrypt';
-import { Message } from 'element-ui'
+import { ElMessage } from 'element-plus'
+import { Loading, FullScreen, SuccessFilled, Clock } from '@element-plus/icons-vue'
 import logo from '@/assets/logo/logo.png'
 import QRCode from 'qrcode' // 引入qrcode库
 import { getQrcodeTicket, checkQrcodeStatus } from '@/api/login'
+import { useUserStore } from '@/store/modules/user'
 
 export default {
   name: "Login",
+  components: { Loading, FullScreen, SuccessFilled, Clock },
   data() {
     return {
       // Tab切换状态
@@ -211,7 +219,7 @@ export default {
   created() {
     this.getCookie();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // 组件销毁时清除定时器
     this.clearQrcodeCheckTimer();
   },
@@ -226,9 +234,9 @@ export default {
     },
     getStatusIcon() {
       const iconMap = {
-        'SCANNED': 'el-icon-full-screen',
-        'CONFIRMED': 'el-icon-success',
-        'EXPIRED': 'el-icon-time'
+        'SCANNED': FullScreen,
+        'CONFIRMED': SuccessFilled,
+        'EXPIRED': Clock
       };
       return iconMap[this.qrcodeRawStatus] || '';
     },
@@ -302,7 +310,7 @@ export default {
               case 'SCANNED':
                 this.qrcodeStatusText  = '已扫码，请在手机上确认登录';
                 break;
-              case 'CONFIRMED':
+              case 'CONFIRMED': {
                 this.isLoginLoading = true;
                 this.qrcodeStatusText = '登录成功，正在跳转...';
                 this.clearQrcodeCheckTimer();
@@ -312,12 +320,13 @@ export default {
                   "loginType": "QR"
                 };
                 try {
-                  await this.$store.dispatch("Login", loginData);
+                  await useUserStore().Login(loginData);
                   await this.$router.push({ path: this.redirect || "/" });
                 } finally {
                   this.isLoginLoading = false;
                 }
                 break;
+              }
               case 'EXPIRED':
                 this.qrcodeStatusText  = '二维码已过期，请刷新';
                 this.clearQrcodeCheckTimer();
@@ -345,7 +354,7 @@ export default {
       window.location.replace(qqUrl)
     },
     wechatLogin(){
-      Message.error('微信登录功能待完善')
+      ElMessage.error('微信登录功能待完善')
     },
     aliLogin(){
       let aliUrl = 'https://openauth.alipay.com/oauth2/publicAppAuthorize.htm?app_id=2019110868997443&scope=auth_user&redirect_uri=https%3A%2F%2Fbase.xianyum.cn%2FthirdLogin%3FloginType%3Dalipay';
@@ -373,7 +382,7 @@ export default {
           Cookies.remove("password");
           Cookies.remove('rememberMe');
         }
-        await this.$store.dispatch("Login", this.loginForm);
+        await useUserStore().Login(this.loginForm);
         // 必须 await：路由守卫里还要拉取用户信息和动态路由，否则 loading 会提前结束
         await this.$router.push({ path: this.redirect || "/" });
       } finally {
@@ -387,9 +396,9 @@ export default {
           // config 对象为TAC验证码的一些配置和验证的回调
           const config = {
             // 生成接口 (必选项,必须配置)
-            requestCaptchaDataUrl: process.env.VUE_APP_BASE_API + "/captcha/genCaptcha",
+            requestCaptchaDataUrl: import.meta.env.VITE_APP_BASE_API + "/captcha/genCaptcha",
             // 验证接口 (必选项,必须配置)
-            validCaptchaUrl: process.env.VUE_APP_BASE_API + "/captcha/check",
+            validCaptchaUrl: import.meta.env.VITE_APP_BASE_API + "/captcha/check",
             // 验证码绑定的div块 (必选项,必须配置)
             bindEl: "#captcha-box",
             // 验证成功回调函数(必选项,必须配置)
@@ -567,10 +576,9 @@ export default {
           border-radius: 8px;
           z-index: 10;
 
-          .el-icon-loading {
+          .is-loading {
             font-size: 24px;
             margin-bottom: 8px;
-            animation: rotate 1s linear infinite;
             color: #1890ff;
           }
 

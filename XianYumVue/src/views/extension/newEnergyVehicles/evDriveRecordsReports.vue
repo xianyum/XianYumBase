@@ -22,8 +22,8 @@
         </el-date-picker>
       </el-form-item>
       <el-form-item>
-          <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-          <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+          <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+          <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
     <div style="margin-top: 50px">
@@ -35,12 +35,15 @@
 <script>
 import {getEvDriveRecordsReportLineData } from '@/api/extension/evDriveRecords'
 import EvDriveRecordsLine from '@/views/dashboard/EvDriveRecordsLine'
+import { Search, Refresh } from '@element-plus/icons-vue'
 
 export default {
   name: 'evDriveRecordsReports',
   components: { EvDriveRecordsLine},
   data() {
     return {
+      Search,
+      Refresh,
       evDriveLineData: [],
       dateTypeOptions: [{
         value: 0,

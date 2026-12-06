@@ -6,8 +6,8 @@
           v-model="queryParams.jobName"
           placeholder="请输入任务名称"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="JobHandler" prop="jobHandler">
@@ -15,16 +15,16 @@
           v-model="queryParams.jobHandler"
           placeholder="请输入JobHandler"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="执行状态" prop="status">
         <el-select
           v-model="queryParams.status"
-          placeholder="请选择任务执行状态"
+          placeholder="请选择执行状态"
           clearable
-          style="width: 240px"
+          style="width: 200px"
         >
           <el-option
             v-for="item in logStatusList"
@@ -35,8 +35,8 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -45,8 +45,8 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['job:log:delete']"
@@ -56,13 +56,13 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           @click="handleClean"
           v-hasPermi="['job:log:delete']"
         >清空</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
@@ -96,15 +96,17 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-view"
+            size="small"
+            type="primary"
+            link
+            :icon="View"
             @click="handleView(scope.row)"
           >详情</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['job:log:delete']"
           >删除</el-button>
@@ -115,19 +117,19 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 调度日志详细 -->
     <el-dialog
       title="执行日志详情"
-      :visible.sync="open"
+      v-model="open"
       width="820px"
       top="6vh"
       append-to-body
-      custom-class="job-log-detail-dialog"
+      class="job-log-detail-dialog"
     >
       <div v-loading="detailLoading" class="job-log-detail">
         <el-descriptions :column="2" border size="small" class="basic-info">
@@ -145,7 +147,7 @@
 
         <div v-if="form.exceptionInfo" class="exception-block">
           <div class="exception-header">
-            <i class="el-icon-warning"></i>
+            <el-icon><WarningFilled /></el-icon>
             <span>异常信息</span>
           </div>
           <pre class="exception-content">{{ form.exceptionInfo }}</pre>
@@ -153,31 +155,41 @@
 
         <div v-if="form.logMessage" class="log-block">
           <div class="log-header">
-            <span><i class="el-icon-document"></i> 执行日志</span>
+            <span><el-icon><Document /></el-icon> 执行日志</span>
             <el-button
-              type="text"
-              size="mini"
-              icon="el-icon-document-copy"
+              type="primary"
+              link
+              size="small"
+              :icon="DocumentCopy"
               @click="handleCopyLog"
             >复制日志</el-button>
           </div>
           <pre class="log-content">{{ form.logMessage }}</pre>
         </div>
       </div>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="open = false">关 闭</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="open = false">关 闭</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script>
 import { listJobLog, getJobLog, delJobLog, cleanJobLog } from "@/api/job/jobLog";
+import { Search, Refresh, Delete, View, DocumentCopy, WarningFilled, Document } from "@element-plus/icons-vue";
 
 export default {
   name: "JobLog",
+  components: { WarningFilled, Document },
   data() {
     return {
+      Search,
+      Refresh,
+      Delete,
+      View,
+      DocumentCopy,
       // 遮罩层
       loading: true,
       // 选中数组
@@ -306,7 +318,7 @@ export default {
       try {
         document.execCommand('copy');
         success();
-      } catch (e) {
+      } catch {
         this.$modal.msgError('复制失败，请手动选择日志复制');
       }
       document.body.removeChild(textarea);

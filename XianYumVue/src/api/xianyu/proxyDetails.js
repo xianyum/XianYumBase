@@ -1,5 +1,4 @@
 import request from '@/utils/request'
-import data from '@/views/system/dict/data'
 
 // 查询客户端配置详细列表
 export function listDetails(query) {

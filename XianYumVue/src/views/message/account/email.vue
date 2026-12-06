@@ -6,7 +6,7 @@
           v-model="queryParams.emailUserName"
           placeholder="请输入邮箱账号"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="配置描述" prop="description">
@@ -14,12 +14,12 @@
           v-model="queryParams.description"
           placeholder="请输入配置描述"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -28,8 +28,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['message:email:save']"
         >新增</el-button>
@@ -38,8 +38,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['message:email:update']"
@@ -49,14 +49,14 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['message:email:delete']"
         >删除</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="proxyList" @selection-change="handleSelectionChange">
@@ -74,23 +74,26 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-s-flag"
+            size="small"
+            type="primary"
+            link
+            :icon="Flag"
             @click="openSendEmailDrawer(scope.row)"
             v-hasPermi="['message:email:test-send']"
           >测试</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['message:email:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['message:email:delete']"
           >删除</el-button>
@@ -101,13 +104,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改客户端管理对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="95px">
         <el-form-item label="配置描述" prop="description">
           <el-input v-model="form.description" placeholder="请输入配置描述" />
@@ -123,19 +126,21 @@
         </el-form-item>
 
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
     <!--    测试发送-->
     <el-drawer
       title="邮箱账户发信测试"
-      :visible.sync="drawer"
+      v-model="drawer"
       :direction="direction">
       <el-form :model="emailForm" :rules="emailFormRule" ref="emailForm"
-               @keyup.enter.native="sendEmail()" label-width="120px" style="width: 85%">
+               @keyup.enter="sendEmail()" label-width="120px" style="width: 85%">
         <el-form-item label="消息编码" prop="messageCode">
           <el-input v-model="emailForm.messageCode" placeholder="消息编码"></el-input>
         </el-form-item>
@@ -164,12 +169,19 @@
 import { getMessageEmailConfigPage,
   getMessageEmailConfigById, addMessageEmailConfig,
   updateMessageEmailConfig, delMessageEmailConfig,sendEmail } from '@/api/message/email'
+import { Search, Refresh, Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
 
 
 export default {
   name: "Email",
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      Flag,
       sendEmailLoading: false,
       drawer: false,
       direction: 'rtl',

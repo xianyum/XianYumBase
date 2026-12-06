@@ -6,8 +6,8 @@
           v-model="queryParams.id"
           placeholder="MID"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
 
@@ -38,8 +38,8 @@
           v-model="queryParams.messageTitle"
           placeholder="消息标题"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="操作时间" clearable>
@@ -58,17 +58,17 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
       </el-col>
       <el-col :span="1.5">
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['message:monitor:delete']"
@@ -78,13 +78,13 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           @click="handleClean"
           v-hasPermi="['message:monitor:delete']"
         >清空</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
@@ -105,15 +105,17 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-view"
+            size="small"
+            type="primary"
+            link
+            :icon="View"
             @click="handleView(scope.row)"
           >查看推送</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['message:monitor:delete']"
           >删除</el-button>
@@ -124,14 +126,14 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 消息监控日志详细 -->
-    <el-dialog title="推送详情" :visible.sync="open" width="700px" append-to-body>
-      <el-form :model="formDetails" label-width="80px" size="mini">
+    <el-dialog title="推送详情" v-model="open" width="700px" append-to-body>
+      <el-form :model="formDetails" label-width="80px" size="small">
       <el-form-item label="推送内容">
         <json-viewer
           :value="formDetails.messageContent" :expand-depth=6
@@ -147,9 +149,11 @@
           sort />
       </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="open = false">关 闭</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="open = false">关 闭</el-button>
+        </div>
+      </template>
     </el-dialog>
 
   </div>
@@ -157,13 +161,19 @@
 
 <script>
 import { getPageList , delMessageMonitor ,cleanMessageMonitor} from "@/api/message/monitor";
-import JsonViewer from 'vue-json-viewer';
+import { JsonViewer } from 'vue3-json-viewer';
+import 'vue3-json-viewer/dist/vue3-json-viewer.css';
+import { Search, Refresh, Delete, View } from '@element-plus/icons-vue'
 import { getMessageTypeList } from '@/api/message/messageTypeConfig'
 
 export default {
   name: "MessageMonitor",
   data() {
     return {
+      Search,
+      Refresh,
+      Delete,
+      View,
       messageTypeList: [],
       messageAccountTypeList: [],
       // 遮罩层
@@ -258,12 +268,12 @@ export default {
       this.open = true;
       try {
         this.formDetails.messageContent = JSON.parse(row.messageContent);
-      } catch (e) {
+      } catch {
         this.formDetails.messageContent = row.messageContent
       }
       try {
         this.formDetails.messageResponse = JSON.parse(row.messageResponse);
-      } catch (e) {
+      } catch {
         this.formDetails.messageResponse = row.messageResponse
       }
     },

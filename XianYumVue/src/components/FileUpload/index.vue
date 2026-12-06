@@ -17,21 +17,23 @@
       v-if="!disabled"
     >
       <!-- 上传按钮 -->
-      <el-button size="mini" type="primary">选取文件</el-button>
+      <el-button size="small" type="primary">选取文件</el-button>
       <!-- 上传提示 -->
-      <div class="el-upload__tip" slot="tip" v-if="showTip">
-        请上传
-        <template v-if="fileSize"> 大小不超过 <b style="color: #f56c6c">{{ fileSize }}MB</b> </template>
-        <template v-if="fileType"> 格式为 <b style="color: #f56c6c">{{ fileType.join("/") }}</b> </template>
-        的文件
-      </div>
+      <template #tip>
+        <div class="el-upload__tip" v-if="showTip">
+          请上传
+          <template v-if="fileSize"> 大小不超过 <b style="color: #f56c6c">{{ fileSize }}MB</b> </template>
+          <template v-if="fileType"> 格式为 <b style="color: #f56c6c">{{ fileType.join("/") }}</b> </template>
+          的文件
+        </div>
+      </template>
     </el-upload>
 
     <!-- 文件列表 -->
     <transition-group ref="uploadFileList" class="upload-file-list el-upload-list el-upload-list--text" name="el-fade-in-linear" tag="ul">
       <li :key="file.url" class="el-upload-list__item ele-upload-list__item-content" v-for="(file, index) in fileList">
         <el-link :href="`${baseUrl}${file.url}`" :underline="false" target="_blank">
-          <span class="el-icon-document"> {{ getFileName(file.name) }} </span>
+          <span class="file-name"><el-icon><Document /></el-icon> {{ getFileName(file.name) }} </span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
           <el-link :underline="false" @click="handleDelete(index)" type="danger" v-if="!disabled">删除</el-link>
@@ -43,13 +45,15 @@
 
 <script>
 import { getToken } from "@/utils/auth"
+import { Document } from '@element-plus/icons-vue'
 import Sortable from 'sortablejs'
 
 export default {
   name: "FileUpload",
+  components: { Document },
   props: {
     // 值
-    value: [String, Object, Array],
+    modelValue: [String, Object, Array],
     // 上传接口地址
     action: {
       type: String,
@@ -94,8 +98,8 @@ export default {
     return {
       number: 0,
       uploadList: [],
-      baseUrl: process.env.VUE_APP_BASE_API,
-      uploadFileUrl: process.env.VUE_APP_BASE_API + this.action, // 上传文件服务器地址
+      baseUrl: import.meta.env.VITE_APP_BASE_API,
+      uploadFileUrl: import.meta.env.VITE_APP_BASE_API + this.action, // 上传文件服务器地址
       headers: {
         Authorization: "Bearer " + getToken(),
       },
@@ -111,19 +115,19 @@ export default {
           onEnd: (evt) => {
             const movedItem = this.fileList.splice(evt.oldIndex, 1)[0]
             this.fileList.splice(evt.newIndex, 0, movedItem)
-            this.$emit("input", this.listToString(this.fileList))
+            this.$emit("update:modelValue", this.listToString(this.fileList))
           }
         })
       })
     }
   },
   watch: {
-    value: {
+    modelValue: {
       handler(val) {
         if (val) {
           let temp = 1
           // 首先将值转为数组
-          const list = Array.isArray(val) ? val : this.value.split(',')
+          const list = Array.isArray(val) ? val : val.split(',')
           // 然后将数组转为对象数组
           this.fileList = list.map(item => {
             if (typeof item === "string") {
@@ -182,7 +186,7 @@ export default {
       this.$modal.msgError(`上传文件数量不能超过 ${this.limit} 个!`)
     },
     // 上传失败
-    handleUploadError(err) {
+    handleUploadError() {
       this.$modal.msgError("上传文件失败，请重试")
       this.$modal.closeLoading()
     },
@@ -202,7 +206,7 @@ export default {
     // 删除文件
     handleDelete(index) {
       this.fileList.splice(index, 1)
-      this.$emit("input", this.listToString(this.fileList))
+      this.$emit("update:modelValue", this.listToString(this.fileList))
     },
     // 上传结束处理
     uploadedSuccessfully() {
@@ -210,7 +214,7 @@ export default {
         this.fileList = this.fileList.concat(this.uploadList)
         this.uploadList = []
         this.number = 0
-        this.$emit("input", this.listToString(this.fileList))
+        this.$emit("update:modelValue", this.listToString(this.fileList))
         this.$modal.closeLoading()
       }
     },
@@ -258,5 +262,10 @@ export default {
 }
 .ele-upload-list__item-content-action .el-link {
   margin-right: 10px;
+}
+.file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 </style>

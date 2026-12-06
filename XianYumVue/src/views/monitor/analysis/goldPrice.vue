@@ -14,8 +14,8 @@
         ></el-date-picker>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
     <el-row :gutter="10" class="mb8">
@@ -23,12 +23,12 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-share"
-          size="mini"
+          :icon="Share"
+          size="small"
           @click="viewGoldPriceReport"
         >实时报表</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
     <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="50" align="center" />
@@ -50,8 +50,8 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
   </div>
@@ -59,11 +59,15 @@
 
 <script>
 import { getGoldPricePage } from '@/api/monitor/goldPrice'
+import { Search, Refresh, Share } from '@element-plus/icons-vue'
 
 export default {
   name: "GoldPrice",
   data() {
     return {
+      Search,
+      Refresh,
+      Share,
       // 遮罩层
       loading: true,
       // 选中数组

@@ -1,9 +1,11 @@
 <template>
   <div class="app-container">
     <el-card style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>最新金价</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>最新金价</span>
+        </div>
+      </template>
       <el-form :model="goldPriceData" label-width="110px">
         <el-row :gutter="1">
           <el-col :xs="24" :sm="8" :md="6" :lg="3">
@@ -59,17 +61,21 @@
     </el-card>
 
     <el-card style="width:100%;margin-top: 6px; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>金价趋势</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>金价趋势</span>
+        </div>
+      </template>
       <div>
           <gold-price-trend :chart-data="goldPriceTrendChartData"/>
       </div>
     </el-card>
     <el-card style="width:100%;margin-top: 6px; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>每日K线</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>每日K线</span>
+        </div>
+      </template>
       <div>
         <gold-price-by-day-k-line :chart-data="goldPriceKLineData"/>
       </div>

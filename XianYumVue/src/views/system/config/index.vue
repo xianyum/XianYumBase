@@ -6,8 +6,8 @@
           v-model="queryParams.constantKey"
           placeholder="请输入系统常量键"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item label="系统常量描述" prop="constantDescribe">
@@ -15,13 +15,13 @@
           v-model="queryParams.constantDescribe"
           placeholder="请输入系统常量描述"
           clearable
-          style="width: 240px"
-          @keyup.enter.native="handleQuery"
+          style="width: 200px"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -30,8 +30,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['system:config:save']"
         >新增</el-button>
@@ -40,8 +40,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['system:config:update']"
@@ -51,13 +51,13 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-refresh"
-          size="mini"
+          :icon="Refresh"
+          size="small"
           @click="handleRefreshCache"
           v-hasPermi="['system:config:cache']"
         >刷新缓存</el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <el-table v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
@@ -79,23 +79,26 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-search"
+            size="small"
+            type="primary"
+            link
+            :icon="Search"
             @click="getValueByKey(scope.row.constantKey)"
             v-hasPermi="['system:config:cache']"
           >查看缓存</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['system:config:update']"
           >修改</el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['system:config:save']"
           >删除</el-button>
@@ -106,13 +109,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改参数配置对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="800px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="800px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="120px">
         <el-form-item label="系统常量键" prop="constantKey">
           <el-input v-model="form.constantKey" placeholder="请输入系统常量键" />
@@ -125,7 +128,7 @@
             <el-radio
               v-for="dict in dict.type.sys_constant_visable"
               :key="dict.value"
-              :label="dict.value"
+              :value="dict.value"
             >{{dict.label}}</el-radio>
           </el-radio-group>
         </el-form-item>
@@ -133,10 +136,12 @@
           <el-input v-model="form.constantDescribe" placeholder="请输入系统常量描述" />
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
 
@@ -145,18 +150,20 @@
     <el-dialog
       :title="'缓存数据'"
       :close-on-click-modal="false"
-      :visible.sync="redisVisible"
       :before-close="cancelRedisForm"
-      width="30%">
+      width="30%"
+      v-model="redisVisible">
       <json-viewer
         :value="redisData" :expand-depth=5
         copyable
         boxed
         sort></json-viewer>
-      <span slot="footer" class="dialog-footer">
-      <el-button @click="cancelRedisForm" plain>取消</el-button>
-      <el-button type="primary" plain @click="dataFormRedisByKey(redisData.constantKey)">删除缓存</el-button>
-      </span>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="cancelRedisForm" plain>取消</el-button>
+          <el-button type="primary" plain @click="dataFormRedisByKey(redisData.constantKey)">删除缓存</el-button>
+        </span>
+      </template>
     </el-dialog>
 
   </div>
@@ -173,14 +180,20 @@ import {
   getConfigByCache,
   deleteConfigByCache
 } from '@/api/system/config'
-import { Message } from 'element-ui'
-import JsonViewer from 'vue-json-viewer';
+import { JsonViewer } from 'vue3-json-viewer';
+import 'vue3-json-viewer/dist/vue3-json-viewer.css';
+import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: "Config",
   dicts: ['sys_constant_visable'],
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
       redisData: {},
       // 遮罩层
       loading: true,

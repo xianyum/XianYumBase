@@ -15,7 +15,8 @@
 
 <script>
 import logoImg from '@/assets/logo/logo.png'
-import variables from '@/assets/styles/variables.scss'
+import { useSettingsStore } from '@/store/modules/settings'
+import variables from '@/assets/styles/theme'
 
 export default {
   name: 'SidebarLogo',
@@ -30,12 +31,12 @@ export default {
       return variables
     },
     sideTheme() {
-      return this.$store.state.settings.sideTheme
+      return useSettingsStore().sideTheme
     }
   },
   data() {
     return {
-      title: process.env.VUE_APP_TITLE,
+      title: import.meta.env.VITE_APP_TITLE,
       logo: logoImg
     }
   }

@@ -2,8 +2,8 @@
   <div :class="{'hidden':hidden}" class="pagination-container">
     <el-pagination
       :background="background"
-      :current-page.sync="currentPage"
-      :page-size.sync="pageSize"
+      v-model:current-page="currentPage"
+      v-model:page-size="pageSize"
       :layout="layout"
       :page-sizes="pageSizes"
       :pager-count="pagerCount"
@@ -20,6 +20,7 @@ import { scrollTo } from '@/utils/scroll-to'
 
 export default {
   name: 'Pagination',
+  inheritAttrs: false,
   props: {
     total: {
       required: true,
@@ -60,10 +61,6 @@ export default {
       type: Boolean,
       default: false
     }
-  },
-  data() {
-    return {
-    };
   },
   computed: {
     // 后端统一将 Long 序列化为字符串，这里转成数字，否则 el-pagination 无法计算总页数，导致最后一页仍可继续翻页

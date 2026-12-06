@@ -1,3 +1,5 @@
+import { h, resolveComponent } from 'vue'
+import { Plus, Upload } from '@element-plus/icons-vue'
 import { makeMap } from '@/utils/index'
 
 // 参考https://github.com/vuejs/vue/blob/v2.6.10/src/platforms/web/server/util.js
@@ -18,10 +20,10 @@ const isAttr = makeMap(
 )
 
 function vModel(self, dataObject, defaultValue) {
-  dataObject.props.value = defaultValue
+  dataObject.props.modelValue = defaultValue
 
-  dataObject.on.input = val => {
-    self.$emit('input', val)
+  dataObject.on['onUpdate:modelValue'] = val => {
+    self.$emit('update:modelValue', val)
   }
 }
 
@@ -33,62 +35,60 @@ const componentChild = {
   },
   'el-input': {
     prepend(h, conf, key) {
-      return <template slot="prepend">{conf[key]}</template>
+      return { slot: 'prepend', content: conf[key] }
     },
     append(h, conf, key) {
-      return <template slot="append">{conf[key]}</template>
+      return { slot: 'append', content: conf[key] }
     }
   },
   'el-select': {
     options(h, conf, key) {
-      const list = []
-      conf.options.forEach(item => {
-        list.push(<el-option label={item.label} value={item.value} disabled={item.disabled}></el-option>)
-      })
-      return list
+      return conf.options.map(item => h(resolveComponent('el-option'), {
+        label: item.label,
+        value: item.value,
+        disabled: item.disabled
+      }))
     }
   },
   'el-radio-group': {
     options(h, conf, key) {
-      const list = []
-      conf.options.forEach(item => {
-        if (conf.optionType === 'button') list.push(<el-radio-button label={item.value}>{item.label}</el-radio-button>)
-        else list.push(<el-radio label={item.value} border={conf.border}>{item.label}</el-radio>)
+      const tag = conf.optionType === 'button' ? 'el-radio-button' : 'el-radio'
+      return conf.options.map(item => {
+        const props = { value: item.value }
+        if (conf.optionType !== 'button') props.border = conf.border
+        return h(resolveComponent(tag), props, () => item.label)
       })
-      return list
     }
   },
   'el-checkbox-group': {
     options(h, conf, key) {
-      const list = []
-      conf.options.forEach(item => {
-        if (conf.optionType === 'button') {
-          list.push(<el-checkbox-button label={item.value}>{item.label}</el-checkbox-button>)
-        } else {
-          list.push(<el-checkbox label={item.value} border={conf.border}>{item.label}</el-checkbox>)
-        }
+      const tag = conf.optionType === 'button' ? 'el-checkbox-button' : 'el-checkbox'
+      return conf.options.map(item => {
+        const props = { value: item.value }
+        if (conf.optionType !== 'button') props.border = conf.border
+        return h(resolveComponent(tag), props, () => item.label)
       })
-      return list
     }
   },
   'el-upload': {
     'list-type': (h, conf, key) => {
-      const list = []
+      const children = []
+      const slots = {}
       if (conf['list-type'] === 'picture-card') {
-        list.push(<i class="el-icon-plus"></i>)
+        children.push(h(resolveComponent('el-icon'), null, () => h(Plus)))
       } else {
-        list.push(<el-button size="small" type="primary" icon="el-icon-upload">{conf.buttonText}</el-button>)
+        children.push(h(resolveComponent('el-button'), { size: 'small', type: 'primary', icon: Upload }, () => conf.buttonText))
       }
       if (conf.showTip) {
-        list.push(<div slot="tip" class="el-upload__tip">只能上传不超过 {conf.fileSize}{conf.sizeUnit} 的{conf.accept}文件</div>)
+        slots.tip = () => h('div', { class: 'el-upload__tip' }, `只能上传不超过 ${conf.fileSize}${conf.sizeUnit} 的${conf.accept}文件`)
       }
-      return list
+      return { children, slots }
     }
   }
 }
 
 export default {
-  render(h) {
+  render() {
     const dataObject = {
       attrs: {},
       props: {},
@@ -97,13 +97,24 @@ export default {
     }
     const confClone = JSON.parse(JSON.stringify(this.conf))
     const children = []
+    const slots = {}
 
     const childObjs = componentChild[confClone.tag]
     if (childObjs) {
       Object.keys(childObjs).forEach(key => {
         const childFunc = childObjs[key]
         if (confClone[key]) {
-          children.push(childFunc(h, confClone, key))
+          const child = childFunc(h, confClone, key)
+          if (Array.isArray(child)) {
+            children.push(...child)
+          } else if (child && child.slot) {
+            slots[child.slot] = () => child.content
+          } else if (child && (child.children || child.slots)) {
+            if (child.children) children.push(...child.children)
+            if (child.slots) Object.assign(slots, child.slots)
+          } else {
+            children.push(child)
+          }
         }
       })
     }
@@ -120,7 +131,19 @@ export default {
         dataObject.attrs[key] = val
       }
     })
-    return h(this.conf.tag, dataObject, children)
+
+    const props = {
+      ...dataObject.attrs,
+      ...dataObject.props,
+      ...dataObject.on,
+      style: dataObject.style
+    }
+
+    if (Object.keys(slots).length) {
+      if (children.length) slots.default = () => children
+      return h(this.conf.tag, props, slots)
+    }
+    return h(this.conf.tag, props, children)
   },
   props: ['conf']
 }

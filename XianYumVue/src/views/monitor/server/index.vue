@@ -3,7 +3,7 @@
     <el-row>
       <el-col :span="12" class="card-box">
         <el-card>
-          <div slot="header"><span><i class="el-icon-cpu"></i> CPU</span></div>
+          <template #header><div><span><el-icon><Cpu /></el-icon> CPU</span></div></template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%;">
               <thead>
@@ -37,7 +37,7 @@
 
       <el-col :span="12" class="card-box">
         <el-card>
-          <div slot="header"><span><i class="el-icon-tickets"></i> 内存</span></div>
+          <template #header><div><span><el-icon><Tickets /></el-icon> 内存</span></div></template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%;">
               <thead>
@@ -76,9 +76,11 @@
 
       <el-col :span="24" class="card-box">
         <el-card>
-          <div slot="header">
-            <span><i class="el-icon-monitor"></i> 服务器信息</span>
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><Monitor /></el-icon> 服务器信息</span>
+            </div>
+          </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%;">
               <tbody>
@@ -108,9 +110,11 @@
 
       <el-col :span="24" class="card-box">
         <el-card>
-          <div slot="header">
-            <span><i class="el-icon-coffee-cup"></i> Java虚拟机信息</span>
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><CoffeeCup /></el-icon> Java虚拟机信息</span>
+            </div>
+          </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%;table-layout:fixed;">
               <tbody>
@@ -146,9 +150,11 @@
 
       <el-col :span="24" class="card-box">
         <el-card>
-          <div slot="header">
-            <span><i class="el-icon-receiving"></i> 磁盘状态</span>
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><Coin /></el-icon> 磁盘状态</span>
+            </div>
+          </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%;">
               <thead>
@@ -183,9 +189,11 @@
 
 <script>
 import { getServer } from "@/api/monitor/server";
+import { Cpu, Tickets, Monitor, CoffeeCup, Coin } from '@element-plus/icons-vue';
 
 export default {
   name: "Server",
+  components: { Cpu, Tickets, Monitor, CoffeeCup, Coin },
   data() {
     return {
       // 服务器信息

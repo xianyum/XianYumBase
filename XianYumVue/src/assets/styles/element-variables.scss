@@ -1,31 +1,79 @@
 /**
-* I think element-ui's default theme color is too light for long-term use.
-* So I modified the default color and you can modify it to your liking.
+* Element Plus 主题变量覆盖
+* 使用 Element Plus 的 CSS 变量体系，替代 Element UI 的 SCSS 变量与 :export
 **/
 
-/* theme color */
-$--color-primary: #1890ff;
-$--color-success: #13ce66;
-$--color-warning: #ffba00;
-$--color-danger: #ff4949;
-// $--color-info: #1E1E1E;
+:root {
+  --el-color-primary: #1890ff;
+  --el-color-primary-light-3: #4da3ff;
+  --el-color-primary-light-5: #8cc3ff;
+  --el-color-primary-light-7: #c2e0ff;
+  --el-color-primary-light-8: #d9ebff;
+  --el-color-primary-light-9: #eef6ff;
+  --el-color-primary-dark-2: #1373cc;
 
-$--button-font-weight: 400;
+  --el-color-success: #13ce66;
+  --el-color-warning: #ffba00;
+  --el-color-danger: #ff4949;
 
-// $--color-text-regular: #1f2d3d;
+  --el-border-color-light: #dfe4ed;
+  --el-border-color-lighter: #e6ebf5;
 
-$--border-color-light: #dfe4ed;
-$--border-color-lighter: #e6ebf5;
+  --el-table-border: 1px solid #dfe6ec;
 
-$--table-border: 1px solid #dfe6ec;
+  /* 组件尺寸对齐 Element UI：medium(36) / small(32) / mini(28) */
+  --el-component-size: 36px;
+  --el-component-size-small: 32px;
+  --el-component-size-large: 40px;
+}
 
-/* icon font path, required */
-$--font-path: '~element-ui/lib/theme-chalk/fonts';
+/* Element UI 的 small 表单项字号为 13px，Element Plus 默认 12px */
+.el-input--small {
+  font-size: 13px;
+}
 
-@import "~element-ui/packages/theme-chalk/src/index";
+.el-select--small .el-select__wrapper {
+  min-height: 32px;
+  font-size: 13px;
+}
 
-// the :export directive is the magic sauce for webpack
-// https://www.bluematador.com/blog/how-to-share-variables-between-js-and-sass
-:export {
-  theme: $--color-primary;
+/* 按钮高度使用独立的 --el-button-size，按 Element UI 尺寸还原 */
+.el-button {
+  --el-button-size: 36px;
+}
+
+.el-button--small {
+  --el-button-size: 28px;
+}
+
+.el-button--large {
+  --el-button-size: 40px;
+}
+
+/* 表单项标签高度与控件高度对齐（Element Plus 小号标签默认 24px） */
+.el-form-item__label {
+  height: 36px;
+  line-height: 36px;
+}
+
+.el-form-item--small .el-form-item__label {
+  height: 32px;
+  line-height: 32px;
+}
+
+/* 查询表单控件统一尺寸：输入框 150px，下拉框 100px（日期范围控件保持原宽度） */
+.el-form--inline {
+  /* 搜索标签左对齐并自适应宽度，标签与输入框间距统一为 12px */
+  .el-form-item__label {
+    justify-content: flex-start;
+    width: auto !important;
+  }
+
+  .el-form-item .el-input:not(.el-date-editor) {
+    width: 150px !important;
+  }
+
+  .el-form-item .el-select {
+    width: 130px !important;
+  }
 }

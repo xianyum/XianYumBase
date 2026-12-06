@@ -4,7 +4,7 @@
 
 <script>
 import * as echarts from 'echarts';
-require('echarts/theme/macarons') // echarts theme
+import 'echarts/theme/macarons' // echarts theme
 import resize from './mixins/resize'
 
 const animationDuration = 6000
@@ -35,7 +35,7 @@ export default {
       this.initChart()
     })
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (!this.chart) {
       return
     }

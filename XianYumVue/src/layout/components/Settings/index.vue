@@ -1,5 +1,5 @@
 <template>
-  <el-drawer size="280px" :visible="showSettings" :with-header="false" :append-to-body="true" :before-close="closeSetting" :lock-scroll="false">
+  <el-drawer size="280px" v-model="showSettings" :with-header="false" :append-to-body="true" :lock-scroll="false">
     <div class="drawer-container">
       <div>
         <div class="setting-drawer-content">
@@ -76,33 +76,40 @@
 
         <el-divider/>
 
-        <el-button size="small" type="primary" plain icon="el-icon-document-add" @click="saveSetting">保存配置</el-button>
-        <el-button size="small" plain icon="el-icon-refresh" @click="resetSetting">重置配置</el-button>
+        <el-button size="small" type="primary" plain :icon="DocumentAdd" @click="saveSetting">保存配置</el-button>
+        <el-button size="small" plain :icon="Refresh" @click="resetSetting">重置配置</el-button>
       </div>
     </div>
   </el-drawer>
 </template>
 
 <script>
+import { DocumentAdd, Refresh } from '@element-plus/icons-vue'
 import ThemePicker from '@/components/ThemePicker'
+import { useSettingsStore } from '@/store/modules/settings'
+import { useAppStore } from '@/store/modules/app'
+import { usePermissionStore } from '@/store/modules/permission'
 
 export default {
   components: { ThemePicker },
   expose: ['openSetting'],
   data() {
+    const settingsStore = useSettingsStore()
     return {
-      theme: this.$store.state.settings.theme,
-      sideTheme: this.$store.state.settings.sideTheme,
+      DocumentAdd,
+      Refresh,
+      theme: settingsStore.theme,
+      sideTheme: settingsStore.sideTheme,
       showSettings: false
     }
   },
   computed: {
     fixedHeader: {
       get() {
-        return this.$store.state.settings.fixedHeader
+        return useSettingsStore().fixedHeader
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'fixedHeader',
           value: val
         })
@@ -110,25 +117,26 @@ export default {
     },
     topNav: {
       get() {
-        return this.$store.state.settings.topNav
+        return useSettingsStore().topNav
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'topNav',
           value: val
         })
         if (!val) {
-          this.$store.dispatch('app/toggleSideBarHide', false)
-          this.$store.commit("SET_SIDEBAR_ROUTERS", this.$store.state.permission.defaultRoutes)
+          useAppStore().toggleSideBarHide(false)
+          const permissionStore = usePermissionStore()
+          permissionStore.sidebarRouters = permissionStore.defaultRoutes
         }
       }
     },
     tagsView: {
       get() {
-        return this.$store.state.settings.tagsView
+        return useSettingsStore().tagsView
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'tagsView',
           value: val
         })
@@ -136,10 +144,10 @@ export default {
     },
     tagsIcon: {
       get() {
-        return this.$store.state.settings.tagsIcon
+        return useSettingsStore().tagsIcon
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'tagsIcon',
           value: val
         })
@@ -147,10 +155,10 @@ export default {
     },
     sidebarLogo: {
       get() {
-        return this.$store.state.settings.sidebarLogo
+        return useSettingsStore().sidebarLogo
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'sidebarLogo',
           value: val
         })
@@ -158,22 +166,23 @@ export default {
     },
     dynamicTitle: {
       get() {
-        return this.$store.state.settings.dynamicTitle
+        return useSettingsStore().dynamicTitle
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'dynamicTitle',
           value: val
         })
-        this.$store.dispatch('settings/setTitle', this.$store.state.settings.title)
+        const settingsStore = useSettingsStore()
+        settingsStore.setTitle(settingsStore.title)
       }
     },
     footerVisible: {
       get() {
-        return this.$store.state.settings.footerVisible
+        return useSettingsStore().footerVisible
       },
       set(val) {
-        this.$store.dispatch('settings/changeSetting', {
+        useSettingsStore().changeSetting({
           key: 'footerVisible',
           value: val
         })
@@ -182,14 +191,14 @@ export default {
   },
   methods: {
     themeChange(val) {
-      this.$store.dispatch('settings/changeSetting', {
+      useSettingsStore().changeSetting({
         key: 'theme',
         value: val
       })
       this.theme = val
     },
     handleTheme(val) {
-      this.$store.dispatch('settings/changeSetting', {
+      useSettingsStore().changeSetting({
         key: 'sideTheme',
         value: val
       })
@@ -222,7 +231,7 @@ export default {
     resetSetting() {
       this.$modal.loading("正在清除设置缓存并刷新，请稍候...")
       this.$cache.local.remove("layout-setting")
-      setTimeout("window.location.reload()", 1000)
+      setTimeout(() => window.location.reload(), 1000)
     }
   }
 }

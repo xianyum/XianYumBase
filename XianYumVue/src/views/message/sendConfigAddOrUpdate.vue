@@ -1,12 +1,14 @@
 <template>
   <div class="app-container">
     <el-card style="width:100%; margin-top:10px; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>{{ sendConfigTitle }}</span>
-        <el-button style="float: right;" icon="el-icon-document-checked" size="mini" type="primary" @click="saveOrUpdateSendConfig">
-          {{ saveOrUpdateTitle }}
-        </el-button>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>{{ sendConfigTitle }}</span>
+          <el-button style="float: right;" :icon="DocumentChecked" size="small" type="primary" @click="saveOrUpdateSendConfig">
+            {{ saveOrUpdateTitle }}
+          </el-button>
+        </div>
+      </template>
       <div>
         <el-form :inline="true" :model="dataForm" :rules="dataFormRule" ref="dataForm" label-width="80px">
           <el-form-item label="消息类型" prop="messageCode" style="width: 30%">
@@ -51,7 +53,7 @@
       <div>
         <el-divider>账户配置详情</el-divider>
         <el-form :inline="true" :model="messageRelationForm" ref="messageRelationForm"
-                 @keyup.enter.native="getMessageRelationList"
+                 @keyup.enter="getMessageRelationList"
         >
           <el-form-item prop="messageAccountType">
             <el-select v-model="messageRelationForm.messageAccountType" placeholder="请选择消息账户类型" filterable
@@ -67,8 +69,8 @@
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="el-icon-search" size="mini"  @click="getMessageRelationList" >查询</el-button>
-            <el-button type="success" icon="el-icon-plus" size="mini"  @click="addOrUpdateMR(undefined)" >新增</el-button>
+            <el-button type="primary" :icon="Search" size="small"  @click="getMessageRelationList" >查询</el-button>
+            <el-button type="success" :icon="Plus" size="small"  @click="addOrUpdateMR(undefined)" >新增</el-button>
           </el-form-item>
         </el-form>
 
@@ -116,17 +118,17 @@
             label="操作"
           >
             <template v-slot="scope">
-              <el-button icon="el-icon-view" type="text" size="mini" @click="queryMessageConfig(scope.row)">查看账户</el-button>
-              <el-button icon="el-icon-edit" type="text" size="mini" @click="addOrUpdateMR(scope.row.id)">修改</el-button>
-              <el-button icon="el-icon-delete" type="text" size="mini" @click="deleteMessageRelation(scope.row.id)">删除</el-button>
+              <el-button :icon="View" type="primary" link size="small" @click="queryMessageConfig(scope.row)">查看账户</el-button>
+              <el-button :icon="Edit" type="primary" link size="small" @click="addOrUpdateMR(scope.row.id)">修改</el-button>
+              <el-button :icon="Delete" type="primary" link size="small" @click="deleteMessageRelation(scope.row.id)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
         <pagination
           v-show="totalPage>0"
           :total="totalPage"
-          :page.sync="pageIndex"
-          :limit.sync="pageSize"
+          v-model:page="pageIndex"
+          v-model:limit="pageSize"
           @pagination="getMessageRelationList"
         />
       </div>
@@ -136,7 +138,7 @@
     <el-dialog
       :title="messageConfigDialog"
       :close-on-click-modal="false"
-      :visible.sync="messageConfigVisible"
+      v-model="messageConfigVisible"
       width="40%"
       center
     >
@@ -179,7 +181,7 @@
     <!-- 添加或修改客户端管理对话框 -->
     <el-dialog
       :title="!messageRelationData.id ? '账户配置详情新增' : '账户配置详情修改'"
-      :visible.sync="open" width="500px" append-to-body>
+      v-model="open" width="500px" append-to-body>
       <el-form ref="messageRelationData" :model="messageRelationData" :rules="messageRelationDataRules" label-width="95px">
         <el-form-item label="账户类型" prop="messageAccountType" v-show="!this.messageRelationData.id">
           <el-select @change="messageAccountChange(messageRelationData.messageAccountType)" v-model="messageRelationData.messageAccountType" placeholder="请选择账户类型" filterable clearable>
@@ -207,10 +209,12 @@
           <el-input  type="textarea" :rows="2" v-model="messageRelationData.toUser" placeholder="消息发送人"></el-input>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitMessageRelationData">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitMessageRelationData">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
 
   </div>
@@ -227,12 +231,19 @@ import {
   getMessageSendRelationPage,
   saveOrUpdateSendConfig, updateMessageSendRelationConfig
 } from '@/api/message/messageSendConfig'
+import { Search, Plus, Edit, Delete, View, DocumentChecked } from '@element-plus/icons-vue'
 
 export default {
   name: 'sendConfigAddOrUpdate',
 
   data() {
     return {
+      Search,
+      Plus,
+      Edit,
+      Delete,
+      View,
+      DocumentChecked,
       open: false,
       messageRelationData: {},
       messageConfigDialogForm: {
@@ -374,9 +385,9 @@ export default {
             this.dataForm = res.data
             if (res.data.limitSendStartTime || res.data.limitSendEndTime) {
               let bindTime = [new Date(res.data.limitSendStartTime), new Date(res.data.limitSendEndTime)]
-              this.$set(this.dataForm, 'time', bindTime)
+              this.dataForm.time = bindTime
             } else {
-              this.$set(this.dataForm, 'time', null)
+              this.dataForm.time = null
             }
             this.$modal.msgSuccess('操作成功')
           })
@@ -410,7 +421,7 @@ export default {
         this.dataForm = res.data
         if (this.dataForm.limitSendStartTime || this.dataForm.limitSendEndTime) {
           let bindTime = [new Date(this.dataForm.limitSendStartTime), new Date(this.dataForm.limitSendEndTime)]
-          this.$set(this.dataForm, 'time', bindTime)
+          this.dataForm.time = bindTime
         }
       })
     },

@@ -1,10 +1,12 @@
 <template>
   <section class="app-main">
-    <transition name="fade-transform" mode="out-in">
-      <keep-alive :include="cachedViews">
-        <router-view v-if="!$route.meta.link" :key="key" />
-      </keep-alive>
-    </transition>
+    <router-view v-slot="{ Component, route }">
+      <transition name="fade-transform" mode="out-in">
+        <keep-alive :include="cachedViews">
+          <component v-if="!route.meta.link" :is="Component" :key="route.path" />
+        </keep-alive>
+      </transition>
+    </router-view>
     <iframe-toggle />
     <copyright />
   </section>
@@ -13,16 +15,14 @@
 <script>
 import copyright from "./Copyright/index"
 import iframeToggle from "./IframeToggle/index"
+import { useTagsViewStore } from '@/store/modules/tagsView'
 
 export default {
   name: 'AppMain',
   components: { iframeToggle, copyright },
   computed: {
     cachedViews() {
-      return this.$store.state.tagsView.cachedViews
-    },
-    key() {
-      return this.$route.path
+      return useTagsViewStore().cachedViews
     }
   },
   watch: {
@@ -37,7 +37,7 @@ export default {
     addIframe() {
       const { name } = this.$route
       if (name && this.$route.meta.link) {
-        this.$store.dispatch('tagsView/addIframeView', this.$route)
+        useTagsViewStore().addIframeView(this.$route)
       }
     }
   }

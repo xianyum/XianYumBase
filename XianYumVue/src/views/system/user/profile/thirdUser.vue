@@ -17,9 +17,10 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-close"
+            size="small"
+            type="primary"
+            link
+            :icon="Close"
             @click="unbindUserThirdRelation(scope.row.id)"
           >解除绑定</el-button>
         </template>
@@ -37,8 +38,10 @@
 
 <script>
 import { getCurrentUserThirdRelation,unbindUserThirdRelation } from "@/api/system/user";
+import { Close } from '@element-plus/icons-vue'
 
 export default {
+  components: { Close },
   data() {
     return {
       thirdUserList: [],

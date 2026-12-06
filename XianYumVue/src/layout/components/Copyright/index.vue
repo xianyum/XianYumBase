@@ -5,13 +5,15 @@
 </template>
 
 <script>
+import { useSettingsStore } from '@/store/modules/settings'
+
 export default {
   computed: {
     visible() {
-      return this.$store.state.settings.footerVisible
+      return useSettingsStore().footerVisible
     },
     content() {
-      return this.$store.state.settings.footerContent
+      return useSettingsStore().footerContent
     }
   }
 }

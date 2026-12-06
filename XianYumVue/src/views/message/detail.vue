@@ -1,23 +1,27 @@
 <template>
   <div>
     <el-card style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span> {{ dataForm.messageTitle }}</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span> {{ dataForm.messageTitle }}</span>
+        </div>
+      </template>
       <el-form>
-        <template v-for="(item,index) in messageContentListForm">
+        <template v-for="(item,index) in messageContentListForm" :key="index">
           <el-form-item  :label=item.label>
             {{ item.value }}
           </el-form-item>
         </template>
       </el-form>
     </el-card>
-    <el-divider><el-button type="text" @click="clickMore">{{clickMoreText}}</el-button></el-divider>
+    <el-divider><el-button type="primary" link @click="clickMore">{{clickMoreText}}</el-button></el-divider>
 
     <el-card v-if="showMoreInfo" style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>消息详情</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>消息详情</span>
+        </div>
+      </template>
       <div>
         <el-form :model="dataForm">
           <el-form-item label="MID：">
@@ -43,9 +47,11 @@
     </el-card>
 
     <el-card v-if="showMoreInfo" style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>消息内容</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>消息内容</span>
+        </div>
+      </template>
       <div>
         <json-viewer
           :value="messageContent" :expand-depth=5
@@ -56,9 +62,11 @@
     </el-card>
 
     <el-card v-if="showMoreInfo" style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>推送结果</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>推送结果</span>
+        </div>
+      </template>
       <div>
         <json-viewer
           :value="messageResponse" :expand-depth=5
@@ -71,7 +79,8 @@
 </template>
 
 <script>
-import JsonViewer from 'vue-json-viewer';
+import { JsonViewer } from 'vue3-json-viewer';
+import 'vue3-json-viewer/dist/vue3-json-viewer.css';
 import {getMessageDetailInfo} from '@/api/message/message';
 
 export default {
@@ -129,8 +138,8 @@ export default {
         this.messageContentListForm = this.messageContent.messageContents
         try {
           this.messageResponse = JSON.parse(res.data.messageResponse)
-        }catch(e) {
-          this.messageResponse = data.data.messageResponse
+        } catch {
+          this.messageResponse = res.data.messageResponse
         }
       })
     }

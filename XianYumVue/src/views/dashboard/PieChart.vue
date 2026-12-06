@@ -4,7 +4,7 @@
 
 <script>
 import * as echarts from 'echarts';
-require('echarts/theme/macarons') // echarts theme
+import 'echarts/theme/macarons' // echarts theme
 import resize from './mixins/resize'
 import {getMessageTypeList} from "@/api/message/messageTypeConfig";
 
@@ -38,7 +38,7 @@ export default {
       this.getChartData()
     })
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (!this.chart) {
       return
     }

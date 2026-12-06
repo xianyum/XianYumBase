@@ -1,10 +1,7 @@
+const modules = import.meta.glob('../../assets/icons/svg/*.svg')
+const re = /\/([^/]+)\.svg$/
 
-const req = require.context('../../assets/icons/svg', false, /\.svg$/)
-const requireAll = requireContext => requireContext.keys()
-
-const re = /\.\/(.*)\.svg/
-
-const icons = requireAll(req).map(i => {
+const icons = Object.keys(modules).map(i => {
   return i.match(re)[1]
 })
 

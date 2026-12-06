@@ -1,16 +1,22 @@
-/* eslint-disable max-len */
 import { trigger } from './config'
 
 let confGlobal
 let someSpanIsNot24
 
+// Element Plus 尺寸：medium/mini 已废弃，分别映射为 default/small
+function normalizeSize(size) {
+  if (size === 'medium') return 'default'
+  if (size === 'mini') return 'small'
+  return size
+}
+
 export function dialogWrapper(str) {
-  return `<el-dialog v-bind="$attrs" v-on="$listeners" @open="onOpen" @close="onClose" title="Dialog Title">
+  return `<el-dialog v-bind="$attrs" @open="onOpen" @close="onClose" title="Dialog Title">
     ${str}
-    <div slot="footer">
+    <template #footer>
       <el-button @click="close">取消</el-button>
       <el-button type="primary" @click="handleConfirm">确定</el-button>
-    </div>
+    </template>
   </el-dialog>`
 }
 
@@ -40,7 +46,7 @@ function buildFormTemplate(conf, child, type) {
     labelPosition = `label-position="${conf.labelPosition}"`
   }
   const disabled = conf.disabled ? `:disabled="${conf.disabled}"` : ''
-  let str = `<el-form ref="${conf.formRef}" :model="${conf.formModel}" :rules="${conf.formRules}" size="${conf.size}" ${disabled} label-width="${conf.labelWidth}px" ${labelPosition}>
+  let str = `<el-form ref="${conf.formRef}" :model="${conf.formModel}" :rules="${conf.formRules}" size="${normalizeSize(conf.size)}" ${disabled} label-width="${conf.labelWidth}px" ${labelPosition}>
       ${child}
       ${buildFromBtns(conf, type)}
     </el-form>`
@@ -109,11 +115,11 @@ const layouts = {
 const tags = {
   'el-button': el => {
     const {
-      tag, disabled
+      disabled
     } = attrBuilder(el)
     const type = el.type ? `type="${el.type}"` : ''
     const icon = el.icon ? `icon="${el.icon}"` : ''
-    const size = el.size ? `size="${el.size}"` : ''
+    const size = el.size ? `size="${normalizeSize(el.size)}"` : ''
     let child = buildElButtonChild(el)
 
     if (child) child = `\n${child}\n` // 换行
@@ -162,7 +168,7 @@ const tags = {
   },
   'el-radio-group': el => {
     const { disabled, vModel } = attrBuilder(el)
-    const size = `size="${el.size}"`
+    const size = `size="${normalizeSize(el.size)}"`
     let child = buildElRadioGroupChild(el)
 
     if (child) child = `\n${child}\n` // 换行
@@ -170,7 +176,7 @@ const tags = {
   },
   'el-checkbox-group': el => {
     const { disabled, vModel } = attrBuilder(el)
-    const size = `size="${el.size}"`
+    const size = `size="${normalizeSize(el.size)}"`
     const min = el.min ? `:min="${el.min}"` : ''
     const max = el.max ? `:max="${el.max}"` : ''
     let child = buildElCheckboxGroupChild(el)
@@ -241,7 +247,6 @@ const tags = {
   },
   'el-rate': el => {
     const { disabled, vModel } = attrBuilder(el)
-    const max = el.max ? `:max='${el.max}'` : ''
     const allowHalf = el['allow-half'] ? 'allow-half' : ''
     const showText = el['show-text'] ? 'show-text' : ''
     const showScore = el['show-score'] ? 'show-score' : ''
@@ -250,7 +255,7 @@ const tags = {
   },
   'el-color-picker': el => {
     const { disabled, vModel } = attrBuilder(el)
-    const size = `size="${el.size}"`
+    const size = `size="${normalizeSize(el.size)}"`
     const showAlpha = el['show-alpha'] ? 'show-alpha' : ''
     const colorFormat = el['color-format'] ? `color-format="${el['color-format']}"` : ''
 
@@ -265,7 +270,7 @@ const tags = {
     const name = el.name !== 'file' ? `name="${el.name}"` : ''
     const autoUpload = el['auto-upload'] === false ? ':auto-upload="false"' : ''
     const beforeUpload = `:before-upload="${el.vModel}BeforeUpload"`
-    const fileList = `:file-list="${el.vModel}fileList"`
+    const fileList = `v-model:file-list="${el.vModel}fileList"`
     const ref = `ref="${el.vModel}"`
     let child = buildElUploadChild(el)
 
@@ -297,10 +302,10 @@ function buildElButtonChild(conf) {
 function buildElInputChild(conf) {
   const children = []
   if (conf.prepend) {
-    children.push(`<template slot="prepend">${conf.prepend}</template>`)
+    children.push(`<template #prepend>${conf.prepend}</template>`)
   }
   if (conf.append) {
-    children.push(`<template slot="append">${conf.append}</template>`)
+    children.push(`<template #append>${conf.append}</template>`)
   }
   return children.join('\n')
 }
@@ -318,7 +323,7 @@ function buildElRadioGroupChild(conf) {
   if (conf.options && conf.options.length) {
     const tag = conf.optionType === 'button' ? 'el-radio-button' : 'el-radio'
     const border = conf.border ? 'border' : ''
-    children.push(`<${tag} v-for="(item, index) in ${conf.vModel}Options" :key="index" :label="item.value" :disabled="item.disabled" ${border}>{{item.label}}</${tag}>`)
+    children.push(`<${tag} v-for="(item, index) in ${conf.vModel}Options" :key="index" :value="item.value" :disabled="item.disabled" ${border}>{{item.label}}</${tag}>`)
   }
   return children.join('\n')
 }
@@ -328,16 +333,16 @@ function buildElCheckboxGroupChild(conf) {
   if (conf.options && conf.options.length) {
     const tag = conf.optionType === 'button' ? 'el-checkbox-button' : 'el-checkbox'
     const border = conf.border ? 'border' : ''
-    children.push(`<${tag} v-for="(item, index) in ${conf.vModel}Options" :key="index" :label="item.value" :disabled="item.disabled" ${border}>{{item.label}}</${tag}>`)
+    children.push(`<${tag} v-for="(item, index) in ${conf.vModel}Options" :key="index" :value="item.value" :disabled="item.disabled" ${border}>{{item.label}}</${tag}>`)
   }
   return children.join('\n')
 }
 
 function buildElUploadChild(conf) {
   const list = []
-  if (conf['list-type'] === 'picture-card') list.push('<i class="el-icon-plus"></i>')
-  else list.push(`<el-button size="small" type="primary" icon="el-icon-upload">${conf.buttonText}</el-button>`)
-  if (conf.showTip) list.push(`<div slot="tip" class="el-upload__tip">只能上传不超过 ${conf.fileSize}${conf.sizeUnit} 的${conf.accept}文件</div>`)
+  if (conf['list-type'] === 'picture-card') list.push('<el-icon><Plus /></el-icon>')
+  else list.push(`<el-button size="small" type="primary"><el-icon><Upload /></el-icon>${conf.buttonText}</el-button>`)
+  if (conf.showTip) list.push(`<template #tip><div class="el-upload__tip">只能上传不超过 ${conf.fileSize}${conf.sizeUnit} 的${conf.accept}文件</div></template>`)
   return list.join('\n')
 }
 

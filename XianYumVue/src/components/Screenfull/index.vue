@@ -6,6 +6,7 @@
 
 <script>
 import screenfull from 'screenfull'
+import { ElMessage } from 'element-plus'
 
 export default {
   name: 'Screenfull',
@@ -17,13 +18,13 @@ export default {
   mounted() {
     this.init()
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.destroy()
   },
   methods: {
     click() {
       if (!screenfull.isEnabled) {
-        this.$message({ message: '你的浏览器不支持全屏', type: 'warning' })
+        ElMessage({ message: '你的浏览器不支持全屏', type: 'warning' })
         return false
       }
       screenfull.toggle()

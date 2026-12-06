@@ -1,37 +1,22 @@
-import auth from '@/plugins/auth'
+import { defineStore } from 'pinia'
 import router, { constantRoutes, dynamicRoutes } from '@/router'
 import { getRouters } from '@/api/menu'
 import Layout from '@/layout/index'
 import ParentView from '@/components/ParentView'
 import InnerLink from '@/layout/components/InnerLink'
 
-const permission = {
-  state: {
+export const usePermissionStore = defineStore('permission', {
+  state: () => ({
     routes: [],
     addRoutes: [],
     defaultRoutes: [],
     topbarRouters: [],
     sidebarRouters: []
-  },
-  mutations: {
-    SET_ROUTES: (state, routes) => {
-      state.addRoutes = routes
-      state.routes = constantRoutes.concat(routes)
-    },
-    SET_DEFAULT_ROUTES: (state, routes) => {
-      state.defaultRoutes = constantRoutes.concat(routes)
-    },
-    SET_TOPBAR_ROUTES: (state, routes) => {
-      state.topbarRouters = routes
-    },
-    SET_SIDEBAR_ROUTERS: (state, routes) => {
-      state.sidebarRouters = routes
-    },
-  },
+  }),
   actions: {
     // 生成路由
-    GenerateRoutes({ commit }) {
-      const queryParams = {"platformType":"PC"}
+    GenerateRoutes() {
+      const queryParams = { platformType: 'PC' }
       console.log('queryParams', queryParams)
       return new Promise(resolve => {
         // 向后端请求路由数据
@@ -40,19 +25,20 @@ const permission = {
           const rdata = JSON.parse(JSON.stringify(res.data))
           const sidebarRoutes = filterAsyncRouter(sdata)
           const rewriteRoutes = filterAsyncRouter(rdata, false, true)
-          const asyncRoutes = filterDynamicRoutes(dynamicRoutes);
-          rewriteRoutes.push({ path: '*', redirect: '/404', hidden: true })
-          router.addRoutes(asyncRoutes);
-          commit('SET_ROUTES', rewriteRoutes)
-          commit('SET_SIDEBAR_ROUTERS', constantRoutes.concat(sidebarRoutes))
-          commit('SET_DEFAULT_ROUTES', sidebarRoutes)
-          commit('SET_TOPBAR_ROUTES', sidebarRoutes)
+          const asyncRoutes = filterDynamicRoutes(dynamicRoutes)
+          rewriteRoutes.push({ path: '/:pathMatch(.*)*', redirect: '/404', hidden: true })
+          asyncRoutes.forEach(route => router.addRoute(route))
+          this.addRoutes = rewriteRoutes
+          this.routes = constantRoutes.concat(rewriteRoutes)
+          this.sidebarRouters = constantRoutes.concat(sidebarRoutes)
+          this.defaultRoutes = sidebarRoutes
+          this.topbarRouters = sidebarRoutes
           resolve(rewriteRoutes)
         })
       })
     }
   }
-}
+})
 
 // 遍历后台传来的路由字符串，转换为组件对象
 function filterAsyncRouter(asyncRouterMap, lastRouter = false, type = false) {
@@ -125,13 +111,10 @@ export function filterDynamicRoutes(routes) {
   return res
 }
 
+const viewModules = import.meta.glob('/src/views/**/*.vue')
+
 export const loadView = (view) => {
-  if (process.env.NODE_ENV === 'development') {
-    return (resolve) => require([`@/views/${view}`], resolve)
-  } else {
-    // 使用 import 实现生产环境的路由懒加载
-    return () => import(`@/views/${view}`)
-  }
+  return viewModules[`/src/views/${view}.vue`]
 }
 
-export default permission
+export default usePermissionStore

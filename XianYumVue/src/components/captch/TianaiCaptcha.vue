@@ -3,6 +3,9 @@
 </template>
 
 <script>
+import { ElMessage } from 'element-plus'
+import request from '@/utils/request'
+
 export default {
   name: 'TianaiCaptcha',
   props: {
@@ -25,7 +28,7 @@ export default {
       isIniting: false
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // 组件销毁时销毁验证码实例，防止内存泄漏
     if (this.captchaInstance) {
       this.captchaInstance.destroy()
@@ -36,7 +39,7 @@ export default {
     // 1. 调用服务端接口获取验证码token（天御要求必须服务端生成）
     async getCaptchaToken() {
       try {
-        const res = await this.$axios({
+        const res = await request({
           url: this.tokenApi,
           method: 'GET',
           timeout: 5000
@@ -45,11 +48,11 @@ export default {
         if (res.code === 200 && res.data.token) {
           return res.data.token
         } else {
-          this.$message.error('获取验证参数失败：' + (res.msg || '服务端异常'))
+          ElMessage.error('获取验证参数失败：' + (res.msg || '服务端异常'))
           return null
         }
       } catch (err) {
-        this.$message.error('请求验证接口失败：' + err.message)
+        ElMessage.error('请求验证接口失败：' + err.message)
         return null
       }
     },
@@ -62,7 +65,7 @@ export default {
 
       // 校验SDK是否加载成功（挂载在window上）
       if (!window.TianaiCaptcha) {
-        this.$message.error('验证码SDK加载失败，请刷新页面重试')
+        ElMessage.error('验证码SDK加载失败，请刷新页面重试')
         this.isIniting = false
         return
       }
@@ -91,7 +94,7 @@ export default {
           // 验证失败回调
           onFail: (err) => {
             this.isIniting = false
-            this.$message.error('验证失败：' + (err.msg || '系统异常'))
+            ElMessage.error('验证失败：' + (err.msg || '系统异常'))
           },
           // 验证码关闭回调
           onClose: () => {
@@ -105,7 +108,7 @@ export default {
         await this.captchaInstance.init()
       } catch (err) {
         this.isIniting = false
-        this.$message.error('验证码初始化失败：' + err.message)
+        ElMessage.error('验证码初始化失败：' + err.message)
         console.error('天御验证码初始化异常：', err)
       }
     },

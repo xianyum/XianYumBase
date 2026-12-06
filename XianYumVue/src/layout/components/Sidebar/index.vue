@@ -24,16 +24,25 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from "vuex"
+import { useAppStore } from '@/store/modules/app'
+import { useSettingsStore } from '@/store/modules/settings'
+import { usePermissionStore } from '@/store/modules/permission'
 import Logo from "./Logo"
 import SidebarItem from "./SidebarItem"
-import variables from "@/assets/styles/variables.scss"
+import variables from "@/assets/styles/theme"
 
 export default {
     components: { SidebarItem, Logo },
     computed: {
-        ...mapState(["settings"]),
-        ...mapGetters(["sidebarRouters", "sidebar"]),
+        settings() {
+            return useSettingsStore()
+        },
+        sidebarRouters() {
+            return usePermissionStore().sidebarRouters
+        },
+        sidebar() {
+            return useAppStore().sidebar
+        },
         activeMenu() {
             const route = this.$route
             const { meta, path } = route
@@ -44,7 +53,7 @@ export default {
             return path
         },
         showLogo() {
-            return this.$store.state.settings.sidebarLogo
+            return this.settings.sidebarLogo
         },
         variables() {
             return variables

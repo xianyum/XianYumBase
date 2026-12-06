@@ -3,15 +3,18 @@
     <el-row :gutter="10">
       <el-col :span="8">
         <el-card style="height: calc(100vh - 125px)">
-          <div slot="header">
-            <span><i class="el-icon-collection"></i> 缓存列表</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              type="text"
-              icon="el-icon-refresh-right"
-              @click="refreshCacheNames()"
-            ></el-button>
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><Collection /></el-icon> 缓存列表</span>
+              <el-button
+                style="float: right; padding: 3px 0"
+                type="primary"
+                link
+                :icon="RefreshRight"
+                @click="refreshCacheNames()"
+              ></el-button>
+            </div>
+          </template>
           <el-table
             v-loading="loading"
             :data="cacheNames"
@@ -46,11 +49,12 @@
               align="center"
               class-name="small-padding fixed-width"
             >
-              <template slot-scope="scope">
+              <template v-slot="scope">
                 <el-button
-                  size="mini"
-                  type="text"
-                  icon="el-icon-delete"
+                  size="small"
+                  type="primary"
+                  link
+                  :icon="Delete"
                   @click="handleClearCacheName(scope.row)"
                 ></el-button>
               </template>
@@ -61,15 +65,18 @@
 
       <el-col :span="8">
         <el-card style="height: calc(100vh - 125px)">
-          <div slot="header">
-            <span><i class="el-icon-key"></i> 键名列表</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              type="text"
-              icon="el-icon-refresh-right"
-              @click="refreshCacheKeys()"
-            ></el-button>
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><Key /></el-icon> 键名列表</span>
+              <el-button
+                style="float: right; padding: 3px 0"
+                type="primary"
+                link
+                :icon="RefreshRight"
+                @click="refreshCacheKeys()"
+              ></el-button>
+            </div>
+          </template>
           <el-table
             v-loading="subLoading"
             :data="cacheKeys"
@@ -96,11 +103,12 @@
               align="center"
               class-name="small-padding fixed-width"
             >
-              <template slot-scope="scope">
+              <template v-slot="scope">
                 <el-button
-                  size="mini"
-                  type="text"
-                  icon="el-icon-delete"
+                  size="small"
+                  type="primary"
+                  link
+                  :icon="Delete"
                   @click="handleClearCacheKey(scope.row)"
                 ></el-button>
               </template>
@@ -111,16 +119,19 @@
 
       <el-col :span="8">
         <el-card :bordered="false" style="height: calc(100vh - 125px)">
-          <div slot="header">
-            <span><i class="el-icon-document"></i> 缓存内容</span>
-            <el-button
-              style="float: right; padding: 3px 0"
-              type="text"
-              icon="el-icon-refresh-right"
-              @click="handleClearCacheAll()"
-              >清理全部</el-button
-            >
-          </div>
+          <template #header>
+            <div>
+              <span><el-icon><Document /></el-icon> 缓存内容</span>
+              <el-button
+                style="float: right; padding: 3px 0"
+                type="primary"
+                link
+                :icon="RefreshRight"
+                @click="handleClearCacheAll()"
+                >清理全部</el-button
+              >
+            </div>
+          </template>
           <el-form :model="cacheForm">
             <el-row :gutter="32">
               <el-col :offset="1" :span="22">
@@ -153,11 +164,18 @@
 
 <script>
 import { listCacheName, listCacheKey, getCacheValue, clearCacheName, clearCacheKey, clearCacheAll } from "@/api/monitor/cache";
+import { Collection, Key, Document, RefreshRight, Delete } from '@element-plus/icons-vue';
 
 export default {
   name: "CacheList",
+  components: { Collection, Key, Document, RefreshRight, Delete },
   data() {
     return {
+      Collection,
+      Key,
+      Document,
+      RefreshRight,
+      Delete,
       cacheNames: [],
       cacheKeys: [],
       cacheForm: {},

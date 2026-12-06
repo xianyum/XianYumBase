@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,47 @@ public class OpenApiConfig {
                 .info(getApiInfo());
     }
 
+
+    /**
+     * 按业务模块分组的接口文档
+     */
+    @Bean
+    public GroupedOpenApi systemApi() {
+        return buildGroup("system", "系统管理", "cn.xianyum.system.controller");
+    }
+
+    @Bean
+    public GroupedOpenApi extensionApi() {
+        return buildGroup("extension", "扩展功能", "cn.xianyum.extension.controller");
+    }
+
+    @Bean
+    public GroupedOpenApi messageApi() {
+        return buildGroup("message", "消息中心", "cn.xianyum.message.controller");
+    }
+
+    @Bean
+    public GroupedOpenApi mqttApi() {
+        return buildGroup("mqtt", "MQTT", "cn.xianyum.mqtt.controller");
+    }
+
+    @Bean
+    public GroupedOpenApi proxyApi() {
+        return buildGroup("proxy", "代理服务", "cn.xianyum.proxy.controller");
+    }
+
+    @Bean
+    public GroupedOpenApi shedulerApi() {
+        return buildGroup("sheduler", "定时任务", "cn.xianyum.sheduler.controller");
+    }
+
+    private GroupedOpenApi buildGroup(String group, String displayName, String basePackage) {
+        return GroupedOpenApi.builder()
+                .group(group)
+                .displayName(displayName)
+                .packagesToScan(basePackage)
+                .build();
+    }
 
     @Bean
     public SecurityScheme securityScheme() {

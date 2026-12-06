@@ -10,10 +10,12 @@
 </template>
 
 <script>
+import { usePermissionStore } from '@/store/modules/permission'
+
 export default {
   data() {
     return {
-      levelList: null
+      levelList: []
     }
   },
   watch: {
@@ -41,7 +43,7 @@ export default {
           if (index !== 0) item = item.slice(1)
           return item
         })
-        this.getMatched(pathList, this.$store.getters.defaultRoutes, matched)
+        this.getMatched(pathList, usePermissionStore().defaultRoutes, matched)
       } else {
         matched = router.matched.filter(item => item.meta && item.meta.title)
       }
@@ -61,7 +63,7 @@ export default {
       return num
     },
     getMatched(pathList, routeList, matched) {
-      let data = routeList.find(item => item.path == pathList[0] || (item.name += '').toLowerCase() == pathList[0])
+      let data = routeList.find(item => item.path == pathList[0] || String(item.name || '').toLowerCase() == pathList[0])
       if (data) {
         matched.push(data)
         if (data.children && pathList.length) {

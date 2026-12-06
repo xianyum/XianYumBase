@@ -2,7 +2,9 @@
 <template>
   <div class="icon-body">
     <el-input v-model="name" class="icon-search" clearable placeholder="请输入图标名称" @clear="filterIcons" @input="filterIcons">
-      <i slot="suffix" class="el-icon-search el-input__icon" />
+      <template #suffix>
+        <el-icon><Search /></el-icon>
+      </template>
     </el-input>
     <div class="icon-list">
       <div class="list-container">
@@ -19,8 +21,10 @@
 
 <script>
 import icons from './requireIcons'
+import { Search } from '@element-plus/icons-vue'
 export default {
   name: 'IconSelect',
+  components: { Search },
   props: {
     activeIcon: {
       type: String

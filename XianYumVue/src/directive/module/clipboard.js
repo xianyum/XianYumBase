@@ -5,7 +5,7 @@
 
 import Clipboard from 'clipboard'
 export default {
-  bind(el, binding, vnode) {
+  mounted(el, binding) {
     switch (binding.arg) {
       case 'success':
         el._vClipBoard_success = binding.value;
@@ -40,7 +40,7 @@ export default {
       el._vClipBoard.action = () => binding.arg === 'cut' ? 'cut' : 'copy';
     }
   },
-  unbind(el, binding) {
+  unmounted(el, binding) {
     if (!el._vClipboard) return
     if (binding.arg === 'success') {
       delete el._vClipBoard_success;

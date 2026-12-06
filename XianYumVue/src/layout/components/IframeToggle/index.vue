@@ -12,12 +12,13 @@
 
 <script>
 import InnerLink from "../InnerLink/index"
+import { useTagsViewStore } from '@/store/modules/tagsView'
 
 export default {
   components: { InnerLink },
   computed: {
     iframeViews() {
-      return this.$store.state.tagsView.iframeViews
+      return useTagsViewStore().iframeViews
     }
   },
   methods: {

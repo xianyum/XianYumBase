@@ -26,14 +26,16 @@
           <img :src="avatar" class="user-avatar">
           <span class="user-nickname"> {{ nickName }} </span>
         </div>
-        <el-dropdown-menu slot="dropdown">
-          <router-link to="/user/profile">
-            <el-dropdown-item>个人中心</el-dropdown-item>
-          </router-link>
-          <el-dropdown-item divided @click.native="logout">
-            <span>退出登录</span>
-          </el-dropdown-item>
-        </el-dropdown-menu>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <router-link to="/user/profile">
+              <el-dropdown-item>个人中心</el-dropdown-item>
+            </router-link>
+            <el-dropdown-item divided @click="logout">
+              <span>退出登录</span>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
       </el-dropdown>
 
       <div class="right-menu-item hover-effect setting" @click="setLayout" v-if="setting">
@@ -44,7 +46,10 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { ElMessageBox } from 'element-plus'
+import { useAppStore } from '@/store/modules/app'
+import { useUserStore } from '@/store/modules/user'
+import { useSettingsStore } from '@/store/modules/settings'
 import Breadcrumb from '@/components/Breadcrumb'
 import TopNav from '@/components/TopNav'
 import Hamburger from '@/components/Hamburger'
@@ -63,25 +68,31 @@ export default {
     Search
   },
   computed: {
-    ...mapGetters([
-      'sidebar',
-      'avatar',
-      'device',
-      'nickName'
-    ]),
+    sidebar() {
+      return useAppStore().sidebar
+    },
+    avatar() {
+      return useUserStore().avatar
+    },
+    device() {
+      return useAppStore().device
+    },
+    nickName() {
+      return useUserStore().nickName
+    },
     setting: {
       get() {
-        return this.$store.state.settings.showSettings
+        return useSettingsStore().showSettings
       }
     },
     topNav: {
       get() {
-        return this.$store.state.settings.topNav
+        return useSettingsStore().topNav
       }
     }
   },
   methods: {
-    setLayout(event) {
+    setLayout() {
       this.$emit('setLayout')
     },
     toGit(){
@@ -89,15 +100,15 @@ export default {
       window.open(url)
     },
     toggleSideBar() {
-      this.$store.dispatch('app/toggleSideBar')
+      useAppStore().toggleSideBar()
     },
     async logout() {
-      this.$confirm('确定注销并退出系统吗？', '提示', {
+      ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning'
       }).then(() => {
-        this.$store.dispatch('LogOut').then(() => {
+        useUserStore().LogOut().then(() => {
           location.href = '/index';
         })
       }).catch(() => {});
@@ -174,17 +185,20 @@ export default {
 
       .avatar-wrapper {
         margin-top: 10px;
+        right: 8px;
         position: relative;
 
         .user-avatar {
           cursor: pointer;
           width: 30px;
           height: 30px;
+          margin-right: 8px;
           border-radius: 50%;
         }
 
         .user-nickname{
           position: relative;
+          left: 0px;
           bottom: 10px;
           font-size: 14px;
           font-weight: bold;

@@ -56,7 +56,7 @@
 </template>
 
 <script>
-import CountTo from 'vue-count-to'
+import { CountTo } from 'vue3-count-to'
 import {getOnlineProxyCount} from "@/api/xianyu/proxy";
 import {getMessageLogCount} from "@/api/message/monitor";
 import {getJobLogCount} from "@/api/job/jobLog";

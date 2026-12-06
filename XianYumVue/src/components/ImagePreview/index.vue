@@ -5,17 +5,21 @@
     :style="`width:${realWidth};height:${realHeight};`"
     :preview-src-list="realSrcList"
   >
-    <div slot="error" class="image-slot">
-      <i class="el-icon-picture-outline"></i>
-    </div>
+    <template #error>
+      <div class="image-slot">
+        <el-icon><Picture /></el-icon>
+      </div>
+    </template>
   </el-image>
 </template>
 
 <script>
+import { Picture } from '@element-plus/icons-vue'
 import { isExternal } from "@/utils/validate";
 
 export default {
   name: "ImagePreview",
+  components: { Picture },
   props: {
     src: {
       type: String,
@@ -39,7 +43,7 @@ export default {
       if (isExternal(real_src)) {
         return real_src;
       }
-      return process.env.VUE_APP_BASE_API + real_src;
+      return import.meta.env.VITE_APP_BASE_API + real_src;
     },
     realSrcList() {
       if (!this.src) {
@@ -51,7 +55,7 @@ export default {
         if (isExternal(item)) {
           return srcList.push(item);
         }
-        return srcList.push(process.env.VUE_APP_BASE_API + item);
+        return srcList.push(import.meta.env.VITE_APP_BASE_API + item);
       });
       return srcList;
     },
@@ -70,14 +74,14 @@ export default {
   border-radius: 5px;
   background-color: #ebeef5;
   box-shadow: 0 0 5px 1px #ccc;
-  ::v-deep .el-image__inner {
+  :deep(.el-image__inner) {
     transition: all 0.3s;
     cursor: pointer;
     &:hover {
       transform: scale(1.2);
     }
   }
-  ::v-deep .image-slot {
+  :deep(.image-slot) {
     display: flex;
     justify-content: center;
     align-items: center;

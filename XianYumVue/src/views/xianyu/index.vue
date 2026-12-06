@@ -1,9 +1,11 @@
 <template>
   <div class="app-container">
     <el-card style="width:100%; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>基本信息</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>基本信息</span>
+        </div>
+      </template>
       <el-form :model="proxyData" label-width="110px">
         <el-row>
           <el-col :span="3">
@@ -14,7 +16,7 @@
           <el-col :span="3">
             <el-form-item label="在线状态：" prop="status">
               <template>
-                <el-tag v-if="proxyData.status == 1" effect="plain"type="success">在线</el-tag>
+                <el-tag v-if="proxyData.status == 1" effect="plain" type="success">在线</el-tag>
                 <el-tag v-else type="danger" effect="plain">离线</el-tag>
               </template>
             </el-form-item>
@@ -39,9 +41,11 @@
     </el-card>
 
     <el-card style="width:100%;margin-top: 6px; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>客户端映射</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>客户端映射</span>
+        </div>
+      </template>
       <el-table :data="proxyDetailsList" stripe>
         <el-table-column label="代理名称" align="center" prop="name" />
         <el-table-column label="公网端口" align="center" prop="inetPort" />
@@ -59,9 +63,11 @@
 
 
     <el-card style="width:100%;margin-top: 6px; clear:both;">
-      <div slot="header" class="clearfix">
-        <span>最近使用记录</span>
-      </div>
+      <template #header>
+        <div class="clearfix">
+          <span>最近使用记录</span>
+        </div>
+      </template>
       <el-table :data="proxyLogList" stripe>
         <el-table-column label="序号" type="index" align="center" width="50"/>
         <el-table-column label="主机ip" align="center" prop="hostIp" width="130"/>
@@ -97,6 +103,8 @@
 import {getCurrentProxy} from "@/api/xianyu/proxy";
 import {getLastProxyLog} from "@/api/xianyu/proxyLog";
 import {getCurrentProxyDetails} from "@/api/xianyu/proxyDetails";
+import { ElNotification } from 'element-plus'
+import { Message } from '@element-plus/icons-vue'
 
 export default {
   name: "index",
@@ -134,9 +142,9 @@ export default {
     getXianYuInfo(){
       this.getPublicSystemConstant("xianyu_client").then(res =>{
           let constantValue = JSON.parse(res.data.constantValue);
-          this.$notify({
+          ElNotification({
             title: '客户端公告',
-            iconClass: 'el-icon-message-solid',
+            icon: Message,
             message: constantValue.notice,
             position: 'bottom-right',
             duration: 0

@@ -1,40 +1,44 @@
 <template>
   <div id="tags-view-container" class="tags-view-container">
     <scroll-pane ref="scrollPane" class="tags-view-wrapper" @scroll="handleScroll">
-      <router-link
+      <span
         v-for="tag in visitedViews"
         ref="tag"
         :key="tag.path"
         :class="{ 'active': isActive(tag), 'has-icon': tagsIcon }"
-        :to="{ path: tag.path, query: tag.query, fullPath: tag.fullPath }"
-        tag="span"
+        :data-path="tag.path"
         class="tags-view-item"
         :style="activeStyle(tag)"
-        @click.middle.native="!isAffix(tag)?closeSelectedTag(tag):''"
-        @contextmenu.prevent.native="openMenu(tag,$event)"
+        @click="goTo(tag)"
+        @click.middle="!isAffix(tag) && closeSelectedTag(tag)"
+        @contextmenu.prevent="openMenu(tag,$event)"
       >
         <svg-icon v-if="tagsIcon && tag.meta && tag.meta.icon && tag.meta.icon !== '#'" :icon-class="tag.meta.icon" />
         {{ tag.title }}
-        <span v-if="!isAffix(tag)" class="el-icon-close" @click.prevent.stop="closeSelectedTag(tag)" />
-      </router-link>
+        <el-icon v-if="!isAffix(tag)" class="close-icon" @click.prevent.stop="closeSelectedTag(tag)"><Close /></el-icon>
+      </span>
     </scroll-pane>
     <ul v-show="visible" :style="{left:left+'px',top:top+'px'}" class="contextmenu">
-      <li @click="refreshSelectedTag(selectedTag)"><i class="el-icon-refresh-right"></i> 刷新页面</li>
-      <li v-if="!isAffix(selectedTag)" @click="closeSelectedTag(selectedTag)"><i class="el-icon-close"></i> 关闭当前</li>
-      <li @click="closeOthersTags"><i class="el-icon-circle-close"></i> 关闭其他</li>
-      <li v-if="!isFirstView()" @click="closeLeftTags"><i class="el-icon-back"></i> 关闭左侧</li>
-      <li v-if="!isLastView()" @click="closeRightTags"><i class="el-icon-right"></i> 关闭右侧</li>
-      <li @click="closeAllTags(selectedTag)"><i class="el-icon-circle-close"></i> 全部关闭</li>
+      <li @click="refreshSelectedTag(selectedTag)"><el-icon><RefreshRight /></el-icon> 刷新页面</li>
+      <li v-if="!isAffix(selectedTag)" @click="closeSelectedTag(selectedTag)"><el-icon><Close /></el-icon> 关闭当前</li>
+      <li @click="closeOthersTags"><el-icon><CircleClose /></el-icon> 关闭其他</li>
+      <li v-if="!isFirstView()" @click="closeLeftTags"><el-icon><Back /></el-icon> 关闭左侧</li>
+      <li v-if="!isLastView()" @click="closeRightTags"><el-icon><Right /></el-icon> 关闭右侧</li>
+      <li @click="closeAllTags(selectedTag)"><el-icon><CircleClose /></el-icon> 全部关闭</li>
     </ul>
   </div>
 </template>
 
 <script>
+import { RefreshRight, Close, CircleClose, Back, Right } from '@element-plus/icons-vue'
 import ScrollPane from './ScrollPane'
-import path from 'path'
+import path from '@/utils/path'
+import { useTagsViewStore } from '@/store/modules/tagsView'
+import { usePermissionStore } from '@/store/modules/permission'
+import { useSettingsStore } from '@/store/modules/settings'
 
 export default {
-  components: { ScrollPane },
+  components: { ScrollPane, RefreshRight, Close, CircleClose, Back, Right },
   data() {
     return {
       visible: false,
@@ -46,16 +50,16 @@ export default {
   },
   computed: {
     visitedViews() {
-      return this.$store.state.tagsView.visitedViews
+      return useTagsViewStore().visitedViews
     },
     routes() {
-      return this.$store.state.permission.routes
+      return usePermissionStore().routes
     },
     theme() {
-      return this.$store.state.settings.theme
+      return useSettingsStore().theme
     },
     tagsIcon() {
-      return this.$store.state.settings.tagsIcon
+      return useSettingsStore().tagsIcon
     }
   },
   watch: {
@@ -76,6 +80,9 @@ export default {
     this.addTags()
   },
   methods: {
+    goTo(tag) {
+      this.$router.push({ path: tag.path, query: tag.query })
+    },
     isActive(route) {
       return route.path === this.$route.path
     },
@@ -92,14 +99,14 @@ export default {
     isFirstView() {
       try {
         return this.selectedTag.fullPath === '/index' || this.selectedTag.fullPath === this.visitedViews[1].fullPath
-      } catch (err) {
+      } catch {
         return false
       }
     },
     isLastView() {
       try {
         return this.selectedTag.fullPath === this.visitedViews[this.visitedViews.length - 1].fullPath
-      } catch (err) {
+      } catch {
         return false
       }
     },
@@ -129,25 +136,27 @@ export default {
       for (const tag of affixTags) {
         // Must have tag name
         if (tag.name) {
-          this.$store.dispatch('tagsView/addVisitedView', tag)
+          useTagsViewStore().addVisitedView(tag)
         }
       }
     },
     addTags() {
       const { name } = this.$route
       if (name) {
-        this.$store.dispatch('tagsView/addView', this.$route)
+        useTagsViewStore().addView(this.$route)
       }
     },
     moveToCurrentTag() {
-      const tags = this.$refs.tag
+      const rawTags = this.$refs.tag
+      const tags = Array.isArray(rawTags) ? rawTags : (rawTags ? [rawTags] : [])
       this.$nextTick(() => {
         for (const tag of tags) {
-          if (tag.to.path === this.$route.path) {
+          if (tag.dataset.path === this.$route.path) {
             this.$refs.scrollPane.moveToTarget(tag)
             // when query is different then update
-            if (tag.to.fullPath !== this.$route.fullPath) {
-              this.$store.dispatch('tagsView/updateVisitedView', this.$route)
+            const current = this.visitedViews.find(v => v.path === this.$route.path)
+            if (current && current.fullPath !== this.$route.fullPath) {
+              useTagsViewStore().updateVisitedView(this.$route)
             }
             break
           }
@@ -157,7 +166,7 @@ export default {
     refreshSelectedTag(view) {
       this.$tab.refreshPage(view)
       if (this.$route.meta.link) {
-        this.$store.dispatch('tagsView/delIframeView', this.$route)
+        useTagsViewStore().delIframeView(this.$route)
       }
     },
     closeSelectedTag(view) {
@@ -246,11 +255,13 @@ export default {
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .12), 0 0 3px 0 rgba(0, 0, 0, .04);
   .tags-view-wrapper {
     .tags-view-item {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
       position: relative;
       cursor: pointer;
       height: 26px;
       line-height: 26px;
+      vertical-align: middle;
       border: 1px solid #d8dce5;
       color: #495060;
       background: #fff;
@@ -276,7 +287,7 @@ export default {
           height: 8px;
           border-radius: 50%;
           position: relative;
-          margin-right: 2px;
+          margin-right: 6px;
         }
       }
     }
@@ -302,6 +313,9 @@ export default {
       margin: 0;
       padding: 7px 16px;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
       &:hover {
         background: #eee;
       }
@@ -314,19 +328,14 @@ export default {
 //reset element css of el-icon-close
 .tags-view-wrapper {
   .tags-view-item {
-    .el-icon-close {
+    .close-icon {
       width: 16px;
       height: 16px;
-      vertical-align: 2px;
+      margin-left: 10px;
       border-radius: 50%;
       text-align: center;
       transition: all .3s cubic-bezier(.645, .045, .355, 1);
       transform-origin: 100% 50%;
-      &:before {
-        transform: scale(.6);
-        display: inline-block;
-        vertical-align: -3px;
-      }
       &:hover {
         background-color: #b4bccc;
         color: #fff;

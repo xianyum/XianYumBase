@@ -1,5 +1,5 @@
 <template>
-
+  <div></div>
 </template>
 
 
@@ -7,6 +7,7 @@
 
 import { aliLogin , qqLogin} from '@/api/login'
 import { qqBindUserRequest,aliBindUserRequest } from "@/api/system/user";
+import { useUserStore } from '@/store/modules/user'
 
   export default {
     name: 'thirdLogin',
@@ -65,7 +66,7 @@ import { qqBindUserRequest,aliBindUserRequest } from "@/api/system/user";
       // 支付宝登录
       aliLogin () {
         aliLogin(this.form).then(res => {
-          this.$store.dispatch("ThirdLogin", res).then(() => {
+          useUserStore().ThirdLogin(res).then(() => {
             this.$router.push({ path: this.redirect || "/" }).catch(()=>{});
           }).catch(() => {
           });
@@ -76,7 +77,7 @@ import { qqBindUserRequest,aliBindUserRequest } from "@/api/system/user";
       // QQ登录
       qqLogin () {
         qqLogin(this.form).then(res => {
-          this.$store.dispatch("ThirdLogin", res).then(() => {
+          useUserStore().ThirdLogin(res).then(() => {
             this.$router.push({ path: this.redirect || "/" }).catch(()=>{});
           }).catch(() => {
           });

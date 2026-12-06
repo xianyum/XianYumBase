@@ -5,14 +5,14 @@
       <el-form-item label="应用ID" prop="appId">
         <el-input
           v-model="queryParams.appId"
-          placeholder="请输入应用唯一标识"
+          placeholder="请输入应用id"
           clearable
           @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -22,8 +22,8 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
-          size="mini"
+          :icon="Plus"
+          size="small"
           @click="handleAdd"
           v-hasPermi="['app:version_control:save']"
         >新增
@@ -33,8 +33,8 @@
         <el-button
           type="success"
           plain
-          icon="el-icon-edit"
-          size="mini"
+          :icon="Edit"
+          size="small"
           :disabled="single"
           @click="handleUpdate"
           v-hasPermi="['app:version_control:update']"
@@ -45,15 +45,15 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleDelete"
           v-hasPermi="['app:version_control:delete']"
         >删除
         </el-button>
       </el-col>
-      <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
     <!-- 数据表格 -->
@@ -98,25 +98,28 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-edit"
+            size="small"
+            type="primary"
+            link
+            :icon="Edit"
             @click="handleUpdate(scope.row)"
             v-hasPermi="['app:version_control:update']"
           >修改
           </el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['app:version_control:delete']"
           >删除
           </el-button>
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-download"
+            size="small"
+            type="primary"
+            link
+            :icon="Download"
             @click="handleDownload(scope.row)"
           >下载
           </el-button>
@@ -128,19 +131,19 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 新增/修改对话框 -->
-    <el-dialog :title="title" :visible.sync="open" width="800px" append-to-body>
+    <el-dialog :title="title" v-model="open" width="800px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="120px">
         <!-- 第一行：应用ID + 版本号 -->
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="应用ID" prop="appId">
-              <el-input v-model="form.appId" :disabled="true" placeholder="请输入应用唯一标识"/>
+              <el-input v-model="form.appId" :disabled="true" placeholder="请输入应用id"/>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -163,8 +166,8 @@
           <el-col :span="12">
             <el-form-item label="强制更新" prop="isForceUpdate">
               <el-radio-group v-model="form.isForceUpdate" style="width: 100%">
-                <el-radio :label="0" style="margin-right: 20px;">是</el-radio>
-                <el-radio :label="1">否</el-radio>
+                <el-radio :value="0" style="margin-right: 20px;">是</el-radio>
+                <el-radio :value="1">否</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
@@ -187,13 +190,15 @@
             drag
             style="width: 100%"
           >
-            <i class="el-icon-upload"/>
+            <el-icon><UploadFilled /></el-icon>
             <div class="el-upload__text">
               将文件拖到此处，或<em>点击上传</em>
             </div>
-            <div class="el-upload__tip" slot="tip">
-              提示：仅支持上传.wgt/.apk格式文件，单个文件大小不超过100MB
-            </div>
+            <template #tip>
+              <div class="el-upload__tip">
+                提示：仅支持上传.wgt/.apk格式文件，单个文件大小不超过100MB
+              </div>
+            </template>
           </el-upload>
         </el-form-item>
 
@@ -223,10 +228,12 @@
           />
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="cancel">取 消</el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitForm">确 定</el-button>
+          <el-button @click="cancel">取 消</el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -235,11 +242,19 @@
 import {getAppVersionControlPage, updateAppVersionControl, saveAppVersionControl, delAppVersionControl, getAppVersionControl} from '@/api/extension/appVersionControl'
 import {presignedFileUrl} from "@/api/system/file";
 import {uploadFileDirectly} from "@/utils/upload";
+import { Search, Refresh, Plus, Edit, Delete, Download, UploadFilled } from '@element-plus/icons-vue'
 
 export default {
   name: 'appVersion',
+  components: { UploadFilled },
   data() {
     return {
+      Search,
+      Refresh,
+      Plus,
+      Edit,
+      Delete,
+      Download,
       // 遮罩层
       loading: true,
       // 选中数组

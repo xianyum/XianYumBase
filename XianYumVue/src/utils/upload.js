@@ -50,7 +50,7 @@ function sendToStorage(url, formData, onProgress) {
       let body = {}
       try {
         body = JSON.parse(xhr.responseText)
-      } catch (e) {
+      } catch {
         body = {}
       }
       if (xhr.status >= 200 && xhr.status < 300) {

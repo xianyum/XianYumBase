@@ -3,7 +3,7 @@
     <el-row>
       <el-col :span="24" class="card-box">
         <el-card>
-          <div slot="header"><span><i class="el-icon-monitor"></i> 基本信息</span></div>
+          <template #header><div><span><el-icon><Monitor /></el-icon> 基本信息</span></div></template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <table cellspacing="0" style="width: 100%">
               <tbody>
@@ -45,7 +45,7 @@
 
       <el-col :span="12" class="card-box">
         <el-card>
-          <div slot="header"><span><i class="el-icon-pie-chart"></i> 命令统计</span></div>
+          <template #header><div><span><el-icon><PieChart /></el-icon> 命令统计</span></div></template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <div ref="commandstats" style="height: 420px" />
           </div>
@@ -54,7 +54,7 @@
 
       <el-col :span="12" class="card-box">
         <el-card>
-          <div slot="header"><span><i class="el-icon-odometer"></i> 内存信息</span></div>
+          <template #header><div><span><el-icon><Odometer /></el-icon> 内存信息</span></div></template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <div ref="usedmemory" style="height: 420px" />
           </div>
@@ -67,9 +67,11 @@
 <script>
 import { getCache } from "@/api/monitor/cache";
 import * as echarts from "echarts";
+import { Monitor, PieChart, Odometer } from '@element-plus/icons-vue';
 
 export default {
   name: "Cache",
+  components: { Monitor, PieChart, Odometer },
   data() {
     return {
       // 统计命令信息

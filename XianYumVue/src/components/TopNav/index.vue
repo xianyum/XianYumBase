@@ -14,8 +14,8 @@
     </template>
 
     <!-- 顶部菜单超出数量折叠 -->
-    <el-submenu :style="{'--theme': theme}" index="more" :key="visibleNumber" v-if="topMenus.length > visibleNumber">
-      <template slot="title">更多菜单</template>
+    <el-sub-menu :style="{'--theme': theme}" index="more" :key="visibleNumber" v-if="topMenus.length > visibleNumber">
+      <template #title>更多菜单</template>
       <template v-for="(item, index) in topMenus">
         <el-menu-item
           :index="item.path"
@@ -27,13 +27,16 @@
           {{ item.meta.title }}
         </el-menu-item>
       </template>
-    </el-submenu>
+    </el-sub-menu>
   </el-menu>
 </template>
 
 <script>
 import { constantRoutes } from "@/router";
 import { isHttp } from "@/utils/validate";
+import { useSettingsStore } from '@/store/modules/settings'
+import { usePermissionStore } from '@/store/modules/permission'
+import { useAppStore } from '@/store/modules/app'
 
 // 隐藏侧边栏路由
 const hideList = ['/index', '/user/profile'];
@@ -49,7 +52,7 @@ export default {
   },
   computed: {
     theme() {
-      return this.$store.state.settings.theme;
+      return useSettingsStore().theme;
     },
     // 顶部显示菜单
     topMenus() {
@@ -68,7 +71,7 @@ export default {
     },
     // 所有的路由信息
     routers() {
-      return this.$store.state.permission.topbarRouters;
+      return usePermissionStore().topbarRouters;
     },
     // 设置子路由
     childrenMenus() {
@@ -98,21 +101,21 @@ export default {
         const tmpPath = path.substring(1, path.length);
         if (!this.$route.meta.link) {
           activePath = "/" + tmpPath.substring(0, tmpPath.indexOf("/"));
-          this.$store.dispatch('app/toggleSideBarHide', false);
+          useAppStore().toggleSideBarHide(false);
         }
       } else if(!this.$route.children) {
         activePath = path;
-        this.$store.dispatch('app/toggleSideBarHide', true);
+        useAppStore().toggleSideBarHide(true);
       }
       this.activeRoutes(activePath);
       return activePath;
     },
   },
   beforeMount() {
-    window.addEventListener('resize', this.setVisibleNumber)
+    window.addEventListener("resize", this.setVisibleNumber)
   },
-  beforeDestroy() {
-    window.removeEventListener('resize', this.setVisibleNumber)
+  beforeUnmount() {
+    window.removeEventListener("resize", this.setVisibleNumber)
   },
   mounted() {
     this.setVisibleNumber();
@@ -139,11 +142,11 @@ export default {
         } else {
           this.$router.push({ path: key });
         }
-        this.$store.dispatch('app/toggleSideBarHide', true);
+        useAppStore().toggleSideBarHide(true);
       } else {
         // 显示左侧联动菜单
         this.activeRoutes(key);
-        this.$store.dispatch('app/toggleSideBarHide', false);
+        useAppStore().toggleSideBarHide(false);
       }
     },
     // 当前激活的路由
@@ -157,9 +160,9 @@ export default {
         });
       }
       if(routes.length > 0) {
-        this.$store.commit("SET_SIDEBAR_ROUTERS", routes);
+        usePermissionStore().sidebarRouters = routes;
       } else {
-        this.$store.dispatch('app/toggleSideBarHide', true);
+        useAppStore().toggleSideBarHide(true);
       }
     }
   },
@@ -176,13 +179,13 @@ export default {
   margin: 0 10px !important;
 }
 
-.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .el-menu--horizontal > .el-submenu.is-active .el-submenu__title {
+.topmenu-container.el-menu--horizontal > .el-menu-item.is-active, .el-menu--horizontal > .el-sub-menu.is-active .el-sub-menu__title {
   border-bottom: 2px solid #{'var(--theme)'} !important;
   color: #303133;
 }
 
 /* submenu item */
-.topmenu-container.el-menu--horizontal > .el-submenu .el-submenu__title {
+.topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
   float: left;
   height: 50px !important;
   line-height: 50px !important;

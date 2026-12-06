@@ -15,13 +15,13 @@
       :headers="headers"
       :file-list="fileList"
       :on-preview="handlePictureCardPreview"
-      :class="{hide: this.fileList.length >= this.limit}"
+      :class="{hide: fileList.length >= limit}"
     >
-      <i class="el-icon-plus"></i>
+      <el-icon><Plus /></el-icon>
     </el-upload>
 
     <!-- 上传提示 -->
-    <div class="el-upload__tip" slot="tip" v-if="showTip">
+    <div class="el-upload__tip" v-if="showTip">
       请上传
       <template v-if="fileSize"> 大小不超过 <b style="color: #f56c6c">{{ fileSize }}MB</b> </template>
       <template v-if="fileType"> 格式为 <b style="color: #f56c6c">{{ fileType.join("/") }}</b> </template>
@@ -29,7 +29,7 @@
     </div>
 
     <el-dialog
-      :visible.sync="dialogVisible"
+      v-model="dialogVisible"
       title="预览"
       width="800"
       append-to-body
@@ -45,10 +45,12 @@
 <script>
 import { getToken } from "@/utils/auth";
 import { isExternal } from "@/utils/validate";
+import { Plus } from '@element-plus/icons-vue'
 
 export default {
+  components: { Plus },
   props: {
-    value: [String, Object, Array],
+    modelValue: [String, Object, Array],
     // 图片数量限制
     limit: {
       type: Number,
@@ -77,8 +79,8 @@ export default {
       dialogImageUrl: "",
       dialogVisible: false,
       hideUpload: false,
-      baseUrl: process.env.VUE_APP_BASE_API,
-      uploadImgUrl: process.env.VUE_APP_BASE_API + "/common/upload", // 上传的图片服务器地址
+      baseUrl: import.meta.env.VITE_APP_BASE_API,
+      uploadImgUrl: import.meta.env.VITE_APP_BASE_API + "/common/upload", // 上传的图片服务器地址
       headers: {
         Authorization: "Bearer " + getToken(),
       },
@@ -86,11 +88,11 @@ export default {
     };
   },
   watch: {
-    value: {
+    modelValue: {
       handler(val) {
         if (val) {
           // 首先将值转为数组
-          const list = Array.isArray(val) ? val : this.value.split(',');
+          const list = Array.isArray(val) ? val : val.split(',');
           // 然后将数组转为对象数组
           this.fileList = list.map(item => {
             if (typeof item === "string") {
@@ -175,7 +177,7 @@ export default {
       const findex = this.fileList.map(f => f.name).indexOf(file.name);
       if (findex > -1) {
         this.fileList.splice(findex, 1);
-        this.$emit("input", this.listToString(this.fileList));
+        this.$emit("update:modelValue", this.listToString(this.fileList));
       }
     },
     // 上传失败
@@ -189,7 +191,7 @@ export default {
         this.fileList = this.fileList.concat(this.uploadList);
         this.uploadList = [];
         this.number = 0;
-        this.$emit("input", this.listToString(this.fileList));
+        this.$emit("update:modelValue", this.listToString(this.fileList));
         this.$modal.closeLoading();
       }
     },
@@ -214,18 +216,17 @@ export default {
 </script>
 <style scoped lang="scss">
 // .el-upload--picture-card 控制加号部分
-::v-deep.hide .el-upload--picture-card {
+:deep(.hide .el-upload--picture-card) {
   display: none;
 }
 // 去掉动画效果
-::v-deep .el-list-enter-active,
-::v-deep .el-list-leave-active {
+:deep(.el-list-enter-active),
+:deep(.el-list-leave-active) {
   transition: all 0s;
 }
 
-::v-deep .el-list-enter, .el-list-leave-active {
+:deep(.el-list-enter), .el-list-leave-active {
   opacity: 0;
   transform: translateY(0);
 }
 </style>
-

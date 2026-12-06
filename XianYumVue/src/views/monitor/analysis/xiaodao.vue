@@ -6,12 +6,12 @@
           v-model="queryParams.title"
           placeholder="请输入标题"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -33,8 +33,8 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.pageNum"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.pageNum"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
@@ -43,11 +43,14 @@
 
 <script>
 import { getPageList} from "@/api/monitor/xiaodao";
+import { Search, Refresh } from '@element-plus/icons-vue';
 
 export default {
   name: "Dao",
   data() {
     return {
+      Search,
+      Refresh,
       // 遮罩层
       loading: true,
       // 选中数组

@@ -6,12 +6,12 @@
           v-model="queryParams.username"
           placeholder="请输入账号"
           clearable
-          @keyup.enter.native="handleQuery"
+          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
-        <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
+        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
 
@@ -20,8 +20,8 @@
         <el-button
           type="danger"
           plain
-          icon="el-icon-delete"
-          size="mini"
+          :icon="Delete"
+          size="small"
           :disabled="multiple"
           @click="handleForceLogout"
           v-hasPermi="['monitor:online:exit']"
@@ -51,9 +51,10 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template v-slot="scope">
           <el-button
-            size="mini"
-            type="text"
-            icon="el-icon-delete"
+            size="small"
+            type="primary"
+            link
+            :icon="Delete"
             @click="handleForceLogout(scope.row)"
             v-hasPermi="['monitor:online:exit']"
           >强退</el-button>
@@ -61,18 +62,22 @@
       </el-table-column>
     </el-table>
 
-    <pagination v-show="total>0" :total="total" :page.sync="queryParams.pageNum" :limit.sync="queryParams.pageSize" @pagination="getList"/>
+    <pagination v-show="total>0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList"/>
   </div>
 </template>
 
 <script>
 import { list, forceLogout } from "@/api/monitor/online";
+import { Search, Refresh, Delete } from '@element-plus/icons-vue';
 
 export default {
   name: "Online",
   dicts: ['sys_user_login_type'],
   data() {
     return {
+      Search,
+      Refresh,
+      Delete,
       // 非多个禁用
       multiple: true,
       // 选中数组

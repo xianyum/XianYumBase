@@ -1,7 +1,9 @@
+import { useAppStore } from '@/store/modules/app'
+
 export default {
   computed: {
     device() {
-      return this.$store.state.app.device
+      return useAppStore().device
     }
   },
   mounted() {
@@ -13,6 +15,9 @@ export default {
       const $subMenu = this.$refs.subMenu
       if ($subMenu) {
         const handleMouseleave = $subMenu.handleMouseleave
+        if (typeof handleMouseleave !== 'function') {
+          return
+        }
         $subMenu.handleMouseleave = (e) => {
           if (this.device === 'mobile') {
             return
