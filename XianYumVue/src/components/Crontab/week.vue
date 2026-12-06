@@ -109,7 +109,7 @@ export default {
 					value: '星期日'
 				}
 			],
-			checkNum: this.$options.propsData.check
+			checkNum: this.check
 		}
 	},
 	name: 'crontab-week',

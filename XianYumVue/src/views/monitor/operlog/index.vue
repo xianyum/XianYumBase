@@ -90,7 +90,7 @@
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange">
+    <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange" @row-click="handleRowClick">
       <el-table-column type="selection" width="50" align="center" />
       <el-table-column label="日志编号" align="center" prop="id" width="80"/>
       <el-table-column label="账号" align="center" prop="userName" width="100"/>
@@ -344,6 +344,13 @@ export default {
     handleView(row) {
       this.open = true;
       this.form = row;
+    },
+    /** 点击行打开操作日志详细（忽略按钮、勾选等操作元素） */
+    handleRowClick(row, column, event) {
+      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+        return;
+      }
+      this.handleView(row);
     },
     showValue(val) {
       return val === null || val === undefined || val === '' ? '—' : val;

@@ -87,7 +87,7 @@
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+    <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange" @row-click="handleRowClick">
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" type="index" width="50" />
       <el-table-column label="MID" width="280" align="center" prop="id" />
@@ -132,23 +132,31 @@
     />
 
     <!-- 消息监控日志详细 -->
-    <el-dialog title="推送详情" v-model="open" width="700px" append-to-body>
-      <el-form :model="formDetails" label-width="80px" size="small">
-      <el-form-item label="推送内容">
-        <json-viewer
-          :value="formDetails.messageContent" :expand-depth=6
-          copyable
-          boxed
-          sort />
-      </el-form-item>
-      <el-form-item label="推送结果">
-        <json-viewer
-          :value="formDetails.messageResponse" :expand-depth=6
-          copyable
-          boxed
-          sort />
-      </el-form-item>
-      </el-form>
+    <el-dialog title="推送详情" v-model="open" width="700px" append-to-body class="message-detail-dialog">
+      <div class="msg-detail">
+        <section class="msg-detail__section">
+          <h4 class="msg-detail__title">推送内容</h4>
+          <div class="msg-detail__code">
+            <json-viewer
+              :value="formDetails.messageContent"
+              :expand-depth="6"
+              copyable
+              boxed
+              sort />
+          </div>
+        </section>
+        <section class="msg-detail__section">
+          <h4 class="msg-detail__title">推送结果</h4>
+          <div class="msg-detail__code">
+            <json-viewer
+              :value="formDetails.messageResponse"
+              :expand-depth="6"
+              copyable
+              boxed
+              sort />
+          </div>
+        </section>
+      </div>
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="open = false">关 闭</el-button>
@@ -277,6 +285,13 @@ export default {
         this.formDetails.messageResponse = row.messageResponse
       }
     },
+    /** 点击行打开推送详情（忽略按钮、勾选等操作元素） */
+    handleRowClick(row, column, event) {
+      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+        return;
+      }
+      this.handleView(row);
+    },
     /** 删除按钮操作 */
     handleDelete(row) {
       const jobLogIds = row.id ? [row.id] : this.ids;
@@ -301,3 +316,60 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.message-detail-dialog :deep(.el-dialog__body) {
+  padding: 4px 24px 8px;
+  max-height: 66vh;
+  overflow-y: auto;
+}
+
+.msg-detail__section {
+  padding: 14px 0;
+  border-bottom: 1px solid #f2f3f5;
+}
+
+.msg-detail__section:last-child {
+  border-bottom: none;
+}
+
+.msg-detail__title {
+  position: relative;
+  margin: 0 0 10px;
+  padding-left: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #1f2329;
+}
+
+.msg-detail__title::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: #409eff;
+}
+
+.msg-detail__code {
+  max-height: 36vh;
+  overflow: auto;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+}
+
+.msg-detail__code :deep(.jv-container.boxed),
+.msg-detail__code :deep(.jv-container.boxed:hover) {
+  border: none;
+  background: #fff;
+  box-shadow: none;
+}
+
+.msg-detail__code :deep(.jv-code) {
+  padding: 10px 12px;
+  font-size: 12.5px;
+}
+</style>

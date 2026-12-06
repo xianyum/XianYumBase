@@ -60,20 +60,29 @@
     <el-table v-loading="loading" :data="appVersionList" @selection-change="handleSelectionChange">
 
       <el-table-column type="expand" width="50">
-        <template v-slot="scope">
-          <div class="expand-row-content">
+        <template #default="scope">
+          <div class="expand-panel">
+            <template v-if="(scope.row.updateLog && scope.row.updateLog.trim()) || (scope.row.remark && scope.row.remark.trim())">
               <!-- 更新日志：适配\n换行，为空不显示 -->
-            <div class="expand-item" v-if="scope.row.updateLog && scope.row.updateLog.trim()">
-              <label class="expand-label">更新日志：</label>
-              <!-- 双重兼容：replace转<br/> + white-space: pre-wrap兜底 -->
-              <div class="log-content" v-html="formatLineBreak(scope.row.updateLog)"></div>
-            </div>
-
-            <!-- 备注：为空不显示 -->
-              <div class="expand-item">
-                <label class="expand-label">备注：</label>
-                <div class="remark-content">{{ scope.row.remark }}</div>
+              <div class="expand-item" v-if="scope.row.updateLog && scope.row.updateLog.trim()">
+                <div class="expand-label">
+                  <el-icon><Document /></el-icon>
+                  <span>更新日志</span>
+                </div>
+                <!-- 双重兼容：replace转<br/> + white-space: pre-wrap兜底 -->
+                <div class="expand-content log-content" v-html="formatLineBreak(scope.row.updateLog)"></div>
               </div>
+
+              <!-- 备注：为空不显示 -->
+              <div class="expand-item" v-if="scope.row.remark && scope.row.remark.trim()">
+                <div class="expand-label">
+                  <el-icon><InfoFilled /></el-icon>
+                  <span>备注</span>
+                </div>
+                <div class="expand-content remark-content">{{ scope.row.remark }}</div>
+              </div>
+            </template>
+            <div class="expand-empty" v-else>暂无更多信息</div>
           </div>
         </template>
       </el-table-column>
@@ -188,6 +197,7 @@
             :on-remove="handleFileRemove"
             :before-upload="beforeUpload"
             drag
+            class="package-upload"
             style="width: 100%"
           >
             <el-icon><UploadFilled /></el-icon>
@@ -242,11 +252,11 @@
 import {getAppVersionControlPage, updateAppVersionControl, saveAppVersionControl, delAppVersionControl, getAppVersionControl} from '@/api/extension/appVersionControl'
 import {presignedFileUrl} from "@/api/system/file";
 import {uploadFileDirectly} from "@/utils/upload";
-import { Search, Refresh, Plus, Edit, Delete, Download, UploadFilled } from '@element-plus/icons-vue'
+import { Search, Refresh, Plus, Edit, Delete, Download, UploadFilled, Document, InfoFilled } from '@element-plus/icons-vue'
 
 export default {
   name: 'appVersion',
-  components: { UploadFilled },
+  components: { UploadFilled, Document, InfoFilled },
   data() {
     return {
       Search,
@@ -570,5 +580,84 @@ export default {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+/* 展开行：内容区留白收紧，改为浅灰底 + 白色信息卡片 */
+:deep(.el-table__expanded-cell) {
+  padding: 12px 16px 16px;
+  background-color: var(--el-fill-color-lighter);
+}
+
+.expand-panel {
+  padding: 14px 18px;
+  background-color: #fff;
+  border: 1px solid var(--el-border-color-lighter);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.expand-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  & + .expand-item {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
+}
+
+.expand-label {
+  display: flex;
+  flex: 0 0 84px;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--el-text-color-secondary);
+
+  .el-icon {
+    font-size: 14px;
+  }
+}
+
+.expand-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--el-text-color-regular);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.expand-empty {
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--el-text-color-placeholder);
+}
+
+/* 上传拖拽区域默认上下内边距 40px，高度过大，这里收紧为紧凑样式 */
+.package-upload {
+  :deep(.el-upload-dragger) {
+    padding: 16px 0;
+  }
+
+  :deep(.el-icon) {
+    font-size: 32px;
+    color: var(--el-text-color-secondary);
+  }
+
+  :deep(.el-upload__text) {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  :deep(.el-upload__tip) {
+    margin-top: 6px;
+    line-height: 18px;
+  }
+}
 </style>

@@ -12,7 +12,7 @@
       <div>
         <el-form :inline="true" :model="dataForm" :rules="dataFormRule" ref="dataForm" label-width="80px">
           <el-form-item label="消息类型" prop="messageCode" style="width: 30%">
-            <el-select v-model="dataForm.messageCode" placeholder="请选择消息类型配置" filterable :disabled="dataForm.id">
+            <el-select v-model="dataForm.messageCode" placeholder="请选择消息类型配置" filterable :disabled="dataForm.id" style="width: 100%">
               <el-option
                 v-for="item in messageTypeList"
                 :key="item.messageCode"
@@ -23,7 +23,7 @@
             </el-select>
           </el-form-item>
           <el-form-item label="消息标题" prop="messageTitle" style="width: 30%">
-            <el-input v-model="dataForm.messageTitle" placeholder="消息标题" style="width: 300px"></el-input>
+            <el-input v-model="dataForm.messageTitle" placeholder="消息标题" style="width: 100%"></el-input>
           </el-form-item>
           <el-form-item label="启用状态" prop="status">
             <el-switch
@@ -58,6 +58,7 @@
           <el-form-item prop="messageAccountType">
             <el-select v-model="messageRelationForm.messageAccountType" placeholder="请选择消息账户类型" filterable
                        clearable
+                       style="width: 200px"
             >
               <el-option
                 v-for="item in messageAccountTypeList"
@@ -80,6 +81,7 @@
           stripe
           v-loading="dataListLoading"
           style="width: 100%"
+          @row-click="handleRowClick"
         >
           <el-table-column
             label="序号"
@@ -114,7 +116,8 @@
             fixed="right"
             header-align="center"
             align="center"
-            width="200"
+            width="240"
+            class-name="operation-col"
             label="操作"
           >
             <template v-slot="scope">
@@ -301,7 +304,7 @@ export default {
   created() {
     this.getMessageTypeList()
     this.getMessageAccountTypeList()
-    this.dataForm.id = this.$route.params.id
+    this.dataForm.id = this.$route.query.id
     if (this.dataForm.id) {
       this.sendConfigTitle = '发送配置更新'
       this.saveOrUpdateTitle = '更新数据'
@@ -451,6 +454,13 @@ export default {
         this.messageConfigVisible = true
       })
     },
+    /** 点击行打开账户配置详情（忽略按钮、勾选等操作元素） */
+    handleRowClick(row, column, event) {
+      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+        return;
+      }
+      this.queryMessageConfig(row)
+    },
     deleteMessageRelation(id) {
       this.$modal.confirm('是否确认删除账户配置关系数据？').then(function() {
         return deleteMessageRelationById(id)
@@ -463,3 +473,9 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+:deep(.operation-col .cell) {
+  white-space: nowrap;
+}
+</style>

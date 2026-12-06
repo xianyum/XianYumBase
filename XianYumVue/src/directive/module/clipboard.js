@@ -30,7 +30,7 @@ export default {
       }
     }
   },
-  update(el, binding) {
+  updated(el, binding) {
     if (binding.arg === 'success') {
       el._vClipBoard_success = binding.value;
     } else if (binding.arg === 'error') {
@@ -41,12 +41,11 @@ export default {
     }
   },
   unmounted(el, binding) {
-    if (!el._vClipboard) return
     if (binding.arg === 'success') {
       delete el._vClipBoard_success;
     } else if (binding.arg === 'error') {
       delete el._vClipBoard_error;
-    } else {
+    } else if (el._vClipBoard) {
       el._vClipBoard.destroy();
       delete el._vClipBoard;
     }

@@ -203,14 +203,6 @@ export default {
           font-size: 14px;
           font-weight: bold;
         }
-
-        .el-icon-caret-bottom {
-          cursor: pointer;
-          position: absolute;
-          right: -20px;
-          top: 25px;
-          font-size: 12px;
-        }
       }
     }
   }

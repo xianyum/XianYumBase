@@ -65,7 +65,7 @@
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+    <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange" @row-click="handleRowClick">
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="日志编号" width="80" align="center" prop="id" />
       <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true" />
@@ -126,13 +126,13 @@
     <el-dialog
       title="执行日志详情"
       v-model="open"
-      width="820px"
+      width="1000px"
       top="6vh"
       append-to-body
       class="job-log-detail-dialog"
     >
       <div v-loading="detailLoading" class="job-log-detail">
-        <el-descriptions :column="2" border size="small" class="basic-info">
+        <el-descriptions :column="2" border class="basic-info">
           <el-descriptions-item label="任务名称">{{ form.jobName || '-' }}</el-descriptions-item>
           <el-descriptions-item label="任务Handler">{{ form.jobHandler || '-' }}</el-descriptions-item>
           <el-descriptions-item label="执行状态">
@@ -281,6 +281,13 @@ export default {
         this.detailLoading = false;
       });
     },
+    /** 点击行打开执行日志详情（忽略按钮、勾选等操作元素） */
+    handleRowClick(row, column, event) {
+      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+        return;
+      }
+      this.handleView(row);
+    },
     /** 执行耗时格式化：毫秒转可读文本 */
     formatDuration(value) {
       if (value === null || value === undefined || value === '') {
@@ -378,11 +385,11 @@ export default {
 .job-log-detail .exception-content {
   margin: 0;
   padding: 12px;
-  max-height: 200px;
+  max-height: 240px;
   overflow: auto;
   font-family: Consolas, Monaco, "Courier New", monospace;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.7;
   color: #c45656;
   white-space: pre-wrap;
   word-break: break-all;
@@ -412,11 +419,11 @@ export default {
 .job-log-detail .log-content {
   margin: 0;
   padding: 12px;
-  max-height: 360px;
+  max-height: 420px;
   overflow: auto;
   font-family: Consolas, Monaco, "Courier New", monospace;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.7;
   color: #303133;
   background: #f7f8fa;
   white-space: pre-wrap;
@@ -425,7 +432,7 @@ export default {
 </style>
 
 <style>
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .job-log-detail-dialog {
     width: 92% !important;
     margin-top: 5vh !important;

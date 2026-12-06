@@ -186,12 +186,12 @@ export default {
     },
     /** 新增按钮操作 */
     handleAdd() {
-      this.$router.push({ name: "SendConfigAddOrUpdate", params: {'id': undefined} });
+      this.$router.push({ name: "SendConfigAddOrUpdate" });
     },
     /** 修改按钮操作 */
     handleUpdate(row) {
       const id = row.id || this.ids
-      this.$router.push({ name: "SendConfigAddOrUpdate", params: {'id': id} });
+      this.$router.push({ name: "SendConfigAddOrUpdate", query: {'id': id} });
     },
     /** 删除按钮操作 */
     handleDelete(row) {

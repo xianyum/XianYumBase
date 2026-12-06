@@ -63,7 +63,7 @@ export default {
 			average01: 1,
 			average02: 1,
 			checkboxList: [],
-			checkNum: this.$options.propsData.check
+			checkNum: this.check
 		}
 	},
 	name: 'crontab-day',

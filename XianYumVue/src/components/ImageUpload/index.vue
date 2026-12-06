@@ -225,7 +225,7 @@ export default {
   transition: all 0s;
 }
 
-:deep(.el-list-enter), .el-list-leave-active {
+:deep(.el-list-enter), :deep(.el-list-leave-active) {
   opacity: 0;
   transform: translateY(0);
 }

@@ -59,7 +59,7 @@
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
+    <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange" @row-click="handleRowClick">
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" type="index" align="center" width="50" />
       <el-table-column label="任务名称" align="center" prop="jobName" width="400" />
@@ -98,7 +98,7 @@
             @click="handleDelete(scope.row)"
             v-hasPermi="['job:mange:delete']"
           >删除</el-button>
-          <el-dropdown size="small" style="margin-left: 12px" @command="(command) => handleCommand(command, scope.row)">
+          <el-dropdown size="small" style="margin-left: 12px; vertical-align: middle" @command="(command) => handleCommand(command, scope.row)">
             <el-button size="small" type="primary" link :icon="DArrowRight">更多</el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -230,55 +230,75 @@
       <crontab @hide="openCron=false" @fill="crontabFill" :expression="expression"></crontab>
     </el-dialog>
 
-    <!-- 任务日志详细 -->
-    <el-dialog title="任务详细" v-model="openView" width="700px" append-to-body>
-      <el-form ref="form" :model="form" label-width="120px" size="small">
-        <el-row>
-          <el-col :span="12">
-            <el-form-item label="任务编号：">{{ form.jobId }}</el-form-item>
-            <el-form-item label="任务名称：">{{ form.jobName }}</el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="告警消息编码：">{{ form.messageCode }}</el-form-item>
-            <el-form-item label="创建时间：">{{ parseTime(form.createTime) }}</el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="cron表达式：">{{ form.cronExpression }}</el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="下次执行时间：">{{ parseTime(form.nextValidTime) }}</el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="JobHandler：">{{ form.jobHandler }}</el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="任务状态：">
-              <div v-if="form.status == 0">正常</div>
-              <div v-else-if="form.status == 1">暂停</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="是否并发：">
-              <div v-if="form.concurrent == 0">允许</div>
-              <div v-else-if="form.concurrent == 1">禁止</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="执行策略：">
-              <div v-if="form.misfirePolicy == 0">默认策略</div>
-              <div v-else-if="form.misfirePolicy == 1">立即执行</div>
-              <div v-else-if="form.misfirePolicy == 2">执行一次</div>
-              <div v-else-if="form.misfirePolicy == 3">放弃执行</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="任务参数：">{{ form.jobParams }}</el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item label="任务备注：">{{ form.remark }}</el-form-item>
-          </el-col>
-        </el-row>
-      </el-form>
+    <!-- 任务详细 -->
+    <el-dialog title="任务详细" v-model="openView" width="720px" append-to-body class="job-detail-dialog">
+      <div class="job-detail">
+        <section class="job-detail__section">
+          <h4 class="job-detail__title">基础信息</h4>
+          <div class="job-detail__grid">
+            <div class="job-detail__item">
+              <span class="job-detail__label">任务编号</span>
+              <span class="job-detail__value">{{ form.jobId || '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">任务名称</span>
+              <span class="job-detail__value">{{ form.jobName || '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">告警消息编码</span>
+              <span class="job-detail__value">{{ form.messageCode || '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">创建时间</span>
+              <span class="job-detail__value">{{ form.createTime ? parseTime(form.createTime) : '-' }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="job-detail__section">
+          <h4 class="job-detail__title">调度配置</h4>
+          <div class="job-detail__grid">
+            <div class="job-detail__item">
+              <span class="job-detail__label">cron 表达式</span>
+              <span class="job-detail__value">{{ form.cronExpression || '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">下次执行时间</span>
+              <span class="job-detail__value">{{ form.nextValidTime ? parseTime(form.nextValidTime) : '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">JobHandler</span>
+              <span class="job-detail__value">{{ form.jobHandler || '-' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">任务状态</span>
+              <span class="job-detail__value">
+                <el-tag size="small" :type="form.status == 0 ? 'success' : 'warning'" effect="plain">
+                  {{ form.status == 0 ? '正常' : '暂停' }}
+                </el-tag>
+              </span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">是否并发</span>
+              <span class="job-detail__value">{{ form.concurrent == 0 ? '允许' : '禁止' }}</span>
+            </div>
+            <div class="job-detail__item">
+              <span class="job-detail__label">执行策略</span>
+              <span class="job-detail__value">{{ ['默认策略', '立即执行', '执行一次', '放弃执行'][form.misfirePolicy] || '-' }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="job-detail__section" v-if="form.jobParams">
+          <h4 class="job-detail__title">任务参数</h4>
+          <pre class="job-detail__code">{{ form.jobParams }}</pre>
+        </section>
+
+        <section class="job-detail__section" v-if="form.remark">
+          <h4 class="job-detail__title">任务备注</h4>
+          <div class="job-detail__text">{{ form.remark }}</div>
+        </section>
+      </div>
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="openView = false">关 闭</el-button>
@@ -455,6 +475,13 @@ export default {
         this.openView = true;
       });
     },
+    /** 点击行打开任务详细（忽略按钮、勾选、开关等操作元素） */
+    handleRowClick(row, column, event) {
+      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+        return;
+      }
+      this.handleView(row);
+    },
     /** cron表达式按钮操作 */
     handleShowCron() {
       this.expression = this.form.cronExpression;
@@ -520,3 +547,95 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.job-detail-dialog :deep(.el-dialog__body) {
+  padding: 4px 24px 8px;
+  max-height: 66vh;
+  overflow-y: auto;
+}
+
+.job-detail__section {
+  padding: 14px 0;
+  border-bottom: 1px solid #f2f3f5;
+}
+
+.job-detail__section:last-child {
+  border-bottom: none;
+}
+
+.job-detail__title {
+  position: relative;
+  margin: 0 0 12px;
+  padding-left: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #1f2329;
+}
+
+.job-detail__title::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: #409eff;
+}
+
+.job-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+
+.job-detail__item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.job-detail__label {
+  font-size: 13px;
+  line-height: 20px;
+  color: #909399;
+}
+
+.job-detail__value {
+  font-size: 14px;
+  line-height: 22px;
+  color: #303133;
+  word-break: break-all;
+}
+
+.job-detail__code {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 26vh;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 21px;
+  color: #4e5969;
+  background: #f7f8fa;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.job-detail__text {
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #303133;
+  background: #f7f8fa;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+</style>

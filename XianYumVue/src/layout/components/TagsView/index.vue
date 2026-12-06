@@ -331,7 +331,7 @@ export default {
     .close-icon {
       width: 16px;
       height: 16px;
-      margin-left: 10px;
+      margin-left: 3px;
       border-radius: 50%;
       text-align: center;
       transition: all .3s cubic-bezier(.645, .045, .355, 1);

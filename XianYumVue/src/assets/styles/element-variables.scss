@@ -51,18 +51,22 @@
 }
 
 /* 表单项标签高度与控件高度对齐（Element Plus 小号标签默认 24px） */
+/* Element Plus 标签默认 align-items: flex-start，标签内图标（如问号提示）会顶对齐产生偏移 */
 .el-form-item__label {
   height: 36px;
   line-height: 36px;
+  align-items: center;
 }
 
 .el-form-item--small .el-form-item__label {
   height: 32px;
   line-height: 32px;
+  align-items: center;
 }
 
-/* 查询表单控件统一尺寸：输入框 150px，下拉框 100px（日期范围控件保持原宽度） */
-.el-form--inline {
+/* 查询表单控件统一尺寸：输入框 150px，下拉框 130px（日期范围控件保持原宽度） */
+/* 仅作用于页面顶部的查询表单（.app-container 直接子级），避免影响页面内其它行内表单 */
+.app-container > .el-form--inline {
   /* 搜索标签左对齐并自适应宽度，标签与输入框间距统一为 12px */
   .el-form-item__label {
     justify-content: flex-start;

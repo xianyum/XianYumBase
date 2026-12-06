@@ -148,16 +148,26 @@
 
     <!-- redis缓存数据查看 -->
     <el-dialog
-      :title="'缓存数据'"
+      title="缓存数据"
       :close-on-click-modal="false"
       :before-close="cancelRedisForm"
-      width="30%"
-      v-model="redisVisible">
-      <json-viewer
-        :value="redisData" :expand-depth=5
-        copyable
-        boxed
-        sort></json-viewer>
+      width="700px"
+      v-model="redisVisible"
+      append-to-body
+      class="cache-detail-dialog">
+      <div class="cache-detail">
+        <section class="cache-detail__section">
+          <h4 class="cache-detail__title">缓存内容</h4>
+          <div class="cache-detail__code">
+            <json-viewer
+              :value="redisData"
+              :expand-depth="5"
+              copyable
+              boxed
+              sort />
+          </div>
+        </section>
+      </div>
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="cancelRedisForm" plain>取消</el-button>
@@ -368,3 +378,55 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.cache-detail-dialog :deep(.el-dialog__body) {
+  padding: 4px 24px 8px;
+  max-height: 66vh;
+  overflow-y: auto;
+}
+
+.cache-detail__section {
+  padding: 14px 0;
+}
+
+.cache-detail__title {
+  position: relative;
+  margin: 0 0 10px;
+  padding-left: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #1f2329;
+}
+
+.cache-detail__title::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: #409eff;
+}
+
+.cache-detail__code {
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid #eef0f3;
+  border-radius: 6px;
+}
+
+.cache-detail__code :deep(.jv-container.boxed),
+.cache-detail__code :deep(.jv-container.boxed:hover) {
+  border: none;
+  background: #fff;
+  box-shadow: none;
+}
+
+.cache-detail__code :deep(.jv-code) {
+  padding: 10px 12px;
+  font-size: 12.5px;
+}
+</style>

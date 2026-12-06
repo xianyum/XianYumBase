@@ -89,6 +89,16 @@
 }
 
 .el-table {
+  /* 单元格横向内边距恢复 Element UI 的 10px，避免窄列（如序号）表头被挤到换行 */
+  .cell {
+    padding: 0 10px;
+  }
+
+  /* 数据行内边距恢复 Element UI 默认值，避免列表数据行过于紧凑 */
+  td.el-table__cell {
+    padding: 12px 0;
+  }
+
   .el-table__header-wrapper {
     /* 表头行整体铺底色，固定列单元格 background:inherit 才能继承到同一底色 */
     tr {
@@ -203,27 +213,6 @@
   padding-right: 15px;
   padding-left: 15px;
   margin-bottom: 10px;
-}
-
-/* button color */
-.el-button--cyan.is-active,
-.el-button--cyan:active {
-  background: #20B2AA;
-  border-color: #20B2AA;
-  color: #FFFFFF;
-}
-
-.el-button--cyan:focus,
-.el-button--cyan:hover {
-  background: #48D1CC;
-  border-color: #48D1CC;
-  color: #FFFFFF;
-}
-
-.el-button--cyan {
-  background-color: #20B2AA;
-  border-color: #20B2AA;
-  color: #FFFFFF;
 }
 
 /* text color */
