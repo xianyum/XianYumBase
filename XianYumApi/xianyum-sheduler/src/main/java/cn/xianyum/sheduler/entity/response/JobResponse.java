@@ -2,7 +2,7 @@ package cn.xianyum.sheduler.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 定时任务调度表(job)
@@ -31,5 +31,5 @@ public class JobResponse extends BaseResponse {
 
     private String jobParams;
 
-    private Date nextValidTime;
+    private LocalDateTime nextValidTime;
 }

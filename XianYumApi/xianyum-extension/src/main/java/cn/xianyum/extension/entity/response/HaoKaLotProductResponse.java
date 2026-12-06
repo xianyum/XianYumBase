@@ -3,7 +3,7 @@ package cn.xianyum.extension.entity.response;
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author zhangwei
@@ -22,7 +22,7 @@ public class HaoKaLotProductResponse extends BaseResponse {
 
     private String remark;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 佣金 */
     private Double sPrice;

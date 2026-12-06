@@ -3,7 +3,7 @@ package cn.xianyum.system.entity.request;
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author zhangwei
@@ -30,7 +30,7 @@ public class ProgramRequest extends BaseRequest {
 
     private String programRequirements;
 
-    private Date expectTime;
+    private LocalDateTime expectTime;
 
     private String contactPhone;
 

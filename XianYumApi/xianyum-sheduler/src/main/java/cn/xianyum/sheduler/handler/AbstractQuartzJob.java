@@ -18,6 +18,8 @@ import org.quartz.Job;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -27,7 +29,7 @@ import java.util.*;
 @Slf4j
 public abstract class AbstractQuartzJob implements Job {
 
-    private static ThreadLocal<Date> threadLocal = new ThreadLocal<>();
+    private static ThreadLocal<LocalDateTime> threadLocal = new ThreadLocal<>();
 
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException {
@@ -78,7 +80,7 @@ public abstract class AbstractQuartzJob implements Job {
      * @param tool
      */
     private void doBeforeJob(JobEntity jobEntity, SchedulerTool tool) {
-        threadLocal.set(new Date());
+        threadLocal.set(LocalDateTime.now());
     }
 
     private void doFinishJob(JobEntity jobEntity,ReturnT returnT, SchedulerTool tool,String exceptionInfo) {
@@ -92,12 +94,12 @@ public abstract class AbstractQuartzJob implements Job {
             jobLogEntity.setLogMessage(new String(logBytes, StandardCharsets.UTF_8));
         }
 
-        Date startTime = threadLocal.get();
-        Date endTime = new Date();
+        LocalDateTime startTime = threadLocal.get();
+        LocalDateTime endTime = LocalDateTime.now();
         jobLogEntity.setStartTime(startTime);
         jobLogEntity.setStopTime(endTime);
         threadLocal.remove();
-        long runMs = endTime.getTime() - startTime.getTime();
+        long runMs = Duration.between(startTime, endTime).toMillis();
         jobLogEntity.setJobRunTime(runMs);
         jobLogEntity.setExceptionInfo(exceptionInfo);
         Long status = null;

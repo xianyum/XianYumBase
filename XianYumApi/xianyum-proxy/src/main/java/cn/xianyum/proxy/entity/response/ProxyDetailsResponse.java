@@ -3,7 +3,7 @@ package cn.xianyum.proxy.entity.response;
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -33,7 +33,7 @@ public class ProxyDetailsResponse extends BaseResponse {
 
     List<ProxyDetailsResponse> proxyDetailsResponses;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 当前读取量转换可读 */
     private String readBytesStr;

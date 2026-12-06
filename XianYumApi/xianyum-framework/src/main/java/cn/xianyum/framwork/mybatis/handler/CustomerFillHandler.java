@@ -5,8 +5,8 @@ import cn.xianyum.common.utils.UserContextHolder;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.reflection.MetaObject;
-import org.joda.time.DateTime;
 import org.springframework.stereotype.Component;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
@@ -31,8 +31,8 @@ public class CustomerFillHandler implements MetaObjectHandler {
             this.setFieldValByName("updateBy",loginUser.getId(),metaObject);
             this.setFieldValByName("updateByName",loginUser.getUsername(),metaObject);
         }
-        this.setFieldValByName("createTime",DateTime.now().toDate(),metaObject);
-        this.setFieldValByName("updateTime",DateTime.now().toDate(),metaObject);
+        this.setFieldValByName("createTime", LocalDateTime.now(),metaObject);
+        this.setFieldValByName("updateTime", LocalDateTime.now(),metaObject);
     }
 
     @Override
@@ -45,6 +45,6 @@ public class CustomerFillHandler implements MetaObjectHandler {
             this.setFieldValByName("updateBy",loginUser.getId(),metaObject);
             this.setFieldValByName("updateByName",loginUser.getUsername(),metaObject);
         }
-        this.setFieldValByName("updateTime",DateTime.now().toDate(),metaObject);
+        this.setFieldValByName("updateTime", LocalDateTime.now(),metaObject);
     }
 }

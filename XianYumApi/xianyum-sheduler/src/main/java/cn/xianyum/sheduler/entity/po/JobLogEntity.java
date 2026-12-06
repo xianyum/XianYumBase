@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author wei.zhang@onecontract-cloud.com
@@ -42,10 +42,10 @@ public class JobLogEntity extends BaseEntity {
     private String logMessage;
 
     /** 开始时间 */
-    private Date startTime;
+    private LocalDateTime startTime;
 
     /** 停止时间 */
-    private Date stopTime;
+    private LocalDateTime stopTime;
 
     /** 执行ip */
     private String executeIp;

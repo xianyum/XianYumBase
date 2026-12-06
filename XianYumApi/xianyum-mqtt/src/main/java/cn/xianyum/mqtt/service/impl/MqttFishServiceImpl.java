@@ -6,6 +6,7 @@ import cn.xianyum.common.enums.TrendEnum;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.RedisUtils;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.utils.SystemConstantUtils;
 import cn.xianyum.common.utils.ai.OpenAiUtils;
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -61,7 +63,7 @@ public class MqttFishServiceImpl implements MqttFishService {
             return;
         }
         MqttFishEntity fishEntity = JSONObject.parseObject(payload).toJavaObject(MqttFishEntity.class);
-        Date nowDate = new Date();
+        LocalDateTime nowDate = LocalDateTime.now();
         fishEntity.setCreateTime(nowDate);
         // 保存每个小时的第一条数据
         String nowHourStr = DateUtils.format(nowDate, DateUtils.YYYY_MM_DD_HH_STR);
@@ -85,7 +87,7 @@ public class MqttFishServiceImpl implements MqttFishService {
         if(!redisUtils.hasKey(RedisKeyEnum.MQTT_FISH_LATEST_DATA.getKey())){
             return null;
         }
-        String previousNowHourStr = DateUtils.format(DateUtils.addDateHours(new Date(),-1), DateUtils.YYYY_MM_DD_HH_STR);
+        String previousNowHourStr = DateUtils.format(DateUtils.addDateHours(LocalDateTime.now(),-1), DateUtils.YYYY_MM_DD_HH_STR);
         boolean isHaveHourFirstData = redisUtils.hasKey(RedisKeyEnum.MQTT_FISH_PREVIOUS_DATA.getKey()+":"+previousNowHourStr);
         MqttFishResponse mqttFishResponse = JSONObject.parseObject(redisUtils.getString(RedisKeyEnum.MQTT_FISH_LATEST_DATA.getKey()), MqttFishResponse.class);
         if(Objects.isNull(mqttFishResponse)){
@@ -193,7 +195,7 @@ public class MqttFishServiceImpl implements MqttFishService {
                 prompt.append("- 鱼缸TDS：").append(data.getFishTankTds()).append("\n\n");
             }
             prompt.append("## 分析要求\n");
-            prompt.append("1. 基础信息展示，报告开头必须按顺序包含：AI模型，分析时间范围、数据采集周期、鱼缸当前状态、报告生成时间，格式清晰。其中报告生成时间取："+DateUtils.format(new Date())+"，AI模型请你直接填写你自身的模型名称，数据采集周期每隔30秒上报一次。\n\n");
+            prompt.append("1. 基础信息展示，报告开头必须按顺序包含：AI模型，分析时间范围、数据采集周期、鱼缸当前状态、报告生成时间，格式清晰。其中报告生成时间取："+DateUtils.format(LocalDateTime.now())+"，AI模型请你直接填写你自身的模型名称，数据采集周期每隔30秒上报一次。\n\n");
 			if(redisUtils.hasKey(RedisKeyEnum.MQTT_FISH_WATER_CHANGE_TIME.getKey())){
                 prompt.append("   - 最近一次换水时间："+redisUtils.getString(RedisKeyEnum.MQTT_FISH_WATER_CHANGE_TIME.getKey())+"\n");
             }
@@ -220,7 +222,7 @@ public class MqttFishServiceImpl implements MqttFishService {
     @Override
     public void recordWaterChangeTime() {
         // 记录当前时间到Redis
-        redisUtils.set(RedisKeyEnum.MQTT_FISH_WATER_CHANGE_TIME.getKey(), DateUtils.format(new Date()));
+        redisUtils.set(RedisKeyEnum.MQTT_FISH_WATER_CHANGE_TIME.getKey(), DateUtils.format(LocalDateTime.now()));
     }
 
     /**
@@ -237,7 +239,7 @@ public class MqttFishServiceImpl implements MqttFishService {
         if (data == null) {
             return "";
         }
-        long timestamp = data.getCreateTime().getTime() / 1000;
+        long timestamp = LocalDateTimeUtil.toEpochMilli(data.getCreateTime()) / 1000;
 
         // ====================== 带时间戳 + 4个指标  ======================
         return "# HELP fishtank_indoor_temperature 室内温度\n"

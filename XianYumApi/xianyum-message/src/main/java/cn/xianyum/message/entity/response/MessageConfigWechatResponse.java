@@ -2,7 +2,7 @@ package cn.xianyum.message.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 账户配置wechat(message_config_wechat)
@@ -27,7 +27,7 @@ public class MessageConfigWechatResponse extends BaseResponse {
     private String description;
 
     /** 创建时间 */
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 创建人ID */
     private String createUserId;

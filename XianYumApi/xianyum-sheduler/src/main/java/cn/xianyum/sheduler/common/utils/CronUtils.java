@@ -3,6 +3,8 @@ package cn.xianyum.sheduler.common.utils;
 import org.quartz.CronExpression;
 
 import java.text.ParseException;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Date;
 
 /**
@@ -42,12 +44,16 @@ public class CronUtils {
      * 返回下一个执行时间根据给定的Cron表达式
      *
      * @param cronExpression Cron表达式
-     * @return Date 下次Cron表达式执行时间
+     * @return LocalDateTime 下次Cron表达式执行时间
      */
-    public static Date getNextExecution(String cronExpression) {
+    public static LocalDateTime getNextExecution(String cronExpression) {
         try {
             CronExpression cron = new CronExpression(cronExpression);
-            return cron.getNextValidTimeAfter(new Date(System.currentTimeMillis()));
+            Date nextValidTime = cron.getNextValidTimeAfter(new Date(System.currentTimeMillis()));
+            if (null == nextValidTime) {
+                return null;
+            }
+            return nextValidTime.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
         }
         catch (ParseException e) {
             throw new IllegalArgumentException(e.getMessage());

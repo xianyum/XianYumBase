@@ -1,7 +1,7 @@
 package cn.xianyum.extension.entity.request;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDateTime;
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
 
@@ -59,6 +59,6 @@ public class GoldPriceRequest extends BaseRequest {
     /**
      * 更新时间
      */
-    private Date time;
+    private LocalDateTime time;
 
 }

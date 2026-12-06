@@ -3,7 +3,7 @@ package cn.xianyum.framwork.aspectj;
 import cn.dev33.satoken.apikey.template.SaApiKeyUtil;
 import cn.dev33.satoken.context.SaHolder;
 import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.utils.RedisUtils;
@@ -14,7 +14,7 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * API Key 切面
@@ -67,7 +67,7 @@ public class ApiKeyAspect {
      * 记录 API Key 当日请求量
      */
     private void recordRequestCount(String apiKey) {
-        String statKey = RedisKeyEnum.API_KEY_DAY_STAT.formatKey(DateUtil.format(new Date(), DatePattern.PURE_DATE_FORMAT));
+        String statKey = RedisKeyEnum.API_KEY_DAY_STAT.formatKey(LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATE_PATTERN));
         double count = redisUtils.hIncr(statKey, apiKey, 1);
         if (count == 1) {
             redisUtils.expire(statKey, REQUEST_COUNT_EXPIRE_SECONDS);

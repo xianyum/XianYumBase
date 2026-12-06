@@ -8,7 +8,7 @@ import com.alibaba.excel.annotation.write.style.HeadRowHeight;
 import com.alibaba.excel.annotation.write.style.HeadStyle;
 import com.alibaba.excel.enums.poi.HorizontalAlignmentEnum;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author zhangwei
@@ -64,12 +64,12 @@ public class ExportProgramEntity {
     /** 预计完成时间 */
     @ExcelProperty(value = "预计完成时间")
     @ColumnWidth(20)
-    private Date expectTime;
+    private LocalDateTime expectTime;
 
     /** 最终完成时间 */
     @ExcelProperty("最终完成时间")
     @ColumnWidth(20)
-    private Date completionTime;
+    private LocalDateTime completionTime;
 
     /** 创建人名称 */
     @ExcelProperty("创建人名称")
@@ -79,7 +79,7 @@ public class ExportProgramEntity {
     /** 创建时间 */
     @ExcelProperty("创建时间")
     @ColumnWidth(20)
-    private Date createTime;
+    private LocalDateTime createTime;
 
     @ExcelProperty("更新人名称")
     @ColumnWidth(16)
@@ -87,7 +87,7 @@ public class ExportProgramEntity {
 
     @ExcelProperty("更新时间")
     @ColumnWidth(20)
-    private Date updateTime;
+    private LocalDateTime updateTime;
 
     @ExcelIgnore
     private Integer tmallStatus;

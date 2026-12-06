@@ -4,6 +4,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.data.redis.serializer.SerializationException;
 import org.springframework.stereotype.Component;
 import cn.hutool.core.collection.CollUtil;
 import java.time.Duration;
@@ -101,7 +102,16 @@ public class RedisUtils {
      * @return 值
      */
     public Object get(String key) {
-        return key == null ? null : redisTemplate.opsForValue().get(key);
+        if (key == null) {
+            return null;
+        }
+        try {
+            return redisTemplate.opsForValue().get(key);
+        } catch (SerializationException e) {
+            log.warn("Redis缓存反序列化失败，已删除该缓存并回源, key={}", key);
+            redisTemplate.delete(key);
+            return null;
+        }
     }
 
     /**

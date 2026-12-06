@@ -1,7 +1,7 @@
 package cn.xianyum.system.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.enums.OperTypeEnum;
@@ -22,11 +22,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.Resource;
-import org.joda.time.DateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -73,7 +73,7 @@ public class OperLogServiceImpl implements OperLogService {
 
     @Override
     public List<OperLogResponse> getVisitCountCharts() {
-        Date date = new Date();
+        LocalDateTime date = LocalDateTime.now();
         List<String> dateStrings = DateUtils.minusDate(date, DateUtils.DATE_PATTERN, 15);
         List<OperLogResponse> responses = new ArrayList<>();
         dateStrings.forEach(p -> {
@@ -127,10 +127,10 @@ public class OperLogServiceImpl implements OperLogService {
 
     @Override
     public void push() {
-        DateTime now = DateTime.now();
-        String nowDay = now.toString("yyyy-MM-dd");
-        String oneDay = now.minusDays(1).toString("yyyy-MM-dd");
-        String twoDay = now.minusDays(2).toString("yyyy-MM-dd");
+        LocalDateTime now = LocalDateTime.now();
+        String nowDay = LocalDateTimeUtil.format(now, "yyyy-MM-dd");
+        String oneDay = LocalDateTimeUtil.format(now.minusDays(1), "yyyy-MM-dd");
+        String twoDay = LocalDateTimeUtil.format(now.minusDays(2), "yyyy-MM-dd");
 
         OperLogRequest logRequest = new OperLogRequest();
         logRequest.setQueryTime(nowDay);
@@ -150,7 +150,7 @@ public class OperLogServiceImpl implements OperLogService {
         content.put("今日实时量：",nowCount);
         content.put("昨日访问量：",oneCount);
         content.put("昨日环比量：",hoopCountStr);
-        content.put("统计时间：",now.toString(DateUtils.DATE_TIME_PATTERN));
+        content.put("统计时间：",LocalDateTimeUtil.format(now, DateUtils.DATE_TIME_PATTERN));
 
         MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
         messageSenderEntity.setTitle("Base-Api接口统计报表推送");
@@ -160,10 +160,10 @@ public class OperLogServiceImpl implements OperLogService {
 
     private void appendTimeRange(LambdaQueryWrapper<OperLogEntity> wrapper, String startTime, String endTime) {
         if (StrUtil.isNotBlank(startTime)) {
-            wrapper.ge(OperLogEntity::getCreateTime, DateUtil.parse(startTime));
+            wrapper.ge(OperLogEntity::getCreateTime, DateUtils.parseFlexible(startTime));
         }
         if (StrUtil.isNotBlank(endTime)) {
-            wrapper.le(OperLogEntity::getCreateTime, DateUtil.parse(endTime));
+            wrapper.le(OperLogEntity::getCreateTime, DateUtils.parseFlexible(endTime));
         }
     }
 }

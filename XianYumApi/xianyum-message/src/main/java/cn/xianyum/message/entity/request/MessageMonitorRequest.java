@@ -2,7 +2,7 @@ package cn.xianyum.message.entity.request;
 
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 消息监控(message_monitor)
@@ -34,6 +34,6 @@ public class MessageMonitorRequest extends BaseRequest {
     private String messageType;
 
     /** 发送时间 */
-    private Date createTime;
+    private LocalDateTime createTime;
 
 }

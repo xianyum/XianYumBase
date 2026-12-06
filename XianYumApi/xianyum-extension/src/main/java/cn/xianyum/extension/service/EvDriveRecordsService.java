@@ -11,7 +11,7 @@ import cn.xianyum.extension.entity.response.EvDriveRecordsSummaryResponse;
 import com.alibaba.fastjson2.JSONObject;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -53,7 +53,7 @@ public interface EvDriveRecordsService {
      * @param driveDate
      * @return
      */
-    EvDriveRecordsResponse selectByDay(Date driveDate);
+    EvDriveRecordsResponse selectByDay(LocalDate driveDate);
 
     /**
      * 获取app汇总数据

@@ -3,6 +3,7 @@ package cn.xianyum.system.service.impl;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.exception.SoException;
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.xianyum.common.utils.UserContextHolder;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.utils.IdGeneratorUtil;
@@ -22,7 +23,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -119,7 +120,7 @@ public class ProgramServiceImpl implements ProgramService {
         giteeCommitEntity.setProgramId(request.getId());
         if("success".equals(request.getTag())){
             bean.setStatus(0);
-            bean.setCompletionTime(new Date());
+            bean.setCompletionTime(LocalDateTime.now());
             giteeCommitEntity.setCommitMessage("["+programEntity.getProgramTitle()+"] 订单已经完成，后期如果有什么事请及时联系。同时也希望您能给介绍同学/朋友过来哦，再次感谢您的信任~");
         }else if("develop".equals(request.getTag())){
             bean.setStatus(2);
@@ -146,7 +147,7 @@ public class ProgramServiceImpl implements ProgramService {
             for(GiteeCommitEntity item : giteeCommitEntities){
                 JSONObject jsonObject = new JSONObject();
                 jsonObject.put("img",systemConstantEntity.getConstantValue());
-                jsonObject.put("time",item.getCreateTime().getTime());
+                jsonObject.put("time", LocalDateTimeUtil.toEpochMilli(item.getCreateTime()));
                 jsonObject.put("content",item.getCommitMessage());
                 list.add(jsonObject);
             }

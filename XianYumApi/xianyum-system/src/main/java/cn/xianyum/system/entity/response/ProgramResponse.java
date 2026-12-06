@@ -2,7 +2,7 @@ package cn.xianyum.system.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 程序设计(program)
@@ -28,7 +28,7 @@ public class ProgramResponse extends BaseResponse {
     private String contactPhone;
 
     /** 预计完成时间 */
-    private Date expectTime;
+    private LocalDateTime expectTime;
 
     /** 程序状态(0: 已完成 1：审核中 2 开发中) */
     private Integer status;
@@ -37,7 +37,7 @@ public class ProgramResponse extends BaseResponse {
     private Integer tmallStatus;
 
     /** 最终完成时间 */
-    private Date completionTime;
+    private LocalDateTime completionTime;
 
     /** 订单类型 0：系统 1：系统+论文 2：论文 */
     private Integer type;

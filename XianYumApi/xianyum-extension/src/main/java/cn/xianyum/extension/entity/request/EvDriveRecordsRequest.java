@@ -1,7 +1,7 @@
 package cn.xianyum.extension.entity.request;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 import cn.xianyum.common.entity.base.BaseRequest;
@@ -25,7 +25,7 @@ public class EvDriveRecordsRequest extends BaseRequest {
     /**
      * 驾驶日期
      */
-    private Date driveDate;
+    private LocalDate driveDate;
 
     /**
      * 行驶公里数(单位km)

@@ -2,7 +2,7 @@ package cn.xianyum.message.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -29,10 +29,10 @@ public class MessageSendConfigResponse extends BaseResponse {
 
 
     /** 限制发送开始时间（期间内不能发送消息） */
-    private Date limitSendStartTime;
+    private LocalDateTime limitSendStartTime;
 
     /** 限制发送结束时间（期间内不能发送消息） */
-    private Date limitSendEndTime;
+    private LocalDateTime limitSendEndTime;
 
     /** 发送详情关系 */
     private List<MessageSendRelationResponse> messageSendRelationResponses;

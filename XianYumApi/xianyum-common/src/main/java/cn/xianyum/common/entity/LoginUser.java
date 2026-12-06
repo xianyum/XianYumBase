@@ -2,7 +2,7 @@ package cn.xianyum.common.entity;
 
 import cn.xianyum.common.enums.DataScopeEnum;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 /***
@@ -55,7 +55,7 @@ public class LoginUser {
     /**
      * 创建时间
      */
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /**
      * 删除标记
@@ -80,7 +80,7 @@ public class LoginUser {
     /**
      * 登录时间
      */
-    private Date loginTime;
+    private LocalDateTime loginTime;
 
     /**
      * 登录IP地址

@@ -2,7 +2,7 @@ package cn.xianyum.system.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 在线用户实体
@@ -26,7 +26,7 @@ public class UserOnlineResponse extends BaseResponse {
     /**
      * 登录时间
      */
-    private Date loginTime;
+    private LocalDateTime loginTime;
 
     /**
      * 登录IP地址

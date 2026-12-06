@@ -31,10 +31,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.netty.channel.Channel;
 import lombok.extern.slf4j.Slf4j;
-import org.joda.time.DateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -166,7 +166,7 @@ public class ProxyServiceImpl implements ProxyService {
 	public void onlineNotify(String clientKey) {
 		ProxyEntity proxyEntity = proxyMapper.selectById(clientKey);
 		if(proxyEntity != null){
-			DateTime now = new DateTime();
+			LocalDateTime now = LocalDateTime.now();
 			ProxyEntity updateBean = new ProxyEntity();
 			updateBean.setId(clientKey);
 			updateBean.setLoginCount(proxyEntity.getLoginCount()+1);
@@ -184,7 +184,7 @@ public class ProxyServiceImpl implements ProxyService {
 			}
 			content.put("服务器节点：",IPUtils.getHostName());
 			content.put("登录次数：",proxyEntity.getLoginCount()+1);
-			content.put("登录时间：",now.toString(DateUtils.DATE_TIME_PATTERN));
+			content.put("登录时间：",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
 			MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
 			messageSenderEntity.setTitle("xianyu客户端上线通知");
 			messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
@@ -208,17 +208,17 @@ public class ProxyServiceImpl implements ProxyService {
 		if(proxyEntity != null){
 
 			ProxyLogEntity proxyLogEntity = proxyLogService.getLatestProxyLog(clientKey);
-			DateTime now = new DateTime();
+			LocalDateTime now = LocalDateTime.now();
 			Map<String,Object> content = new LinkedHashMap<>();
 			content.put("客户端名称：",proxyEntity.getName());
 			// onlineTime如果不为空，说明有可能获取的不是最新的一条数据，可能客户端登录的时候未上报登录数据
 			if(Objects.nonNull(proxyLogEntity.getId()) && StrUtil.isEmpty(proxyLogEntity.getOnlineTime())){
-				String onlineTime = DateUtils.getDatePoor(now.toDate(), proxyLogEntity.getCreateTime());
+				String onlineTime = DateUtils.getDatePoor(now, proxyLogEntity.getCreateTime());
 				content.put("在线时长：",onlineTime);
 				proxyLogEntity.setOnlineTime(onlineTime);
 				proxyLogService.update(proxyLogEntity);
 			}
-			content.put("下线时间：",now.toString(DateUtils.DATE_TIME_PATTERN));
+			content.put("下线时间：",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
 			MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
 			messageSenderEntity.setTitle("xianyu客户端下线通知");
 			messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
@@ -283,7 +283,7 @@ public class ProxyServiceImpl implements ProxyService {
 		if(null != proxyLogEntity.getCreateTime()){
 			context.setVariable("loginTime", DateUtils.format(proxyLogEntity.getCreateTime(),DateUtils.DATE_TIME_PATTERN));
 		}else{
-			context.setVariable("loginTime", DateTime.now().toString(DateUtils.DATE_TIME_PATTERN));
+			context.setVariable("loginTime", DateUtils.format(LocalDateTime.now(),DateUtils.DATE_TIME_PATTERN));
 		}
 
 

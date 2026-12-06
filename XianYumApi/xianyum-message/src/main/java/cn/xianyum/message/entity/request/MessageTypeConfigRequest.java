@@ -2,7 +2,7 @@ package cn.xianyum.message.entity.request;
 
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 消息类型配置表(message_type_config)
@@ -24,7 +24,7 @@ public class MessageTypeConfigRequest extends BaseRequest {
     private Integer sendCount;
 
     /** 创建时间 */
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 创建人ID */
     private String createUserId;

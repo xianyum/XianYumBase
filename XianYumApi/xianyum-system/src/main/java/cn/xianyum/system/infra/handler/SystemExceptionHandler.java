@@ -4,6 +4,7 @@ import cn.dev33.satoken.apikey.error.SaApiKeyErrorCode;
 import cn.dev33.satoken.apikey.exception.ApiKeyException;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.xianyum.common.constant.Constants;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.Results;
@@ -12,7 +13,6 @@ import cn.xianyum.message.entity.po.MessageSenderEntity;
 import cn.xianyum.message.enums.MessageCodeEnums;
 import cn.xianyum.message.infra.sender.MessageSender;
 import cn.xianyum.message.infra.utils.MessageUtils;
-import org.joda.time.DateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -144,7 +145,7 @@ public class SystemExceptionHandler {
         Map<String,Object> exceptionPositionMap = new LinkedHashMap<>();
         exceptionPositionMap.put("异常原因：",exceptionMessage);
         exceptionPositionMap.put("异常类：",exceptionType);
-        exceptionPositionMap.put("发生时间：", DateTime.now().toString(DateUtils.DATE_TIME_PATTERN));
+        exceptionPositionMap.put("发生时间：", LocalDateTimeUtil.format(LocalDateTime.now(), DateUtils.DATE_TIME_PATTERN));
         StackTraceElement[] stackTrace = e.getStackTrace();
         for(int i = 0;i<stackTrace.length;i++){
             if(i < 3){

@@ -3,7 +3,6 @@ package cn.xianyum.system.infra.event;
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import cn.dev33.satoken.stp.SaTokenInfo;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.LoginUser;
 import cn.xianyum.common.enums.LoginEventStatusEnum;
@@ -64,7 +63,7 @@ public class UserOnlineLogEventListener {
                 entity.setOs(loginUser.getOs());
                 entity.setLoginType(loginUser.getLoginType());
                 entity.setLoginTime(loginUser.getLoginTime());
-                entity.setExpireTime(DateUtil.date(loginUser.getLoginTime().getTime() + tokenInfo.getTokenTimeout() * 1000));
+                entity.setExpireTime(loginUser.getLoginTime().plusSeconds(tokenInfo.getTokenTimeout()));
                 userOnlineMapper.insert(entity);
             });
         } catch (Exception e) {

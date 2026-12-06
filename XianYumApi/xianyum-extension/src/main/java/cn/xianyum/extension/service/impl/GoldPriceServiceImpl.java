@@ -12,7 +12,6 @@ import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.joda.time.DateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import cn.xianyum.common.entity.base.PageResponse;
@@ -24,6 +23,7 @@ import cn.xianyum.extension.service.GoldPriceService;
 import cn.xianyum.extension.dao.GoldPriceMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -63,9 +63,9 @@ public class GoldPriceServiceImpl implements GoldPriceService {
 	public ReturnT pullGoldPrice(Map<String, String> jobParamsMap, SchedulerTool tool) {
 		// 获取限制时间
 		String limitHour = jobParamsMap.get("limitHour");
-		DateTime dateTime = new DateTime();
-		Integer hourOfDay = dateTime.getHourOfDay();
-		int minuteOfHour = dateTime.getMinuteOfHour();
+		LocalDateTime now = LocalDateTime.now();
+		int hourOfDay = now.getHour();
+		int minuteOfHour = now.getMinute();
 		if(StrUtil.isNotBlank(limitHour)){
 			List<Integer> limitHourList = JSONObject.parseObject(limitHour, new TypeReference<List<Integer>>(){});
 			if(limitHourList.contains(hourOfDay)){
@@ -93,9 +93,9 @@ public class GoldPriceServiceImpl implements GoldPriceService {
 			goldPriceEntity.setChangePercentage(au99g.getChangePercentage());
 			goldPriceEntity.setTotalVol(BigDecimalUtils.formatString(au99g.getTotalVol()));
 			try {
-				goldPriceEntity.setTime(DateUtils.stringToDate(au99g.getTime(),DateUtils.DATE_TIME_PATTERN));
+				goldPriceEntity.setTime(DateUtils.parseDateTime(au99g.getTime(),DateUtils.DATE_TIME_PATTERN));
 			}catch (Exception e){
-				goldPriceEntity.setTime(new Date());
+				goldPriceEntity.setTime(LocalDateTime.now());
 			}
 			if(hourOfDay == 23 && minuteOfHour > 50){
 				goldPriceEntity.setLatestTimeOfDay(YesOrNoEnum.YES.getStatus());

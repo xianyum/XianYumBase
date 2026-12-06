@@ -5,7 +5,7 @@ package cn.xianyum.extension.entity.po.server;
 import cn.xianyum.common.utils.ArithUtils;
 import cn.xianyum.common.utils.DateUtils;
 import java.lang.management.ManagementFactory;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  *  JVM相关信息
@@ -119,7 +119,7 @@ public class Jvm {
      */
     public String getRunTime()
     {
-        return DateUtils.getDatePoor(new Date(), DateUtils.getServerStartDate());
+        return DateUtils.getDatePoor(LocalDateTime.now(), DateUtils.getServerStartDate());
     }
 
     /**

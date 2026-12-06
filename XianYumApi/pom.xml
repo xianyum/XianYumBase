@@ -38,7 +38,6 @@
         <mybatisplus.boot.version>3.5.17</mybatisplus.boot.version>
         <fastjson.version>2.0.65</fastjson.version>
         <okhttp.version>5.5.0</okhttp.version>
-        <joda.time.version>2.12.7</joda.time.version>
         <lombok.version>1.18.48</lombok.version>
         <druid.version>1.2.28</druid.version>
         <easy.excel.version>4.0.3</easy.excel.version>
@@ -160,12 +159,6 @@
                 <groupId>jakarta.servlet</groupId>
                 <artifactId>jakarta.servlet-api</artifactId>
                 <version>${jakarta.version}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>joda-time</groupId>
-                <artifactId>joda-time</artifactId>
-                <version>${joda.time.version}</version>
             </dependency>
 
             <dependency>

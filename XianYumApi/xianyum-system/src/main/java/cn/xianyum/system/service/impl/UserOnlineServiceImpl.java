@@ -17,7 +17,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.util.Arrays;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author zhangwei
@@ -36,7 +36,7 @@ public class UserOnlineServiceImpl implements UserOnlineService {
         userOnlineMapper.deleteExpired();
         LambdaQueryWrapper<UserOnlineEntity> wrapper = Wrappers.<UserOnlineEntity>lambdaQuery()
                 .eq(StrUtil.isNotEmpty(request.getLoginType()), UserOnlineEntity::getLoginType, request.getLoginType())
-                .gt(UserOnlineEntity::getExpireTime, new Date())
+                .gt(UserOnlineEntity::getExpireTime, LocalDateTime.now())
                 .like(StrUtil.isNotEmpty(request.getUsername()), UserOnlineEntity::getUsername, request.getUsername())
                 .orderByDesc(UserOnlineEntity::getId);
         Page<UserOnlineEntity> page = userOnlineMapper.selectPage(new Page<>(request.getPageNum(), request.getPageSize()), wrapper);

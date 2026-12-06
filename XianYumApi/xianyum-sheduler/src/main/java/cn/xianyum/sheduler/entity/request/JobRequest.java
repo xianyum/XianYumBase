@@ -2,7 +2,7 @@ package cn.xianyum.sheduler.entity.request;
 
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 定时任务调度表(job)
@@ -28,7 +28,7 @@ public class JobRequest extends BaseRequest {
 
     private String createUserId;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     private String createUserName;
 

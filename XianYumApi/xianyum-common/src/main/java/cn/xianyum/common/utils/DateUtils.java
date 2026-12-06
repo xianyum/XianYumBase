@@ -1,18 +1,20 @@
 package cn.xianyum.common.utils;
 
+import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
-import org.joda.time.DateTime;
-import org.joda.time.DateTimeZone;
-import org.joda.time.LocalDate;
-import org.joda.time.format.DateTimeFormat;
-import org.joda.time.format.DateTimeFormatter;
-import java.lang.management.ManagementFactory;
-import java.text.SimpleDateFormat;
-import java.time.*;
-import java.util.*;
 
+import java.lang.management.ManagementFactory;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
+ * 时间工具类
+ * 统一使用 java.time 与 Hutool LocalDateTimeUtil，禁止在业务代码中直接使用 SimpleDateFormat
+ *
  * @author zhangwei
  * @date 2019/1/31 14:03
  */
@@ -37,99 +39,150 @@ public class DateUtils {
     public final static String YYYY_MM_DD_HH = "yyyy-MM-dd HH";
 
     /**
-     * 日期格式化 日期格式为：yyyy-MM-dd
-     * @param date  日期
-     * @return  返回yyyy-MM-dd格式日期
+     * 日期格式化 日期格式为：yyyy-MM-dd HH:mm:ss
+     *
+     * @param date 日期
+     * @return 返回yyyy-MM-dd HH:mm:ss格式日期
      */
-    public static String format(Date date) {
+    public static String format(LocalDateTime date) {
         return format(date, DATE_TIME_PATTERN);
     }
 
     /**
-     * 日期格式化 日期格式为：yyyy-MM-dd
-     * @param date  日期
-     * @param pattern  格式，如：DateUtils.DATE_TIME_PATTERN
-     * @return  返回yyyy-MM-dd格式日期
+     * 日期格式化
+     *
+     * @param date    日期
+     * @param pattern 格式，如：DateUtils.DATE_TIME_PATTERN
+     * @return 返回指定格式日期
      */
-    public static String format(Date date, String pattern) {
-        if(date != null){
-            SimpleDateFormat df = new SimpleDateFormat(pattern);
-            return df.format(date);
-        }
-        return null;
-    }
-
-    /**
-     * 字符串转换成日期
-     * @param strDate 日期字符串
-     * @param pattern 日期的格式，如：DateUtils.DATE_TIME_PATTERN
-     */
-    public static Date stringToDate(String strDate, String pattern) {
-        if (StrUtil.isBlank(strDate)){
+    public static String format(LocalDateTime date, String pattern) {
+        if (date == null) {
             return null;
         }
+        return LocalDateTimeUtil.format(date, pattern);
+    }
 
-        DateTimeFormatter fmt = DateTimeFormat.forPattern(pattern);
-        return fmt.parseLocalDateTime(strDate).toDate();
+    /**
+     * 日期格式化（仅日期）
+     */
+    public static String format(LocalDate date, String pattern) {
+        if (date == null) {
+            return null;
+        }
+        return LocalDateTimeUtil.format(date, pattern);
+    }
+
+    /**
+     * 字符串转换成日期时间
+     *
+     * @param strDate 日期字符串
+     * @param pattern 日期的格式，如：DateUtils.DATE_TIME_PATTERN
+     */
+    public static LocalDateTime parseDateTime(String strDate, String pattern) {
+        if (StrUtil.isBlank(strDate)) {
+            return null;
+        }
+        return LocalDateTimeUtil.parse(strDate.trim(), pattern);
+    }
+
+    /**
+     * 字符串转换成日期时间，默认 yyyy-MM-dd HH:mm:ss
+     */
+    public static LocalDateTime parseDateTime(String strDate) {
+        return parseDateTime(strDate, DATE_TIME_PATTERN);
     }
 
     /**
      * 字符串转换成日期
-     * @param strDate 日期字符串
-     * @param pattern 日期的格式，如：DateUtils.DATE_TIME_PATTERN
      */
-    public static Date stringToDate(String strDate) {
-        return stringToDate(strDate,DATE_TIME_PATTERN);
+    public static LocalDate parseDate(String strDate) {
+        return parseDate(strDate, DATE_PATTERN);
     }
+
+    /**
+     * 字符串转换成日期
+     */
+    public static LocalDate parseDate(String strDate, String pattern) {
+        if (StrUtil.isBlank(strDate)) {
+            return null;
+        }
+        return LocalDateTimeUtil.parseDate(strDate.trim(), pattern);
+    }
+
+    /**
+     * 通用时间解析：兼容 yyyy-MM-dd HH:mm:ss、ISO-8601（含时区偏移）、毫秒/秒时间戳
+     */
+    public static LocalDateTime parseFlexible(String strDate) {
+        if (StrUtil.isBlank(strDate)) {
+            return null;
+        }
+        String value = strDate.trim();
+        if (value.matches("\\d{13}")) {
+            return LocalDateTimeUtil.of(Long.parseLong(value));
+        }
+        if (value.matches("\\d{10}")) {
+            return LocalDateTime.ofInstant(Instant.ofEpochSecond(Long.parseLong(value)), ZoneId.systemDefault());
+        }
+        try {
+            return OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        } catch (Exception ignored) {
+            // 继续尝试其他格式
+        }
+        try {
+            return LocalDateTimeUtil.parse(value);
+        } catch (Exception ignored) {
+            // 继续尝试其他格式
+        }
+        try {
+            return DateUtil.parse(value).toLocalDateTime();
+        } catch (Exception ignored) {
+            // 继续尝试其他格式
+        }
+        throw new IllegalArgumentException("无法解析时间字符串：" + strDate);
+    }
+
     /**
      * 根据周数，获取开始日期、结束日期
-     * @param week  周期  0本周，-1上周，-2上上周，1下周，2下下周
-     * @return  返回date[0]开始日期、date[1]结束日期
+     *
+     * @param week 周期  0本周，-1上周，-2上上周，1下周，2下下周
+     * @return 返回date[0]开始日期、date[1]结束日期
      */
-    public static Date[] getWeekStartAndEnd(int week) {
-        DateTime dateTime = new DateTime();
-        LocalDate date = new LocalDate(dateTime.plusWeeks(week));
-
-        date = date.dayOfWeek().withMinimumValue();
-        Date beginDate = date.toDate();
-        Date endDate = date.plusDays(6).toDate();
-        return new Date[]{beginDate, endDate};
+    public static LocalDate[] getWeekStartAndEnd(int week) {
+        LocalDate monday = LocalDate.now().plusWeeks(week).with(DayOfWeek.MONDAY);
+        return new LocalDate[]{monday, monday.plusDays(6)};
     }
 
     /**
      * 对日期的【秒】进行加/减
      *
-     * @param date 日期
+     * @param date    日期
      * @param seconds 秒数，负数为减
      * @return 加/减几秒后的日期
      */
-    public static Date addDateSeconds(Date date, int seconds) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusSeconds(seconds).toDate();
+    public static LocalDateTime addDateSeconds(LocalDateTime date, int seconds) {
+        return LocalDateTimeUtil.offset(date, seconds, ChronoUnit.SECONDS);
     }
 
     /**
      * 对日期的【分钟】进行加/减
      *
-     * @param date 日期
+     * @param date    日期
      * @param minutes 分钟数，负数为减
      * @return 加/减几分钟后的日期
      */
-    public static Date addDateMinutes(Date date, int minutes) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusMinutes(minutes).toDate();
+    public static LocalDateTime addDateMinutes(LocalDateTime date, int minutes) {
+        return LocalDateTimeUtil.offset(date, minutes, ChronoUnit.MINUTES);
     }
 
     /**
      * 对日期的【小时】进行加/减
      *
-     * @param date 日期
+     * @param date  日期
      * @param hours 小时数，负数为减
      * @return 加/减几小时后的日期
      */
-    public static Date addDateHours(Date date, int hours) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusHours(hours).toDate();
+    public static LocalDateTime addDateHours(LocalDateTime date, int hours) {
+        return LocalDateTimeUtil.offset(date, hours, ChronoUnit.HOURS);
     }
 
     /**
@@ -139,72 +192,70 @@ public class DateUtils {
      * @param days 天数，负数为减
      * @return 加/减几天后的日期
      */
-    public static Date addDateDays(Date date, int days) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusDays(days).toDate();
+    public static LocalDateTime addDateDays(LocalDateTime date, int days) {
+        return LocalDateTimeUtil.offset(date, days, ChronoUnit.DAYS);
     }
 
     /**
      * 对日期的【周】进行加/减
      *
-     * @param date 日期
+     * @param date  日期
      * @param weeks 周数，负数为减
      * @return 加/减几周后的日期
      */
-    public static Date addDateWeeks(Date date, int weeks) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusWeeks(weeks).toDate();
+    public static LocalDateTime addDateWeeks(LocalDateTime date, int weeks) {
+        return LocalDateTimeUtil.offset(date, weeks, ChronoUnit.WEEKS);
     }
 
     /**
      * 对日期的【月】进行加/减
      *
-     * @param date 日期
+     * @param date   日期
      * @param months 月数，负数为减
      * @return 加/减几月后的日期
      */
-    public static Date addDateMonths(Date date, int months) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusMonths(months).toDate();
+    public static LocalDateTime addDateMonths(LocalDateTime date, int months) {
+        return LocalDateTimeUtil.offset(date, months, ChronoUnit.MONTHS);
     }
 
     /**
      * 对日期的【年】进行加/减
      *
-     * @param date 日期
+     * @param date  日期
      * @param years 年数，负数为减
      * @return 加/减几年后的日期
      */
-    public static Date addDateYears(Date date, int years) {
-        DateTime dateTime = new DateTime(date);
-        return dateTime.plusYears(years).toDate();
+    public static LocalDateTime addDateYears(LocalDateTime date, int years) {
+        return LocalDateTimeUtil.offset(date, years, ChronoUnit.YEARS);
     }
+
     /**
      * 获取服务器启动时间
      */
-    public static Date getServerStartDate()
-    {
+    public static LocalDateTime getServerStartDate() {
         long time = ManagementFactory.getRuntimeMXBean().getStartTime();
-        return new Date(time);
+        return LocalDateTimeUtil.of(time);
     }
 
     /**
      * 计算两个时间差
      */
-    public static String getDatePoor(Date endDate, Date nowDate) {
+    public static String getDatePoor(LocalDateTime endDate, LocalDateTime nowDate) {
+        if (endDate == null || nowDate == null) {
+            return null;
+        }
         long nd = 1000 * 24 * 60 * 60;
         long nh = 1000 * 60 * 60;
         long nm = 1000 * 60;
-        // long ns = 1000;
         // 获得两个时间的毫秒时间差异
-        long diff = endDate.getTime() - nowDate.getTime();
+        long diff = LocalDateTimeUtil.toEpochMilli(endDate) - LocalDateTimeUtil.toEpochMilli(nowDate);
         // 计算差多少天
         long day = diff / nd;
         // 计算差多少小时
         long hour = diff % nd / nh;
         // 计算差多少分钟
         long min = diff % nd % nh / nm;
-        // 计算差多少秒//输出结果
+        // 计算差多少秒
         // long sec = diff % nd % nh % nm / ns;
         return day + "天" + hour + "小时" + min + "分钟";
     }
@@ -258,154 +309,96 @@ public class DateUtils {
 
     /**
      * 获取过去的时间字符串
-     * @param date
-     * @param pattern
-     * @param day
-     * @return
+     *
+     * @param date    日期
+     * @param pattern 格式
+     * @param day     过去天数
      */
-    public static List<String> minusDate(Date date, String pattern, int day) {
+    public static List<String> minusDate(LocalDateTime date, String pattern, int day) {
         List<String> dateStrs = new ArrayList<>();
-        DateTime dateTime = new DateTime(date);
-        for(int i = 1 ;i <= day;i++){
-            DateTime minusDateTime = dateTime.minusDays(i);
-            dateStrs.add(minusDateTime.toString(pattern));
+        for (int i = 1; i <= day; i++) {
+            dateStrs.add(format(date.minusDays(i), pattern));
         }
         return dateStrs;
     }
 
     /**
      * 判断当前时间是否在两个时间之内（以HH:mm:ss为准）
-     * @param limitSendStartTime
-     * @param limitSendEndTime
-     * @return
      */
-    public static boolean checkNowBetweenTime(Date limitSendStartTime, Date limitSendEndTime) {
-        Date nowTime = new Date();
-        Date nowDate = DateUtils.stringToDate(DateUtils.format(nowTime, TIME_PATTERN), TIME_PATTERN);
-        Date startDate = DateUtils.stringToDate(DateUtils.format(limitSendStartTime, TIME_PATTERN), TIME_PATTERN);
-        Date endDate = DateUtils.stringToDate(DateUtils.format(limitSendEndTime, TIME_PATTERN), TIME_PATTERN);
-        // startDate<nowDate<endDate
-        if(startDate.before(nowDate) && endDate.after(nowDate)){
-            return true;
+    public static boolean checkNowBetweenTime(LocalDateTime limitSendStartTime, LocalDateTime limitSendEndTime) {
+        if (limitSendStartTime == null || limitSendEndTime == null) {
+            return false;
         }
-        return false;
+        LocalTime nowTime = LocalTime.now();
+        return nowTime.isAfter(limitSendStartTime.toLocalTime()) && nowTime.isBefore(limitSendEndTime.toLocalTime());
     }
 
     /**
      * 判断是否周末
-     * @return
      */
-    public static boolean isWeek(){
-        DateTime dateTime = new DateTime();
-        int dayOfWeek = dateTime.getDayOfWeek();
-        // 判断是否为周末
-        return  (dayOfWeek == 6 || dayOfWeek == 7);
+    public static boolean isWeek() {
+        DayOfWeek dayOfWeek = LocalDate.now().getDayOfWeek();
+        return dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY;
     }
+
     /**
      * 获取本月的开始时间（第一天的 00:00:00）
-     * @return Date 本月开始时间
      */
-    public static Date getMonthStartTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .dayOfMonth().withMinimumValue()  // 设置为当月第一天
-                .hourOfDay().withMinimumValue()   // 小时: 0
-                .minuteOfHour().withMinimumValue() // 分钟: 0
-                .secondOfMinute().withMinimumValue() // 秒: 0
-                .millisOfSecond().withMinimumValue() // 毫秒: 0
-                .toDate();
+    public static LocalDateTime getMonthStartTime() {
+        return LocalDateTimeUtil.beginOfDay(LocalDateTime.now().withDayOfMonth(1));
     }
 
     /**
      * 获取本月的结束时间（最后一天的 23:59:59）
-     * @return Date 本月结束时间
      */
-    public static Date getMonthEndTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .dayOfMonth().withMaximumValue()  // 设置为当月最后一天
-                .hourOfDay().withMaximumValue()   // 小时: 23
-                .minuteOfHour().withMaximumValue() // 分钟: 59
-                .secondOfMinute().withMaximumValue() // 秒: 59
-                .millisOfSecond().withMaximumValue() // 毫秒: 999
-                .toDate();
+    public static LocalDateTime getMonthEndTime() {
+        LocalDateTime now = LocalDateTime.now();
+        return LocalDateTimeUtil.endOfDay(now.withDayOfMonth(now.toLocalDate().lengthOfMonth()));
     }
 
     /**
-     * 获取上个月的开始时间：上个月1号 00:00:00.000
-     * @return Date 类型
+     * 获取上个月的开始时间：上个月1号 00:00:00
      */
-    public static Date getLastMonthStartTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .dayOfMonth().setCopy(1)          // 先设置为当月1号
-                .minusMonths(1)                  // 减去1个月 → 上个月1号
-                .hourOfDay().setCopy(0)          // 小时：00
-                .minuteOfHour().setCopy(0)       // 分钟：00
-                .secondOfMinute().setCopy(0)     // 秒：00
-                .millisOfSecond().setCopy(0)     // 毫秒：000
-                .toDate();
+    public static LocalDateTime getLastMonthStartTime() {
+        LocalDateTime lastMonth = LocalDateTime.now().minusMonths(1);
+        return LocalDateTimeUtil.beginOfDay(lastMonth.withDayOfMonth(1));
     }
 
     /**
-     * 获取上个月的结束时间：上个月最后1天 23:59:59.999
-     * @return Date 类型
+     * 获取上个月的结束时间：上个月最后1天 23:59:59
      */
-    public static Date getLastMonthEndTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .dayOfMonth().setCopy(1)          // 先设置为当月1号
-                .minusMonths(1)                  // 减去1个月 → 上个月1号
-                .dayOfMonth().withMaximumValue() // 上个月最后1天
-                .hourOfDay().withMaximumValue()  // 小时：23
-                .minuteOfHour().withMaximumValue() // 分钟：59
-                .secondOfMinute().withMaximumValue() // 秒：59
-                .millisOfSecond().withMaximumValue() // 毫秒：999
-                .toDate();
+    public static LocalDateTime getLastMonthEndTime() {
+        LocalDateTime lastMonth = LocalDateTime.now().minusMonths(1);
+        return LocalDateTimeUtil.endOfDay(lastMonth.withDayOfMonth(lastMonth.toLocalDate().lengthOfMonth()));
     }
 
     /**
      * 获取近一年的开始日期（当前日期往前推12个月的日期，时间为00:00:00）
-     * @return Date 近一年开始日期
      */
-    public static Date getLastYearStartTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .minusYears(1)                      // 往前推12个月
-                .withTimeAtStartOfDay()             // 设置时间为00:00:00
-                .toDate();
+    public static LocalDateTime getLastYearStartTime() {
+        return LocalDateTimeUtil.beginOfDay(LocalDateTime.now().minusYears(1));
     }
 
     /**
      * 获取近一年的结束日期（当前日期，时间为23:59:59）
-     * @return Date 近一年结束日期
      */
-    public static Date getLastYearEndTime() {
-        return new DateTime(DateTimeZone.getDefault())
-                .withHourOfDay(23)                  // 小时设置为23
-                .withMinuteOfHour(59)               // 分钟设置为59
-                .withSecondOfMinute(59)             // 秒设置为59
-                .withMillisOfSecond(999)            // 毫秒设置为999
-                .toDate();
+    public static LocalDateTime getLastYearEndTime() {
+        return LocalDateTimeUtil.endOfDay(LocalDateTime.now());
     }
 
     /**
      * 获取近24小时的时间列表（格式：yyyy-MM-dd HH）
+     *
      * @return 按时间升序排列的列表（23小时前 → 当前小时）
      */
     public static List<String> getLast24Hours() {
-        // 获取当前时间（精确到小时，分/秒/毫秒置0）
-        DateTime now = new DateTime()
-                .withMinuteOfHour(0)    // 分钟置0
-                .withSecondOfMinute(0)  // 秒置0
-                .withMillisOfSecond(0); // 毫秒置0
-
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS);
         List<String> timeList = new ArrayList<>();
-
-        // 循环生成近24小时的每一小时
-        for (int hourDelta = 0; hourDelta < 24; hourDelta++) {
-            // Joda Time 往前推 hourDelta 小时（核心API）
-            DateTime targetTime = now.minusHours(hourDelta);
-            timeList.add(format(targetTime.toDate(), YYYY_MM_DD_HH));
+        for (int hourDelta = 23; hourDelta >= 0; hourDelta--) {
+            timeList.add(format(now.minusHours(hourDelta), YYYY_MM_DD_HH));
         }
         return timeList;
     }
-
 
     /**
      * utc秒 → 北京时间 LocalDateTime
@@ -414,8 +407,7 @@ public class DateUtils {
         if (utcSecond == null) {
             return null;
         }
-        Instant instant = Instant.ofEpochSecond(utcSecond);
-        return instant.atZone(ZoneId.of("Asia/Shanghai")).toLocalDateTime();
+        return LocalDateTime.ofInstant(Instant.ofEpochSecond(utcSecond), ZoneId.of("Asia/Shanghai"));
     }
 
     /**
@@ -425,11 +417,11 @@ public class DateUtils {
      * @param expireTime 过期时间点（null 表示永不过期）
      * @return 可读的剩余时长字符串
      */
-    public static String formatExpire(Date expireTime) {
+    public static String formatExpire(LocalDateTime expireTime) {
         if (expireTime == null) {
             return "永久";
         }
-        long diffMs = expireTime.getTime() - System.currentTimeMillis();
+        long diffMs = LocalDateTimeUtil.toEpochMilli(expireTime) - System.currentTimeMillis();
         if (diffMs <= 0) {
             return "已过期";
         }

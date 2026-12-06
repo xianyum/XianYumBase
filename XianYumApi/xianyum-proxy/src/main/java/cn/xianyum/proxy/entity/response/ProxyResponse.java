@@ -2,7 +2,7 @@ package cn.xianyum.proxy.entity.response;
 
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 客户端管理(proxy)
@@ -18,7 +18,7 @@ public class ProxyResponse extends BaseResponse {
     private String name;
 
     /** 创建时间 */
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 登录次数 */
     private Integer loginCount;

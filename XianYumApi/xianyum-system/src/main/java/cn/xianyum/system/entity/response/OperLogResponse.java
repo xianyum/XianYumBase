@@ -3,7 +3,7 @@ package cn.xianyum.system.entity.response;
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 操作日志响应
@@ -45,7 +45,7 @@ public class OperLogResponse extends BaseResponse {
 
     private Integer status;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     private Long visitCount;
 

@@ -4,7 +4,6 @@ import cloud.tianai.captcha.application.ImageCaptchaApplication;
 import cloud.tianai.captcha.spring.plugins.secondary.SecondaryVerificationApplication;
 import cn.dev33.satoken.stp.SaTokenInfo;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.xianyum.common.entity.LoginUser;
 import cn.xianyum.common.enums.*;
@@ -26,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Objects;
 
@@ -54,7 +54,7 @@ public class UserTokenServiceImpl implements UserTokenService {
         loginUser.setLoginLocation(IPUtils.getIpInfo(ip));
         loginUser.setBrowser(userAgent.getBrowser().getName());
         loginUser.setOs(userAgent.getOperatingSystem().getName());
-        loginUser.setLoginTime(DateUtil.date());
+        loginUser.setLoginTime(LocalDateTime.now());
     }
 
     @Override

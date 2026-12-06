@@ -3,7 +3,7 @@ package cn.xianyum.system.infra.task;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.xianyum.common.annotation.JobHandler;
 import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.enums.ReturnT;
@@ -13,6 +13,7 @@ import cn.xianyum.common.utils.SchedulerTool;
 import cn.xianyum.system.dao.ApiKeyMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -34,7 +35,7 @@ public class ApiKeyStatFlushTask implements IJobHandler {
 
     @Override
     public ReturnT execute(Map<String, String> jobMapParams, SchedulerTool tool) throws Exception {
-        String statDate = DateUtil.format(DateUtil.yesterday(), DatePattern.PURE_DATE_FORMAT);
+        String statDate = LocalDateTimeUtil.format(LocalDateTime.now().minusDays(1), DatePattern.PURE_DATE_PATTERN);
         String statKey = RedisKeyEnum.API_KEY_DAY_STAT.formatKey(statDate);
         Map<Object, Object> statMap = redisUtils.hMGet(statKey);
         if (CollUtil.isEmpty(statMap)) {

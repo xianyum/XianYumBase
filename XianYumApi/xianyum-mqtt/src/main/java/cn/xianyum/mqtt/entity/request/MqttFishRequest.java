@@ -1,7 +1,6 @@
 package cn.xianyum.mqtt.entity.request;
 
 import java.math.BigDecimal;
-import java.util.Date;
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
 

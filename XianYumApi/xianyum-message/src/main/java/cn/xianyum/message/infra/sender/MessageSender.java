@@ -13,8 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
@@ -116,8 +116,8 @@ public class MessageSender {
             return true;
         }
         if(null != messageSendConfigResponse.getLimitSendStartTime() && null != messageSendConfigResponse.getLimitSendEndTime()){
-            Date limitSendStartTime = messageSendConfigResponse.getLimitSendStartTime();
-            Date limitSendEndTime = messageSendConfigResponse.getLimitSendEndTime();
+            LocalDateTime limitSendStartTime = messageSendConfigResponse.getLimitSendStartTime();
+            LocalDateTime limitSendEndTime = messageSendConfigResponse.getLimitSendEndTime();
             if(DateUtils.checkNowBetweenTime(limitSendStartTime,limitSendEndTime)){
                 return true;
             }

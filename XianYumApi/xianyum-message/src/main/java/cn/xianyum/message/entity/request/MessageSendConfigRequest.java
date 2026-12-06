@@ -2,7 +2,7 @@ package cn.xianyum.message.entity.request;
 
 import cn.xianyum.common.entity.base.BaseRequest;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 消息发送配置(message_send_config)
@@ -25,7 +25,7 @@ public class MessageSendConfigRequest extends BaseRequest {
     private Integer status;
 
     /** 创建时间 */
-    private Date createTime;
+    private LocalDateTime createTime;
 
     /** 创建人ID */
     private String createUserId;
@@ -34,8 +34,8 @@ public class MessageSendConfigRequest extends BaseRequest {
     private String createUserName;
 
     /** 限制发送开始时间（期间内不能发送消息） */
-    private Date limitSendStartTime;
+    private LocalDateTime limitSendStartTime;
 
     /** 限制发送结束时间（期间内不能发送消息） */
-    private Date limitSendEndTime;
+    private LocalDateTime limitSendEndTime;
 }

@@ -2,7 +2,7 @@ package cn.xianyum.extension.entity.po;
 
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 172号卡通知
@@ -18,5 +18,5 @@ public class HaoKaLotArticleEntity {
 
     private String info;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 }

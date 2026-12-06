@@ -1,7 +1,7 @@
 package cn.xianyum.extension.entity.po;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 import cn.xianyum.common.handler.StringToListTypeHandler;
@@ -33,7 +33,7 @@ public class EvDriveRecordsEntity extends BaseEntity {
     /**
      * 驾驶日期
      */
-    private Date driveDate;
+    private LocalDate driveDate;
 
     /**
      * 行驶公里数(单位km)

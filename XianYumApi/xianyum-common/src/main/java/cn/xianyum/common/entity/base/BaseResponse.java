@@ -1,7 +1,7 @@
 package cn.xianyum.common.entity.base;
 
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 
 /**
@@ -15,13 +15,13 @@ public class BaseResponse {
 
     private String createByName;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     private String updateBy;
 
     private String updateByName;
 
-    private Date updateTime;
+    private LocalDateTime updateTime;
 
     /** 参数签名：防止篡改数据 */
     public String signature;

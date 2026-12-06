@@ -7,7 +7,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.xianyum.common.entity.base.PageResponse;
@@ -31,8 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import java.lang.reflect.Method;
+import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -108,7 +108,7 @@ public class ApiKeyServiceImpl implements ApiKeyService,ApiKeyProvider {
         if (CollUtil.isEmpty(dataList)) {
             return;
         }
-        String statKey = RedisKeyEnum.API_KEY_DAY_STAT.formatKey(DateUtil.format(new Date(), DatePattern.PURE_DATE_FORMAT));
+        String statKey = RedisKeyEnum.API_KEY_DAY_STAT.formatKey(LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATE_PATTERN));
         Map<Object, Object> statMap = redisUtils.hMGet(statKey);
         for (ApiKeyResponse item : dataList) {
             long todayCount = Convert.toLong(statMap.get(item.getApiKey()), 0L);

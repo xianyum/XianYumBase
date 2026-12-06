@@ -32,7 +32,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.File;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -91,7 +91,7 @@ public class FileServiceImpl implements FileService {
     }
 
     private String buildDefaultPath() {
-        return DateUtils.format(new Date(), DateUtils.DATE_PATTERN) + Constants.SLASH;
+        return DateUtils.format(LocalDateTime.now(), DateUtils.DATE_PATTERN) + Constants.SLASH;
     }
 
     private String buildPath(String path) {
@@ -117,20 +117,20 @@ public class FileServiceImpl implements FileService {
 
         if (isCached && redisUtils.hasKey(redisKey)) {
             FileDetailResponse response = JSONObject.parseObject(redisUtils.getString(redisKey), FileDetailResponse.class);
-            response.setExpireTime(new Date().getTime() + redisUtils.getExpire(redisKey) * 1000);
+            response.setExpireTime(System.currentTimeMillis() + redisUtils.getExpire(redisKey) * 1000);
             return response;
         }
         FileInfo fileInfo = fileDetailService.selectFileById(fileId);
         if (Objects.isNull(fileInfo)) {
             return null;
         }
-        String presignedUrl = fileStorageService.generatePresignedUrl(fileInfo, DateUtil.offsetHour(new Date(), 1));
+        String presignedUrl = fileStorageService.generatePresignedUrl(fileInfo, DateUtil.date(LocalDateTime.now().plusHours(1)));
         FileDetailResponse response = BeanUtil.copyProperties(fileInfo, FileDetailResponse.class);
         List<? extends FileStorageProperties.QiniuKodoConfig> qiniuKodo = fileStorageService.getProperties().getQiniuKodo();
         if (StrUtil.isNotBlank(presignedUrl)) {
             String domain = qiniuKodo.get(0).getDomain();
             response.setFileUrl(presignedUrl.replaceAll(domain,customDomain));
-            response.setExpireTime(new Date().getTime() + 3600 * 1000L);
+            response.setExpireTime(System.currentTimeMillis() + 3600 * 1000L);
             redisUtils.setMin(redisKey, JSONObject.toJSONString(response), 60);
         }
         return response;

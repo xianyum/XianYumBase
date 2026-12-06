@@ -4,7 +4,7 @@ import cn.xianyum.common.entity.base.BaseEntity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @author zhangwei
@@ -22,7 +22,7 @@ public class GiteeCommitEntity extends BaseEntity {
 
     private String programId;
 
-    private Date createTime;
+    private LocalDateTime createTime;
 
     private String repositoryName;
 

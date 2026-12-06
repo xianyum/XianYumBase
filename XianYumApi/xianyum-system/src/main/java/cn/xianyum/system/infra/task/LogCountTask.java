@@ -3,12 +3,13 @@ package cn.xianyum.system.infra.task;
 import cn.xianyum.common.annotation.JobHandler;
 import cn.xianyum.common.enums.ReturnT;
 import cn.xianyum.common.handler.IJobHandler;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.SchedulerTool;
 import cn.xianyum.system.service.OperLogService;
 import lombok.extern.slf4j.Slf4j;
-import org.joda.time.DateTime;
 import org.springframework.beans.factory.annotation.Autowired;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -25,8 +26,8 @@ public class LogCountTask implements IJobHandler {
 
     @Override
     public ReturnT execute(Map<String, String> jobMapParams, SchedulerTool tool) throws Exception {
-        DateTime dateTime = DateTime.now().minusDays(1);
-        String s = dateTime.toString(DateUtils.DATE_PATTERN);
+        LocalDateTime dateTime = LocalDateTime.now().minusDays(1);
+        String s = LocalDateTimeUtil.format(dateTime, DateUtils.DATE_PATTERN);
         this.operLogService.getLogCountWithCache(s);
         return ReturnT.SUCCESS;
     }

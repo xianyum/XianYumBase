@@ -1,7 +1,7 @@
 package cn.xianyum.message.entity.request;
 
 import lombok.Data;
-import java.util.Date;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -42,9 +42,9 @@ public class GrafanaAlertWebhookRequest {
     @Data
     public static class GrafanaAlerts  {
         /** 告警开始时间 */
-        private Date startsAt;
+        private OffsetDateTime startsAt;
         /** 告警结束时间 */
-        private Date endsAt;
+        private OffsetDateTime endsAt;
         /** Grafana告警规则详情页链接 */
         private String generatorURL;
         /** 告警唯一指纹标识，同一条告警指纹固定，用于区分不同告警 */

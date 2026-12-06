@@ -3,7 +3,7 @@ package cn.xianyum.common.entity.base;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * @Description
@@ -20,7 +20,7 @@ public abstract class BaseEntity {
     private String createBy;
 
     @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
+    private LocalDateTime createTime;
 
     @TableField(fill = FieldFill.INSERT)
     private String createByName;
@@ -29,7 +29,7 @@ public abstract class BaseEntity {
     private String updateBy;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
+    private LocalDateTime updateTime;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private String updateByName;

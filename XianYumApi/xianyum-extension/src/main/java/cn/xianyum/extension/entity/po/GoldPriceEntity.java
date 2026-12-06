@@ -1,7 +1,7 @@
 package cn.xianyum.extension.entity.po;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -64,7 +64,7 @@ public class GoldPriceEntity extends BaseEntity {
     /**
      * 更新时间
      */
-    private Date time;
+    private LocalDateTime time;
 
     /**
      * 一天中最晚的时间

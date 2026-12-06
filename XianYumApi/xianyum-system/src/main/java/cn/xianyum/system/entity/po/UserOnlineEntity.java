@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 在线用户实体
@@ -38,7 +38,7 @@ public class UserOnlineEntity extends BaseEntity {
     /**
      * 登录时间
      */
-    private Date loginTime;
+    private LocalDateTime loginTime;
 
     /**
      * 登录IP地址
@@ -68,5 +68,5 @@ public class UserOnlineEntity extends BaseEntity {
     /**
      * 会话过期时间点
      */
-    private Date expireTime;
+    private LocalDateTime expireTime;
 }

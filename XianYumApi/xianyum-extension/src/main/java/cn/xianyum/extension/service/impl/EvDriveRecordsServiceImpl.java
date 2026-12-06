@@ -1,7 +1,7 @@
 package cn.xianyum.extension.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.CoordinateUtil;
 import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.enums.SystemConstantKeyEnum;
@@ -36,6 +36,8 @@ import cn.xianyum.extension.dao.EvDriveRecordsMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
@@ -193,7 +195,7 @@ public class EvDriveRecordsServiceImpl implements EvDriveRecordsService {
     }
 
     @Override
-    public EvDriveRecordsResponse selectByDay(Date driveDate) {
+    public EvDriveRecordsResponse selectByDay(LocalDate driveDate) {
         LambdaQueryWrapper<EvDriveRecordsEntity> queryWrapper = Wrappers.<EvDriveRecordsEntity>lambdaQuery()
                 .apply("DATE(drive_date) = {0}", DateUtils.format(driveDate, DateUtils.DATE_PATTERN));
         EvDriveRecordsEntity evDriveRecordsEntity = this.evDriveRecordsMapper.selectOne(queryWrapper);
@@ -266,14 +268,14 @@ public class EvDriveRecordsServiceImpl implements EvDriveRecordsService {
                 prompt.append("## 行驶数据\n");
 
                 for (EvDriveRecordsEntity record : records) {
-                    prompt.append("- 日期：").append(DateUtils.format(record.getDriveDate())).append("\n");
+                    prompt.append("- 日期：").append(DateUtils.format(record.getDriveDate(), DateUtils.DATE_PATTERN)).append("\n");
                     prompt.append("- 行驶里程：").append(record.getDistanceKm()).append("公里\n");
                     prompt.append("- 消耗电量：").append(record.getElectricityConsumed()).append("度\n");
                     prompt.append("- 电耗：").append(record.getElectricityPerKm()).append("度/公里\n");
                 }
 
                 prompt.append("## 车辆能耗与行驶行为智能分析要求\n");
-                prompt.append("1. 基础信息展示：报告开头必须按顺序包含 AI模型、分析时间范围、车辆型号、使用地点、充电单价、报告生成时间，格式清晰醒目。其中报告生成时间取："+DateUtils.format(new Date())+",AI模型请你直接在报告里写出你自己的模型名称\n");
+                prompt.append("1. 基础信息展示：报告开头必须按顺序包含 AI模型、分析时间范围、车辆型号、使用地点、充电单价、报告生成时间，格式清晰醒目。其中报告生成时间取："+DateUtils.format(LocalDateTime.now())+",AI模型请你直接在报告里写出你自己的模型名称\n");
                 prompt.append("2. 行驶行为分析：对行驶里程进行趋势分析，区分工作日与节假日的出行特征。\n");
                 prompt.append("3. 电耗数据分析：对电耗数据进行趋势分析，自动识别电耗偏高异常数据并标注可能原因。\n");
                 prompt.append("4. 能效指标计算：精准计算平均电耗，对比正常能效区间，评估车辆当前能耗水平。\n");
@@ -288,7 +290,7 @@ public class EvDriveRecordsServiceImpl implements EvDriveRecordsService {
                 String content = OpenAiUtils.chat(prompt.toString());
                 if(StrUtil.isNotBlank(content)){
                     // 计算当前时间到今天结束的毫秒差,再转成秒
-                    long expireSeconds = (DateUtil.endOfDay(new Date()).getTime() - System.currentTimeMillis()) / 1000;
+                    long expireSeconds = (LocalDateTimeUtil.toEpochMilli(LocalDateTimeUtil.endOfDay(LocalDateTime.now())) - System.currentTimeMillis()) / 1000;
                     redisUtils.set(cacheKey, content, Math.max(expireSeconds, 1));
                 }
             } finally {

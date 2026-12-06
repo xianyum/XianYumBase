@@ -3,7 +3,7 @@ package cn.xianyum.message.entity.po;
 import cn.xianyum.common.entity.base.BaseEntity;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * 消息发送配置(message_send_config)
@@ -28,9 +28,9 @@ public class MessageSendConfigEntity extends BaseEntity {
 
     /** 限制发送开始时间（期间内不能发送消息） */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private Date limitSendStartTime;
+    private LocalDateTime limitSendStartTime;
 
     /** 限制发送结束时间（期间内不能发送消息） */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private Date limitSendEndTime;
+    private LocalDateTime limitSendEndTime;
 }
