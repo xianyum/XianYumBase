@@ -1,44 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="任务名称" prop="jobName">
-        <el-input
-          v-model="queryParams.jobName"
-          placeholder="请输入任务名称"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="JobHandler" prop="jobHandler">
-        <el-input
-          v-model="queryParams.jobHandler"
-          placeholder="请输入JobHandler"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="执行状态" prop="status">
-        <el-select
-          v-model="queryParams.status"
-          placeholder="请选择执行状态"
-          clearable
-          style="width: 200px"
-        >
-          <el-option
-            v-for="item in logStatusList"
-            :key="item.code"
-            :label="item.name"
-            :value="item.code"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -178,15 +148,13 @@
 
 <script>
 import { listJobLog, getJobLog, delJobLog, cleanJobLog } from "@/api/job/jobLog";
-import { Search, Refresh, Delete, View, DocumentCopy, WarningFilled, Document } from "@element-plus/icons-vue";
+import { Delete, View, DocumentCopy, WarningFilled, Document } from "@element-plus/icons-vue";
 
 export default {
   name: "JobLog",
   components: { WarningFilled, Document },
   data() {
     return {
-      Search,
-      Refresh,
       Delete,
       View,
       DocumentCopy,
@@ -237,6 +205,25 @@ export default {
     this.queryParams.jobHandler = routeParams.jobHandler || routeQuery.jobHandler;
     this.getList();
   },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称', width: 200 },
+        { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler', width: 200 },
+        {
+          prop: 'status',
+          label: '执行状态',
+          type: 'select',
+          placeholder: '请选择执行状态',
+          width: 200,
+          options: this.logStatusList,
+          labelKey: 'name',
+          valueKey: 'code'
+        }
+      ]
+    }
+  },
   methods: {
     /** 查询调度日志列表 */
     getList() {
@@ -257,7 +244,6 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.queryParams.jobId = undefined;
       this.queryParams.jobName = undefined;
       this.queryParams.jobHandler = undefined;

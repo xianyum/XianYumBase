@@ -1,36 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="客户端名称" prop="proxyName">
-        <el-input
-          v-model="queryParams.proxyName"
-          placeholder="请输入客户端秘钥"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="客户端秘钥" prop="proxyId">
-        <el-input
-          v-model="queryParams.proxyId"
-          placeholder="请输入客户端秘钥"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="公网端口" prop="inetPort">
-        <el-input
-          v-model="queryParams.inetPort"
-          placeholder="请输入公网端口  "
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -155,14 +133,12 @@
 <script>
 import { listDetails, getDetails, delDetails, addDetails, updateDetails } from "@/api/xianyu/proxyDetails";
 import { flushProxy ,getAllProxyList} from "@/api/xianyu/proxy";
-import { Search, Refresh, Plus, Edit, Delete, Position } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Position } from '@element-plus/icons-vue'
 
 export default {
   name: "Details",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -209,6 +185,15 @@ export default {
         ]
       }
     };
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'proxyName', label: '客户端名称', placeholder: '请输入客户端秘钥' },
+        { prop: 'proxyId', label: '客户端秘钥', placeholder: '请输入客户端秘钥' },
+        { prop: 'inetPort', label: '公网端口', placeholder: '请输入公网端口  ' }
+      ]
+    }
   },
   created() {
     this.queryParams.proxyId = this.$route.params.proxyId
@@ -263,7 +248,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.queryParams.proxyId = undefined
       this.handleQuery();
     },

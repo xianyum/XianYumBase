@@ -1,23 +1,27 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="金价时间" clearable>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-dateRange>
         <el-date-picker
           v-model="dateRange"
           style="width: 240px"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           :default-time="['00:00:00', '23:59:59']"
         ></el-date-picker>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+      </template>
+    </query-form>
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
         <el-button
@@ -59,14 +63,12 @@
 
 <script>
 import { getGoldPricePage } from '@/api/monitor/goldPrice'
-import { Search, Refresh, Share } from '@element-plus/icons-vue'
+import { Share } from '@element-plus/icons-vue'
 
 export default {
   name: "GoldPrice",
   data() {
     return {
-      Search,
-      Refresh,
       Share,
       // 遮罩层
       loading: true,
@@ -94,6 +96,13 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'dateRange', label: '金价时间' }
+      ]
+    }
+  },
   methods: {
     viewGoldPriceReport(){
       this.$router.push({ path: "/gold" });
@@ -117,7 +126,6 @@ export default {
     resetQuery() {
       this.dateRange = [this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),0,0,0))
         ,this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),23,59,59))];
-      this.resetForm("queryForm");
       this.queryParams.pageNum = 1;
     },
     // 多选框选中数据

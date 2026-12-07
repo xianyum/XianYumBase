@@ -1,8 +1,15 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="100px">
-      <el-form-item label="日期类型" prop="dateType">
-        <el-select v-model="queryParams.dateType" @change="dateTypeChange" placeholder="请选择主机" clearable>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      label-width="100px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-dateType>
+        <el-select v-model="queryParams.dateType" @change="dateTypeChange" placeholder="请选择主机" clearable style="width: 130px">
           <el-option
             v-for="item in dateTypeOptions"
             :key="item.value"
@@ -10,8 +17,8 @@
             :value="item.value"
           />
         </el-select>
-      </el-form-item>
-      <el-form-item label="日期范围" prop="timeRange" clearable>
+      </template>
+      <template #field-timeRange>
         <el-date-picker
           v-model="queryParams.timeRange"
           :type="elDatePicker.dateType"
@@ -20,12 +27,8 @@
           :end-placeholder="elDatePicker.endDesc"
           :value-format="elDatePicker.dateFormat">
         </el-date-picker>
-      </el-form-item>
-      <el-form-item>
-          <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-          <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+      </template>
+    </query-form>
     <div style="margin-top: 50px">
       <ev-drive-records-line :chart-data="evDriveLineData"/>
     </div>
@@ -35,15 +38,12 @@
 <script>
 import {getEvDriveRecordsReportLineData } from '@/api/extension/evDriveRecords'
 import EvDriveRecordsLine from '@/views/dashboard/EvDriveRecordsLine'
-import { Search, Refresh } from '@element-plus/icons-vue'
 
 export default {
   name: 'evDriveRecordsReports',
   components: { EvDriveRecordsLine},
   data() {
     return {
-      Search,
-      Refresh,
       evDriveLineData: [],
       dateTypeOptions: [{
         value: 0,
@@ -74,6 +74,14 @@ export default {
   created() {
     this.handleQuery()
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'dateType', label: '日期类型', type: 'select', placeholder: '请选择主机' },
+        { prop: 'timeRange', label: '日期范围', type: 'daterange' }
+      ]
+    }
+  },
   methods: {
     dateTypeChange(){
       if(this.queryParams.dateType == 0){
@@ -99,7 +107,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.timeRange = [
         this.parseTime(new Date(new Date().getFullYear(), new Date().getMonth()-1, 1, 0, 0, 0),'{y}-{m}-{d}'),
         this.parseTime(new Date(),'{y}-{m}-{d}')

@@ -1,27 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="任务名称" prop="jobName">
-        <el-input
-          v-model="queryParams.jobName"
-          placeholder="请输入任务名称"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="JobHandler" prop="jobHandler">
-        <el-input
-          v-model="queryParams.jobHandler"
-          placeholder="请输入JobHandler"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -312,15 +299,13 @@
 import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } from "@/api/job/job";
 import Crontab from '@/components/Crontab'
 import { getMessageTypeList } from '@/api/message/messageTypeConfig'
-import { Search, Refresh, Plus, Edit, Delete, DArrowRight, CaretRight, View, Operation, QuestionFilled, Timer } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, DArrowRight, CaretRight, View, Operation, QuestionFilled, Timer } from '@element-plus/icons-vue'
 
 export default {
   components: { Crontab, QuestionFilled, Timer },
   name: "Job",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -380,6 +365,15 @@ export default {
     this.getList();
     this.getMessageTypeList();
   },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称' },
+        { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler' }
+      ]
+    }
+  },
   methods: {
     getMessageTypeList(){
       getMessageTypeList().then(response => {
@@ -424,7 +418,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

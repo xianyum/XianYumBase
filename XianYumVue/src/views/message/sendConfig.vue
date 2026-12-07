@@ -1,27 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="消息编码" prop="messageCode">
-        <el-input
-          v-model="queryParams.messageCode"
-          placeholder="请输入消息编码"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="消息标题" prop="messageTitle">
-        <el-input
-          v-model="queryParams.messageTitle"
-          placeholder="请输入消息标题"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -111,15 +98,13 @@
 
 <script>
 import { getMessageEmailConfigPage, delMessageSendConfig } from '@/api/message/messageSendConfig'
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 
 export default {
   name: "Email",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -158,6 +143,14 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'messageCode', label: '消息编码', placeholder: '请输入消息编码' },
+        { prop: 'messageTitle', label: '消息标题', placeholder: '请输入消息标题' }
+      ]
+    }
+  },
   methods: {
     /** 查询客户端管理列表 */
     getList() {
@@ -175,7 +168,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

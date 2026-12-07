@@ -1,35 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="名称" prop="title">
-        <el-input
-          v-model="queryParams.title"
-          placeholder="请输入名称"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="ApiKey" prop="apiKey">
-        <el-input
-          v-model="queryParams.apiKey"
-          placeholder="请输入 ApiKey"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="isValid">
-        <el-select v-model="queryParams.isValid" placeholder="全部" clearable style="width: 200px">
-          <el-option label="生效" :value="true" />
-          <el-option label="禁用" :value="false" />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -231,14 +210,12 @@
 <script>
 import { listApiKey, getApiKey, addApiKey, updateApiKey, delApiKey, getScopeList } from '@/api/system/apiKey'
 import { listUser } from '@/api/system/user'
-import { Search, Refresh, Plus, Edit, Delete, DocumentCopy } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, DocumentCopy } from '@element-plus/icons-vue'
 
 export default {
   name: 'ApiKey',
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -295,6 +272,25 @@ export default {
           { validator: this.validateExpiresTime, trigger: 'change' }
         ]
       }
+    }
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'title', label: '名称', placeholder: '请输入名称', width: 200 },
+        { prop: 'apiKey', label: 'ApiKey', placeholder: '请输入 ApiKey', width: 200 },
+        {
+          prop: 'isValid',
+          label: '状态',
+          type: 'select',
+          placeholder: '全部',
+          width: 200,
+          options: [
+            { label: '生效', value: true },
+            { label: '禁用', value: false }
+          ]
+        }
+      ]
     }
   },
   created() {
@@ -388,7 +384,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.handleQuery()
     },
     // 多选框选中数据

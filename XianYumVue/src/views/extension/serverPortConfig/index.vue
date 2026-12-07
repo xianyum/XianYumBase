@@ -1,8 +1,16 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="主机" prop="serverConfigId">
-        <el-select v-model="queryParams.serverConfigId" placeholder="请选择主机" clearable>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-serverConfigId>
+        <el-select v-model="queryParams.serverConfigId" placeholder="请选择主机" clearable style="width: 130px">
           <el-option
             v-for="server in serverConfigList"
             :key="server.id"
@@ -10,20 +18,8 @@
             :value="server.id"
           />
         </el-select>
-      </el-form-item>
-      <el-form-item label="端口" prop="port">
-        <el-input
-          v-model="queryParams.port"
-          placeholder="请输入端口"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+      </template>
+    </query-form>
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -163,14 +159,12 @@ import {
   addServerPortConfig, updateServerPortConfig
 } from '@/api/extension/serverPortConfig.js'
 import { getServerConfigList } from '@/api/extension/serverConfig'
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'serverPortConfig',
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -218,6 +212,14 @@ export default {
     this.getServerConfigLists()
     this.getList()
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'serverConfigId', label: '主机', type: 'select', placeholder: '请选择主机' },
+        { prop: 'port', label: '端口', placeholder: '请输入端口' }
+      ]
+    }
+  },
   methods: {
     getServerConfigLists(){
       getServerConfigList().then(res => {
@@ -257,7 +259,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.handleQuery()
     },
     // 多选框选中数据

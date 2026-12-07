@@ -1,19 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="标题" prop="title">
-        <el-input
-          v-model="queryParams.title"
-          placeholder="请输入标题"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-table v-loading="loading" :data="daoList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
@@ -43,14 +38,11 @@
 
 <script>
 import { getPageList} from "@/api/monitor/xiaodao";
-import { Search, Refresh } from '@element-plus/icons-vue';
 
 export default {
   name: "Dao",
   data() {
     return {
-      Search,
-      Refresh,
       // 遮罩层
       loading: true,
       // 选中数组
@@ -90,6 +82,13 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'title', label: '标题', placeholder: '请输入标题' }
+      ]
+    }
+  },
   methods: {
     toUrl(url){
       window.open(url,'_blank')
@@ -124,7 +123,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

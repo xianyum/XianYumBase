@@ -1,69 +1,27 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="账号" prop="userName">
-        <el-input
-          v-model="queryParams.userName"
-          placeholder="请输入账号"
-          clearable
-          style="width: 150px;"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="模块名" prop="module">
-        <el-input
-          v-model="queryParams.module"
-          placeholder="请输入模块名"
-          clearable
-          style="width: 200px;"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="操作类型" prop="operTypeList">
-        <el-select
-          v-model="queryParams.operTypeList"
-          placeholder="请选择操作类型"
-          clearable
-          multiple
-          collapse-tags
-          style="width: 130px"
-        >
-          <el-option
-            v-for="dict in dict.type.user_oper_type"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="操作状态" prop="status">
-        <el-select
-          v-model="queryParams.status"
-          placeholder="请选择操作状态"
-          clearable
-          style="width: 130px"
-        >
-          <el-option label="成功" :value="1" />
-          <el-option label="失败" :value="0" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="操作时间" prop="dateRange">
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-dateRange>
         <el-date-picker
           v-model="dateRange"
           style="width: 240px"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           :default-time="['00:00:00', '23:59:59']"
         ></el-date-picker>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+      </template>
+    </query-form>
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -283,7 +241,7 @@
 import { list, delOperLog, cleanOperLog } from "@/api/monitor/operlog";
 import { JsonViewer } from 'vue3-json-viewer';
 import 'vue3-json-viewer/dist/vue3-json-viewer.css';
-import { Search, Refresh, Delete, View } from '@element-plus/icons-vue'
+import { Delete, View } from '@element-plus/icons-vue'
 
 export default {
   name: "Operlog",
@@ -291,8 +249,6 @@ export default {
   components: { JsonViewer },
   data() {
     return {
-      Search,
-      Refresh,
       Delete,
       View,
       loading: true,
@@ -317,6 +273,17 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'userName', label: '账号', placeholder: '请输入账号', width: 150 },
+        { prop: 'module', label: '模块名', placeholder: '请输入模块名', width: 200 },
+        { prop: 'operTypeList', label: '操作类型', type: 'select', placeholder: '请选择操作类型', multiple: true, options: this.dict.type.user_oper_type },
+        { prop: 'status', label: '操作状态', type: 'select', placeholder: '请选择操作状态', options: [{ label: '成功', value: 1 }, { label: '失败', value: 0 }] },
+        { prop: 'dateRange', label: '操作时间' }
+      ]
+    }
+  },
   methods: {
     getList() {
       this.loading = true;
@@ -333,7 +300,6 @@ export default {
     },
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.queryParams.pageNum = 1;
       this.handleQuery();
     },

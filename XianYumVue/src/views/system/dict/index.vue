@@ -1,55 +1,26 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="字典名称" prop="dictName">
-        <el-input
-          v-model="queryParams.dictName"
-          placeholder="请输入字典名称"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="字典类型" prop="dictType">
-        <el-input
-          v-model="queryParams.dictType"
-          placeholder="请输入字典类型"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select
-          v-model="queryParams.status"
-          placeholder="字典状态"
-          clearable
-          style="width: 200px"
-        >
-          <el-option
-            v-for="dict in dict.type.sys_normal_disable"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="创建时间">
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-dateRange>
         <el-date-picker
           v-model="dateRange"
           style="width: 240px"
-          value-format="yyyy-MM-dd"
+          value-format="YYYY-MM-DD"
           type="daterange"
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
-        ></el-date-picker>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+        />
+      </template>
+    </query-form>
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -183,14 +154,13 @@
 <script>
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type";
 import { useDictStore } from '@/store/modules/dict';
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: "Dict",
   dicts: ['sys_normal_disable'],
   data() {
     return {
-      Search,
       Refresh,
       Plus,
       Edit,
@@ -236,6 +206,16 @@ export default {
       }
     };
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'dictName', label: '字典名称', placeholder: '请输入字典名称', width: 200 },
+        { prop: 'dictType', label: '字典类型', placeholder: '请输入字典类型', width: 200 },
+        { prop: 'status', label: '状态', type: 'select', placeholder: '字典状态', width: 200, options: this.dict.type.sys_normal_disable },
+        { prop: 'dateRange', label: '创建时间' }
+      ]
+    }
+  },
   created() {
     this.getList();
   },
@@ -274,7 +254,6 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     /** 新增按钮操作 */

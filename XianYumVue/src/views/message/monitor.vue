@@ -1,68 +1,29 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="MID" prop="id">
-        <el-input
-          v-model="queryParams.id"
-          placeholder="MID"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-
-      <el-form-item label="账户类型" prop="messageType">
-        <el-select v-model="queryParams.messageType" placeholder="请选择账户类型" filterable clearable>
-          <el-option
-            v-for="item in messageAccountTypeList"
-            :key="item.code"
-            :label="item.name"
-            :value="item.code"
-          >
-          </el-option>
-        </el-select>
-      </el-form-item>
-      <el-form-item label="消息类型" prop="messageCode">
-        <el-select v-model="queryParams.messageCode" placeholder="请选择消息类型" filterable clearable>
-          <el-option
-            v-for="item in messageTypeList"
-            :key="item.messageCode"
-            :label="`${item.messageCode}---${item.description}`"
-            :value="item.messageCode">
-          </el-option>
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="消息标题" prop="messageTitle">
-        <el-input
-          v-model="queryParams.messageTitle"
-          placeholder="消息标题"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="操作时间" clearable>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #field-dateRange>
         <el-date-picker
           v-model="dateRange"
           style="width: 240px"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           :default-time="['00:00:00', '23:59:59']"
-        ></el-date-picker>
-      </el-form-item>
-    </el-form>
+        />
+      </template>
+    </query-form>
 
     <el-row :gutter="10" class="mb8">
-      <el-col :span="1.5">
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-col>
       <el-col :span="1.5">
         <el-button
           type="danger"
@@ -171,15 +132,13 @@
 import { getPageList , delMessageMonitor ,cleanMessageMonitor} from "@/api/message/monitor";
 import { JsonViewer } from 'vue3-json-viewer';
 import 'vue3-json-viewer/dist/vue3-json-viewer.css';
-import { Search, Refresh, Delete, View } from '@element-plus/icons-vue'
+import { Delete, View } from '@element-plus/icons-vue'
 import { getMessageTypeList } from '@/api/message/messageTypeConfig'
 
 export default {
   name: "MessageMonitor",
   data() {
     return {
-      Search,
-      Refresh,
       Delete,
       View,
       messageTypeList: [],
@@ -219,6 +178,37 @@ export default {
     this.getMessageAccountTypeList()
     this.getMessageTypeList()
     this.getList();
+  },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'id', label: 'MID', placeholder: 'MID', width: 200 },
+        {
+          prop: 'messageType',
+          label: '账户类型',
+          type: 'select',
+          placeholder: '请选择账户类型',
+          options: this.messageAccountTypeList,
+          labelKey: 'name',
+          valueKey: 'code',
+          attrs: { filterable: true }
+        },
+        {
+          prop: 'messageCode',
+          label: '消息类型',
+          type: 'select',
+          placeholder: '请选择消息类型',
+          options: this.messageTypeList.map(item => ({
+            label: `${item.messageCode}---${item.description}`,
+            value: item.messageCode
+          })),
+          attrs: { filterable: true }
+        },
+        { prop: 'messageTitle', label: '消息标题', placeholder: '消息标题', width: 200 },
+        { prop: 'dateRange', label: '操作时间' }
+      ]
+    }
   },
   methods: {
     getMessageTypeList(){
@@ -262,7 +252,6 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.queryParams.jobId = undefined
       this.handleQuery();
     },

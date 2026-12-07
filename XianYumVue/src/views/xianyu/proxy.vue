@@ -1,27 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="83px">
-      <el-form-item label="客户端名称" prop="name">
-        <el-input
-          v-model="queryParams.name"
-          placeholder="请输入客户端名称"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="客户端名称" prop="id">
-        <el-input
-          v-model="queryParams.id"
-          placeholder="请输入客户端名称"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="83px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -164,14 +151,12 @@
 
 <script>
 import { listProxy, getProxy, delProxy, addProxy, updateProxy ,sendConfigByEmail ,flushProxy ,getProxyBindUser} from "@/api/xianyu/proxy";
-import { Search, Refresh, Plus, Edit, Delete, Position, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Position, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
 
 export default {
   name: "Proxy",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -219,6 +204,14 @@ export default {
         ]
       }
     };
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'name', label: '客户端名称', placeholder: '请输入客户端名称' },
+        { prop: 'id', label: '客户端名称', placeholder: '请输入客户端名称' }
+      ]
+    }
   },
   created() {
     this.getList();
@@ -283,7 +276,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

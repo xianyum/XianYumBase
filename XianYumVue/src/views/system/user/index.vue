@@ -1,27 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="用户名" prop="username">
-        <el-input
-          v-model="queryParams.username"
-          placeholder="请输入用户名"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="手机号" prop="mobile">
-        <el-input
-          v-model="queryParams.mobile"
-          placeholder="请输入手机号"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -169,7 +156,7 @@
 <script>
 import {listUser, getUser, delUser, addUser, updateUser, changeUserStatus} from '@/api/system/user'
 import {getRoleList} from "@/api/system/role";
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'User',
@@ -191,8 +178,6 @@ export default {
       }
     };
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -272,6 +257,15 @@ export default {
   created() {
     this.getList()
   },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'username', label: '用户名' },
+        { prop: 'mobile', label: '手机号' }
+      ]
+    }
+  },
   methods: {
     handleStatusChange(row){
       let text = row.status === "0" ? "启用" : "停用";
@@ -332,7 +326,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.handleQuery()
     },
     // 多选框选中数据

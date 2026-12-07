@@ -24,6 +24,8 @@ import { parseTime, resetForm, addDateRange, selectDictLabel, selectDictLabels, 
 import SvgIcon from '@/components/SvgIcon'
 // 分页组件
 import Pagination from "@/components/Pagination";
+// 列表查询表单组件
+import QueryForm from "@/components/QueryForm";
 // 自定义表格工具组件
 import RightToolbar from "@/components/RightToolbar"
 // 富文本组件
@@ -56,6 +58,7 @@ app.config.globalProperties.handleTree = handleTree
 // 全局组件挂载
 app.component('DictTag', DictTag)
 app.component('Pagination', Pagination)
+app.component('QueryForm', QueryForm)
 app.component('RightToolbar', RightToolbar)
 app.component('Editor', Editor)
 app.component('FileUpload', FileUpload)

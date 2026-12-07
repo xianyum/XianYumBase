@@ -1,39 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="字典名称" prop="dictType">
-        <el-select v-model="queryParams.dictType">
-          <el-option
-            v-for="item in typeOptions"
-            :key="item.id"
-            :label="item.dictName"
-            :value="item.dictType"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="字典标签" prop="dictLabel">
-        <el-input
-          v-model="queryParams.dictLabel"
-          placeholder="请输入字典标签"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="数据状态" clearable>
-          <el-option
-            v-for="dict in dict.type.sys_normal_disable"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -187,15 +162,13 @@
 import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data";
 import { optionselect as getDictOptionselect, getType } from "@/api/system/dict/type";
 import { useDictStore } from '@/store/modules/dict';
-import { Search, Refresh, Plus, Edit, Delete, Close } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Close } from '@element-plus/icons-vue'
 
 export default {
   name: "Data",
   dicts: ['sys_normal_disable'],
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -273,6 +246,15 @@ export default {
       }
     };
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'dictType', label: '字典名称', type: 'select', options: this.typeOptions, labelKey: 'dictName', valueKey: 'dictType', attrs: { clearable: false } },
+        { prop: 'dictLabel', label: '字典标签', placeholder: '请输入字典标签' },
+        { prop: 'status', label: '状态', type: 'select', placeholder: '数据状态', options: this.dict.type.sys_normal_disable }
+      ]
+    }
+  },
   created() {
     const id = this.$route.params && this.$route.params.id;
     this.getType(id);
@@ -333,7 +315,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.queryParams.dictType = this.defaultDictType;
       this.handleQuery();
     },

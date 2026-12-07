@@ -1,29 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="100px">
-      <el-form-item label="系统常量键" prop="constantKey">
-        <el-input
-          v-model="queryParams.constantKey"
-          placeholder="请输入系统常量键"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="系统常量描述" prop="constantDescribe">
-        <el-input
-          v-model="queryParams.constantDescribe"
-          placeholder="请输入系统常量描述"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="100px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -251,6 +236,14 @@ export default {
       }
     };
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'constantKey', label: '系统常量键', placeholder: '请输入系统常量键', width: 200 },
+        { prop: 'constantDescribe', label: '系统常量描述', placeholder: '请输入系统常量描述', width: 200 }
+      ]
+    }
+  },
   components: { JsonViewer },
   created() {
     this.getList();
@@ -313,7 +306,6 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     /** 新增按钮操作 */

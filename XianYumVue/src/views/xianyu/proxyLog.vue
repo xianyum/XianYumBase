@@ -1,20 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="客户端ID" prop="proxyId">
-        <el-input
-          v-model="queryParams.proxyId"
-          placeholder="请输入客户端ID"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -86,14 +80,12 @@
 
 <script>
 import { getProxyLogList, delProxyLog } from "@/api/xianyu/proxyLog";
-import { Search, Refresh, Delete } from '@element-plus/icons-vue'
+import { Delete } from '@element-plus/icons-vue'
 
 export default {
   name: "Details",
   data() {
     return {
-      Search,
-      Refresh,
       Delete,
       proxyList: [],
       // 遮罩层
@@ -123,6 +115,13 @@ export default {
       // 表单参数
       form: {}
     };
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'proxyId', label: '客户端ID', placeholder: '请输入客户端ID' }
+      ]
+    }
   },
   created() {
     this.getList();
@@ -160,7 +159,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.queryParams.proxyId = undefined
       this.handleQuery();
     },

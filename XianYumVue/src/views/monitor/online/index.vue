@@ -1,19 +1,13 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" label-width="68px">
-      <el-form-item label="账号" prop="username">
-        <el-input
-          v-model="queryParams.username"
-          placeholder="请输入账号"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -68,15 +62,13 @@
 
 <script>
 import { list, forceLogout } from "@/api/monitor/online";
-import { Search, Refresh, Delete } from '@element-plus/icons-vue';
+import { Delete } from '@element-plus/icons-vue';
 
 export default {
   name: "Online",
   dicts: ['sys_user_login_type'],
   data() {
     return {
-      Search,
-      Refresh,
       Delete,
       // 非多个禁用
       multiple: true,
@@ -98,6 +90,13 @@ export default {
   },
   created() {
     this.getList();
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'username', label: '账号', placeholder: '请输入账号' }
+      ]
+    }
   },
   methods: {
     // 多选框选中数据
@@ -121,7 +120,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     /** 强退按钮操作 */

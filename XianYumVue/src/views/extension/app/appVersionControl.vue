@@ -1,20 +1,15 @@
 <template>
   <div class="app-container">
     <!-- 查询表单 -->
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="70px">
-      <el-form-item label="应用ID" prop="appId">
-        <el-input
-          v-model="queryParams.appId"
-          placeholder="请输入应用id"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="70px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <!-- 操作按钮 -->
     <el-row :gutter="10" class="mb8">
@@ -252,15 +247,13 @@
 import {getAppVersionControlPage, updateAppVersionControl, saveAppVersionControl, delAppVersionControl, getAppVersionControl} from '@/api/extension/appVersionControl'
 import {presignedFileUrl} from "@/api/system/file";
 import {uploadFileDirectly} from "@/utils/upload";
-import { Search, Refresh, Plus, Edit, Delete, Download, UploadFilled, Document, InfoFilled } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Download, UploadFilled, Document, InfoFilled } from '@element-plus/icons-vue'
 
 export default {
   name: 'appVersion',
   components: { UploadFilled, Document, InfoFilled },
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -333,6 +326,13 @@ export default {
   },
   created() {
     this.getList()
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'appId', label: '应用ID', placeholder: '请输入应用id' }
+      ]
+    }
   },
   methods: {
     handleDownload(row) {
@@ -498,7 +498,6 @@ export default {
 
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.queryParams.appId = undefined
       this.handleQuery()
     },
@@ -642,11 +641,11 @@ export default {
 .package-upload {
   :deep(.el-upload-dragger) {
     padding: 16px 0;
-  }
 
-  :deep(.el-icon) {
-    font-size: 32px;
-    color: var(--el-text-color-secondary);
+    .el-icon {
+      font-size: 32px;
+      color: var(--el-text-color-secondary);
+    }
   }
 
   :deep(.el-upload__text) {
@@ -658,6 +657,19 @@ export default {
   :deep(.el-upload__tip) {
     margin-top: 6px;
     line-height: 18px;
+  }
+
+  /* 已上传文件列表：状态图标与文件名保持常规尺寸 */
+  :deep(.el-upload-list__item) {
+    font-size: 13px;
+  }
+
+  :deep(.el-upload-list__item-name) {
+    font-size: 13px;
+  }
+
+  :deep(.el-upload-list__item .el-icon) {
+    font-size: 14px;
   }
 }
 </style>

@@ -1,29 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="主机名称" prop="serverName">
-        <el-input
-          v-model="queryParams.serverName"
-          placeholder="请输入主机名称"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="类型" prop="tag">
-        <el-select v-model="queryParams.tag" placeholder="请选择类型" clearable>
-          <el-option
-            v-for="dict in dict.type.sys_server_tag"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -187,15 +172,13 @@ import {
   getServerConfigById, addServerConfig,
   updateServerConfig, delServerConfig
 } from '@/api/extension/serverConfig'
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'serverConfig',
   dicts: ['sys_server_tag'],
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -249,6 +232,14 @@ export default {
   created() {
     this.getList()
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'serverName', label: '主机名称', placeholder: '请输入主机名称' },
+        { prop: 'tag', label: '类型', type: 'select', placeholder: '请选择类型', options: this.dict.type.sys_server_tag }
+      ]
+    }
+  },
   methods: {
     /** 查询客户端管理列表 */
     getList() {
@@ -285,7 +276,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.handleQuery()
     },
     // 多选框选中数据

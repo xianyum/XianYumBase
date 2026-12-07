@@ -64,20 +64,11 @@
   align-items: center;
 }
 
-/* 查询表单控件统一尺寸：输入框 150px，下拉框 130px（日期范围控件保持原宽度） */
-/* 仅作用于页面顶部的查询表单（.app-container 直接子级），避免影响页面内其它行内表单 */
+/* 查询表单标签：左对齐并自适应宽度，标签与输入框间距统一为 12px */
+/* 控件宽度由 QueryForm 组件统一控制，不再在此处定义全局尺寸 */
 .app-container > .el-form--inline {
-  /* 搜索标签左对齐并自适应宽度，标签与输入框间距统一为 12px */
   .el-form-item__label {
     justify-content: flex-start;
     width: auto !important;
-  }
-
-  .el-form-item .el-input:not(.el-date-editor) {
-    width: 150px !important;
-  }
-
-  .el-form-item .el-select {
-    width: 130px !important;
   }
 }

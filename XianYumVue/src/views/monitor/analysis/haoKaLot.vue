@@ -1,36 +1,18 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="85px">
-      <el-form-item label="商品名称" prop="productName">
-        <el-input
-          v-model="queryParams.productName"
-          placeholder="请输入商品名称"
-          clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="运营商" prop="operator">
-        <el-select
-          v-model="queryParams.operator"
-          placeholder="请选择运营商"
-          clearable
-          style="width: 200px"
-        >
-          <el-option
-            v-for="item in operatorList"
-            :key="item.code"
-            :label="item.code"
-            :value="item.code"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="85px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    >
+      <template #actions>
         <el-button type="success" :icon="Shop" size="small" @click="clickShop">号卡店铺</el-button>
-      </el-form-item>
-    </el-form>
+      </template>
+    </query-form>
 
     <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="55" align="center" />
@@ -97,14 +79,12 @@
 
 <script>
 import { getHaoKaLotPage } from "@/api/monitor/haoKaLot.js";
-import { Search, Refresh, Shop, Share } from '@element-plus/icons-vue';
+import { Shop, Share } from '@element-plus/icons-vue';
 
 export default {
   name: "JobLog",
   data() {
     return {
-      Search,
-      Refresh,
       Shop,
       Share,
       // 遮罩层
@@ -149,6 +129,14 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'productName', label: '商品名称', placeholder: '请输入商品名称', width: 200 },
+        { prop: 'operator', label: '运营商', type: 'select', placeholder: '请选择运营商', width: 200, options: this.operatorList, labelKey: 'code', valueKey: 'code' }
+      ]
+    }
+  },
   methods: {
     clickShop(){
       const w = window.open("about:blank");
@@ -191,7 +179,6 @@ export default {
     /** 重置按钮操作 */
     resetQuery() {
       this.dateRange = [];
-      this.resetForm("queryForm");
       this.queryParams.jobId = undefined
       this.handleQuery();
     },

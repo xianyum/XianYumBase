@@ -1,44 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="70px">
-      <el-form-item label="驾驶日期" clearable>
-        <el-date-picker
-          v-model="queryParams.dateRange"
-          style="width: 240px"
-          value-format="yyyy-MM-dd HH:mm:ss"
-          type="daterange"
-          range-separator="-"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          :default-time="['00:00:00', '23:59:59']"
-          :shortcuts="shortcuts"
-        ></el-date-picker>
-      </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="queryParams.status" placeholder="请选择状态" clearable>
-          <el-option
-            v-for="item in statusList"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value">
-          </el-option>
-        </el-select>
-      </el-form-item>
-      <el-form-item label="事项">
-        <el-select v-model="queryParams.matter" placeholder="请选择事项" multiple  collapse-tags clearable>
-          <el-option
-            v-for="dict in dict.type.ev_drive_matter"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="70px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -187,15 +157,13 @@ import {
   delEvDriveRecords,
   getEvDriveRecords
 } from '@/api/extension/evDriveRecords'
-import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'evDriveRecords',
   dicts: ['ev_drive_matter'],
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -345,6 +313,25 @@ export default {
   created() {
     this.getList()
   },
+  computed: {
+    queryFields() {
+      return [
+        {
+          prop: 'dateRange',
+          label: '驾驶日期',
+          type: 'daterange',
+          width: 240,
+          valueFormat: 'YYYY-MM-DD HH:mm:ss',
+          startPlaceholder: '开始日期',
+          endPlaceholder: '结束日期',
+          defaultTime: ['00:00:00', '23:59:59'],
+          attrs: { shortcuts: this.shortcuts }
+        },
+        { prop: 'status', label: '状态', type: 'select', placeholder: '请选择状态', options: this.statusList },
+        { prop: 'matter', label: '事项', type: 'select', placeholder: '请选择事项', multiple: true, options: this.dict.type.ev_drive_matter }
+      ]
+    }
+  },
   mounted() {
     this.adjustDialogWidth()
     window.addEventListener('resize', this.adjustDialogWidth) // 响应式处理
@@ -411,7 +398,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm('queryForm')
       this.queryParams.dateRange = [
         this.parseTime(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 0, 0, 0)),
         this.parseTime(new Date())

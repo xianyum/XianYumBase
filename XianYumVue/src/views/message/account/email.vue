@@ -1,27 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="邮箱账号" prop="emailUserName">
-        <el-input
-          v-model="queryParams.emailUserName"
-          placeholder="请输入邮箱账号"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="配置描述" prop="description">
-        <el-input
-          v-model="queryParams.description"
-          placeholder="请输入配置描述"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -169,15 +156,13 @@
 import { getMessageEmailConfigPage,
   getMessageEmailConfigById, addMessageEmailConfig,
   updateMessageEmailConfig, delMessageEmailConfig,sendEmail } from '@/api/message/email'
-import { Search, Refresh, Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
 
 
 export default {
   name: "Email",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -253,6 +238,15 @@ export default {
   created() {
     this.getList();
   },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'emailUserName', label: '邮箱账号', placeholder: '请输入邮箱账号' },
+        { prop: 'description', label: '配置描述', placeholder: '请输入配置描述' }
+      ]
+    }
+  },
   methods: {
     sendEmail(){
       this.$refs["emailForm"].validate(valid => {
@@ -306,7 +300,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

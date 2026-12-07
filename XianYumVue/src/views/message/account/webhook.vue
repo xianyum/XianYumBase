@@ -1,30 +1,14 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
-      <el-form-item label="配置描述" prop="description">
-        <el-input
-          v-model="queryParams.description"
-          placeholder="请输入配置描述"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="账户类型" prop="messageAccountType">
-        <el-select v-model="queryParams.messageAccountType" placeholder="请选择账户类型" filterable clearable>
-          <el-option
-            v-for="item in messageAccountTypeList"
-            :key="item.code"
-            :label="item.name"
-            :value="item.code"
-          >
-          </el-option>
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      label-width="68px"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -176,15 +160,13 @@
 import { getMessageConfigWebhookPage,
   getMessageConfigWebhookById, addMessageConfigWebhook,
   updateMessageConfigWebhook, delMessageConfigWebhook, sendWebhook} from '@/api/message/webhook'
-import { Search, Refresh, Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
 
 
 export default {
   name: "Wechat",
   data() {
     return {
-      Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -258,6 +240,24 @@ export default {
     this.getMessageAccountTypeList()
     this.getList();
   },
+  computed: {
+    // 查询字段配置
+    queryFields() {
+      return [
+        { prop: 'description', label: '配置描述', placeholder: '请输入配置描述' },
+        {
+          prop: 'messageAccountType',
+          label: '账户类型',
+          type: 'select',
+          placeholder: '请选择账户类型',
+          options: this.messageAccountTypeList,
+          labelKey: 'name',
+          valueKey: 'code',
+          attrs: { filterable: true }
+        }
+      ]
+    }
+  },
   methods: {
     sendWebhook(){
       this.$refs["webhookForm"].validate(valid => {
@@ -318,7 +318,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     // 多选框选中数据

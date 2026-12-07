@@ -1,29 +1,13 @@
 <template>
   <div class="app-container">
-    <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch">
-      <el-form-item label="菜单名称" prop="menuName">
-        <el-input
-          v-model="queryParams.menuName"
-          placeholder="请输入菜单名称"
-          clearable
-          @keyup.enter="handleQuery"
-        />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-select v-model="queryParams.status" placeholder="菜单状态" clearable style="width: 200px">
-          <el-option
-            v-for="dict in dict.type.sys_normal_disable"
-            :key="dict.value"
-            :label="dict.label"
-            :value="dict.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :icon="Search" size="small" @click="handleQuery">搜索</el-button>
-        <el-button :icon="Refresh" size="small" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+    <query-form
+      v-model="queryParams"
+      v-model:show-search="showSearch"
+      :fields="queryFields"
+      :loading="loading"
+      @query="handleQuery"
+      @reset="resetQuery"
+    />
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
@@ -344,7 +328,7 @@
 <script>
 import { listMenu, getMenu, delMenu, addMenu, updateMenu } from "@/api/system/menu";
 import IconSelect from "@/components/IconSelect";
-import { Search, Refresh, Plus, Edit, Delete, Sort, DocumentCopy, QuestionFilled } from '@element-plus/icons-vue'
+import { Search, Plus, Edit, Delete, Sort, DocumentCopy, QuestionFilled } from '@element-plus/icons-vue'
 
 export default {
   name: "Menu",
@@ -353,7 +337,6 @@ export default {
   data() {
     return {
       Search,
-      Refresh,
       Plus,
       Edit,
       Delete,
@@ -399,6 +382,14 @@ export default {
         ]
       }
     };
+  },
+  computed: {
+    queryFields() {
+      return [
+        { prop: 'menuName', label: '菜单名称', placeholder: '请输入菜单名称' },
+        { prop: 'status', label: '状态', type: 'select', placeholder: '菜单状态', width: 200, options: this.dict.type.sys_normal_disable }
+      ]
+    }
   },
   created() {
     this.getList();
@@ -466,7 +457,6 @@ export default {
     },
     /** 重置按钮操作 */
     resetQuery() {
-      this.resetForm("queryForm");
       this.handleQuery();
     },
     /** 新增按钮操作 */
