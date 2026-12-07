@@ -1,11 +1,12 @@
 <template>
-  <div :class="className" :style="{height:height,width:width}" />
+  <div :class="className" :style="{ height: height, width: width }" />
 </template>
 
 <script>
-import * as echarts from 'echarts';
-import 'echarts/theme/macarons' // echarts theme
+import * as echarts from 'echarts'
 import resize from './mixins/resize'
+
+const COLORS = ['#1890ff', '#13c2c2', '#fa8c16']
 
 export default {
   mixins: [resize],
@@ -20,7 +21,7 @@ export default {
     },
     height: {
       type: String,
-      default: '500px'
+      default: '420px'
     },
     autoResize: {
       type: Boolean,
@@ -58,54 +59,93 @@ export default {
   },
   methods: {
     initChart() {
-      this.chart = echarts.init(this.$el, 'macarons')
+      this.chart = echarts.init(this.$el)
       this.setOptions(this.chartData)
     },
-    setOptions(dataArray= []) {
-      let showDtaZoom = false
-      if (dataArray && dataArray[0] && dataArray[0].length > 38) {
-        showDtaZoom = true;
+    setOptions(dataArray = []) {
+      if (!this.chart) {
+        return
       }
-      const colors = ['#5470C6', '#91CC75', '#EE6666'];
+      const showDataZoom = Boolean(dataArray[0] && dataArray[0].length > 38)
       this.chart.setOption({
-        color: colors,
+        color: COLORS,
         tooltip: {
           trigger: 'axis',
           axisPointer: {
-            type: 'cross'
+            type: 'cross',
+            lineStyle: {
+              color: '#c9d3e0',
+              type: 'dashed'
+            }
+          },
+          backgroundColor: 'rgba(255, 255, 255, 0.96)',
+          borderColor: '#e6ebf2',
+          borderWidth: 1,
+          padding: [8, 12],
+          textStyle: {
+            color: '#1f2329',
+            fontSize: 12
+          },
+          extraCssText: 'box-shadow: 0 4px 16px rgba(16, 24, 40, 0.08); border-radius: 6px;'
+        },
+        legend: {
+          top: 0,
+          left: 0,
+          icon: 'roundRect',
+          itemWidth: 12,
+          itemHeight: 8,
+          itemGap: 20,
+          textStyle: {
+            color: '#5a6474',
+            fontSize: 12
+          },
+          data: ['行驶公里数', '消耗电量', '平均电耗']
+        },
+        toolbox: {
+          show: true,
+          right: 0,
+          top: 0,
+          iconStyle: {
+            borderColor: '#8a919f'
+          },
+          feature: {
+            saveAsImage: {
+              title: '保存图片'
+            }
           }
         },
         grid: {
-          right: '20%'
-        },
-        toolbox: {
-          show: true,//是否显示工具栏组件。
-          orient: 'vertical',//工具栏 icon 的布局朝向。
-          left: 'right',//工具栏组件离容器左侧的距离。
-          top: 'center',//工具栏组件离容器上侧的距离。
-          feature: {
-            magicType: { show: true, type: ['line', 'bar', 'stack'], title: { line: '切换为折线图', bar: '切换为柱状图', stack: '切换为堆叠' } },
-            dataView: { show: true, readOnly: false },
-            saveAsImage: { show: true }
-          }
-        },
-        legend: {
-          data: ['行驶公里数', '消耗电量', '平均电耗']
+          left: 12,
+          right: '22%',
+          top: 56,
+          bottom: showDataZoom ? 56 : 16,
+          containLabel: true
         },
         dataZoom: [
           {
-            type: 'slider',//滑动条型数据区域缩放组件
-            show: showDtaZoom,//是否显示 组件。
-            start: 0,//数据窗口范围的起始百分比。范围是：0 ~ 100。表示 0% ~ 100%。
-            end: 100,//数据窗口范围的结束百分比。范围是：0 ~ 100。
-            handleSize: 5,//控制手柄的尺寸，可以是像素大小，也可以是相对于 dataZoom 组件宽度的百分比，默认跟 dataZoom 宽度相同。
-          },
+            type: 'slider',
+            show: showDataZoom,
+            start: 0,
+            end: 100,
+            handleSize: 5
+          }
         ],
         xAxis: [
           {
             type: 'category',
+            boundaryGap: false,
+            axisLine: {
+              lineStyle: {
+                color: '#e6ebf2'
+              }
+            },
             axisTick: {
-              alignWithLabel: true
+              show: false
+            },
+            axisLabel: {
+              color: '#8a919f',
+              fontSize: 12,
+              hideOverlap: true
             },
             data: dataArray[0]
           }
@@ -113,48 +153,72 @@ export default {
         yAxis: [
           {
             type: 'value',
-            name: '行驶公里数',
             position: 'right',
             alignTicks: true,
             axisLine: {
               show: true,
               lineStyle: {
-                color: colors[0]
+                color: COLORS[0]
               }
             },
+            axisTick: {
+              show: false
+            },
             axisLabel: {
+              color: '#8a919f',
+              fontSize: 12,
               formatter: '{value} km'
+            },
+            splitLine: {
+              lineStyle: {
+                color: '#eef1f5',
+                type: 'dashed'
+              }
             }
           },
           {
             type: 'value',
-            name: '消耗电量',
             position: 'right',
-            alignTicks: true,
             offset: 80,
+            alignTicks: true,
             axisLine: {
               show: true,
               lineStyle: {
-                color: colors[1]
+                color: COLORS[1]
               }
             },
+            axisTick: {
+              show: false
+            },
             axisLabel: {
-              formatter: '{value} kwh'
+              color: '#8a919f',
+              fontSize: 12,
+              formatter: '{value} kWh'
+            },
+            splitLine: {
+              show: false
             }
           },
           {
             type: 'value',
-            name: '平均电耗',
             position: 'left',
             alignTicks: true,
             axisLine: {
               show: true,
               lineStyle: {
-                color: colors[2]
+                color: COLORS[2]
               }
             },
+            axisTick: {
+              show: false
+            },
             axisLabel: {
+              color: '#8a919f',
+              fontSize: 12,
               formatter: '{value} kWh/km'
+            },
+            splitLine: {
+              show: false
             }
           }
         ],
@@ -162,18 +226,63 @@ export default {
           {
             name: '行驶公里数',
             type: 'line',
+            smooth: true,
+            showSymbol: false,
+            symbol: 'circle',
+            symbolSize: 6,
+            itemStyle: {
+              color: COLORS[0]
+            },
+            lineStyle: {
+              width: 2,
+              color: COLORS[0]
+            },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                {
+                  offset: 0,
+                  color: 'rgba(24, 144, 255, 0.16)'
+                },
+                {
+                  offset: 1,
+                  color: 'rgba(24, 144, 255, 0)'
+                }
+              ])
+            },
             data: dataArray[1]
           },
           {
             name: '消耗电量',
             type: 'line',
             yAxisIndex: 1,
+            smooth: true,
+            showSymbol: false,
+            symbol: 'circle',
+            symbolSize: 6,
+            itemStyle: {
+              color: COLORS[1]
+            },
+            lineStyle: {
+              width: 2,
+              color: COLORS[1]
+            },
             data: dataArray[2]
           },
           {
             name: '平均电耗',
             type: 'line',
             yAxisIndex: 2,
+            smooth: true,
+            showSymbol: false,
+            symbol: 'circle',
+            symbolSize: 6,
+            itemStyle: {
+              color: COLORS[2]
+            },
+            lineStyle: {
+              width: 2,
+              color: COLORS[2]
+            },
             data: dataArray[3]
           }
         ]

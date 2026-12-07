@@ -1,111 +1,114 @@
 <template>
-  <el-row :gutter="40" class="panel-group">
-    <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('operLog')">
-        <div class="card-panel-icon-wrapper icon-people">
-          <svg-icon icon-class="api" class-name="card-panel-icon" />
-        </div>
-        <div class="card-panel-description">
-          <div class="card-panel-text">
-            接口访问量
-          </div>
-          <count-to :start-val="0" :end-val= operLogCount :duration="1500" class="card-panel-num" />
-        </div>
+  <div class="panel-group">
+    <div
+      v-for="item in panels"
+      :key="item.key"
+      class="stat-card"
+      :class="{ 'is-static': item.clickable === false }"
+      @click="handleClick(item)"
+    >
+      <div class="stat-icon" :style="{ color: item.color, backgroundColor: item.background }">
+        <svg-icon :icon-class="item.icon" />
       </div>
-    </el-col>
-    <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('messages')">
-        <div class="card-panel-icon-wrapper icon-message">
-          <svg-icon icon-class="message" class-name="card-panel-icon" />
-        </div>
-        <div class="card-panel-description">
-          <div class="card-panel-text">
-            消息发送量
-          </div>
-          <count-to :start-val="0" :end-val= messageLogCount :duration="1500" class="card-panel-num" />
-        </div>
+      <div class="stat-content">
+        <div class="stat-label">{{ item.label }}</div>
+        <count-to
+          :start-val="0"
+          :end-val="stats[item.valueKey]"
+          :duration="1200"
+          separator=","
+          class="stat-value"
+        />
       </div>
-    </el-col>
-    <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('job')">
-        <div class="card-panel-icon-wrapper icon-money">
-          <svg-icon icon-class="job-home-index" class-name="card-panel-icon" />
-        </div>
-        <div class="card-panel-description">
-          <div class="card-panel-text">
-            任务调度量
-          </div>
-          <count-to :start-val="0" :end-val= jobLogCount :duration="1500" class="card-panel-num" />
-        </div>
-      </div>
-    </el-col>
-    <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('proxy')">
-        <div class="card-panel-icon-wrapper icon-shopping">
-          <svg-icon icon-class="proxy" class-name="card-panel-icon" />
-        </div>
-        <div class="card-panel-description">
-          <div class="card-panel-text">
-            远程在线量
-          </div>
-          <count-to :start-val="0" :end-val= onlineProxyCount :duration="1500" class="card-panel-num" />
-        </div>
-      </div>
-    </el-col>
-  </el-row>
+      <el-icon v-if="item.clickable !== false" class="stat-arrow"><ArrowRight /></el-icon>
+    </div>
+  </div>
 </template>
 
 <script>
 import { CountTo } from 'vue3-count-to'
-import {getOnlineProxyCount} from "@/api/xianyu/proxy";
-import {getMessageLogCount} from "@/api/message/monitor";
-import {getJobLogCount} from "@/api/job/jobLog";
-import {getOperLogCount} from "@/api/monitor/operlog";
+import { ArrowRight } from '@element-plus/icons-vue'
+import { getMqttFishTotalCount } from '@/api/mqtt/mqttFish'
+import { getMessageLogCount } from '@/api/message/monitor'
+import { getJobLogCount } from '@/api/job/jobLog'
+import { getOperLogCount } from '@/api/monitor/operlog'
 
 export default {
+  name: 'PanelGroup',
   components: {
-    CountTo
+    CountTo,
+    ArrowRight
   },
   data() {
     return {
-      onlineProxyCount: 0,
-      messageLogCount: 0,
-      jobLogCount: 0,
-      operLogCount: 0
+      stats: {
+        operLogCount: 0,
+        messageLogCount: 0,
+        jobLogCount: 0,
+        iotReportCount: 0
+      },
+      panels: [
+        {
+          key: 'operLog',
+          valueKey: 'operLogCount',
+          label: '接口访问量',
+          icon: 'api',
+          color: '#1890ff',
+          background: 'rgba(24, 144, 255, 0.1)'
+        },
+        {
+          key: 'messages',
+          valueKey: 'messageLogCount',
+          label: '消息发送量',
+          icon: 'message',
+          color: '#13c2c2',
+          background: 'rgba(19, 194, 194, 0.1)'
+        },
+        {
+          key: 'job',
+          valueKey: 'jobLogCount',
+          label: '任务调度量',
+          icon: 'job-home-index',
+          color: '#722ed1',
+          background: 'rgba(114, 46, 209, 0.08)'
+        },
+        {
+          key: 'iot',
+          valueKey: 'iotReportCount',
+          label: 'IOT上报量',
+          icon: 'chart',
+          color: '#fa8c16',
+          background: 'rgba(250, 140, 22, 0.1)',
+          clickable: false
+        }
+      ]
     }
   },
   created() {
-    this.getVisitCountByBase();
+    this.refresh()
   },
   methods: {
-    getVisitCountByBase(){
-      this.getOnlineProxyCount()
-      this.getMessageLogCount()
-      this.getJobLogCount()
-      this.getOperLogCount()
+    refresh() {
+      return Promise.allSettled([
+        getMqttFishTotalCount().then(res => {
+          this.stats.iotReportCount = Number(res.data) || 0
+        }),
+        getOperLogCount().then(res => {
+          this.stats.operLogCount = Number(res.data) || 0
+        }),
+        getMessageLogCount().then(res => {
+          this.stats.messageLogCount = Number(res.data) || 0
+        }),
+        getJobLogCount().then(res => {
+          this.stats.jobLogCount = Number(res.data) || 0
+        })
+      ])
     },
-    getOnlineProxyCount(){
-      getOnlineProxyCount().then(res => {
-        this.onlineProxyCount = res.data
-      });
-    },
-    getOperLogCount(){
-      getOperLogCount().then(res => {
-        this.operLogCount = res.data
-      });
-    },
-    getMessageLogCount(){
-      getMessageLogCount().then(res => {
-        this.messageLogCount = res.data
-      });
-    },
-    getJobLogCount(){
-      getJobLogCount().then(res => {
-        this.jobLogCount = res.data
-      });
-    },
-    handleSetLineChartData(type) {
-      this.$emit('handleSetLineChartData', type)
+    handleClick(item) {
+      if (item.clickable === false) {
+        return
+      }
+      this.$emit('handleSetLineChartData', item.key)
     }
   }
 }
@@ -113,110 +116,96 @@ export default {
 
 <style lang="scss" scoped>
 .panel-group {
-  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
 
-  .card-panel-col {
-    margin-bottom: 32px;
+.stat-card {
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #edf0f5;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+
+  &:not(.is-static):hover {
+    border-color: #cfe3fb;
+    box-shadow: 0 4px 12px rgba(24, 144, 255, 0.08);
+    transform: translateY(-2px);
+
+    .stat-arrow {
+      opacity: 1;
+      color: #1890ff;
+    }
   }
 
-  .card-panel {
-    height: 108px;
-    cursor: pointer;
-    font-size: 12px;
-    position: relative;
-    overflow: hidden;
-    color: #666;
-    background: #fff;
-    box-shadow: 4px 4px 40px rgba(0, 0, 0, .05);
-    border-color: rgba(0, 0, 0, .05);
-
-    &:hover {
-      .card-panel-icon-wrapper {
-        color: #fff;
-      }
-
-      .icon-people {
-        background: #40c9c6;
-      }
-
-      .icon-message {
-        background: #36a3f7;
-      }
-
-      .icon-money {
-        background: #b1c671;
-      }
-
-      .icon-shopping {
-        background: #34bfa3
-      }
-    }
-
-    .icon-people {
-      color: #40c9c6;
-    }
-
-    .icon-message {
-      color: #36a3f7;
-    }
-
-    .icon-money {
-      color: #51f49d;
-    }
-
-    .icon-shopping {
-      color: #34bfa3
-    }
-
-    .card-panel-icon-wrapper {
-      float: left;
-      margin: 14px 0 0 14px;
-      padding: 16px;
-      transition: all 0.38s ease-out;
-      border-radius: 6px;
-    }
-
-    .card-panel-icon {
-      float: left;
-      font-size: 48px;
-    }
-
-    .card-panel-description {
-      float: right;
-      font-weight: bold;
-      margin: 26px;
-      margin-left: 0px;
-
-      .card-panel-text {
-        line-height: 18px;
-        color: rgba(0, 0, 0, 0.45);
-        font-size: 16px;
-        margin-bottom: 12px;
-      }
-
-      .card-panel-num {
-        font-size: 20px;
-      }
-    }
+  &.is-static {
+    cursor: default;
   }
 }
 
-@media (max-width:550px) {
-  .card-panel-description {
-    display: none;
+.stat-icon {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  margin-right: 14px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+
+  .svg-icon {
+    width: 24px;
+    height: 24px;
+    vertical-align: 0;
   }
+}
 
-  .card-panel-icon-wrapper {
-    float: none !important;
-    width: 100%;
-    height: 100%;
-    margin: 0 !important;
+.stat-content {
+  flex: 1;
+  min-width: 0;
+}
 
-    .svg-icon {
-      display: block;
-      margin: 14px auto !important;
-      float: none !important;
-    }
+.stat-label {
+  font-size: 13px;
+  line-height: 18px;
+  color: #8a919f;
+}
+
+.stat-value {
+  display: block;
+  margin-top: 4px;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  color: #1f2329;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-arrow {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 16px;
+  color: #c2c8d2;
+  opacity: 0;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+@media (max-width: 1200px) {
+  .panel-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .panel-group {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

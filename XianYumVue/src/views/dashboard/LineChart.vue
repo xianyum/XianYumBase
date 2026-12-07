@@ -1,10 +1,9 @@
 <template>
-  <div :class="className" :style="{height:height,width:width}" />
+  <div :class="className" :style="{ height: height, width: width }" />
 </template>
 
 <script>
-import * as echarts from 'echarts';
-import 'echarts/theme/macarons' // echarts theme
+import * as echarts from 'echarts'
 import resize from './mixins/resize'
 
 export default {
@@ -20,7 +19,7 @@ export default {
     },
     height: {
       type: String,
-      default: '350px'
+      default: '340px'
     },
     autoResize: {
       type: Boolean,
@@ -58,56 +57,120 @@ export default {
   },
   methods: {
     initChart() {
-      this.chart = echarts.init(this.$el, 'macarons')
+      this.chart = echarts.init(this.$el)
       this.setOptions(this.chartData)
     },
-    setOptions({ title,xData,yData} = {}) {
+    setOptions({ title, xData = [], yData = [] } = {}) {
+      if (!this.chart) {
+        return
+      }
       this.chart.setOption({
-        xAxis: {
-          data: xData,
-          boundaryGap: true,
-          axisTick: {
-            show: false
-          }
-        },
-        grid: {
-          left: 10,
-          right: 10,
-          bottom: 20,
-          top: 30,
-          containLabel: true
-        },
         tooltip: {
           trigger: 'axis',
           axisPointer: {
-            type: 'cross'
-          },
-          padding: [5, 10]
-        },
-        yAxis: {
-          axisTick: {
-            show: false
-          }
-        },
-        legend: {
-          data: ['expected', 'actual']
-        },
-        series: [{
-          name: title, itemStyle: {
-            normal: {
-              color: '#2597e7',
-              lineStyle: {
-                color: '#51bbf4',
-                width: 2
-              }
+            type: 'line',
+            lineStyle: {
+              color: '#c9d3e0',
+              type: 'dashed'
             }
           },
-          smooth: true,
-          type: 'line',
-          data: yData,
-          animationDuration: 2800,
-          animationEasing: 'cubicInOut'
-        }]
+          backgroundColor: 'rgba(255, 255, 255, 0.96)',
+          borderColor: '#e6ebf2',
+          borderWidth: 1,
+          padding: [8, 12],
+          textStyle: {
+            color: '#1f2329',
+            fontSize: 12
+          },
+          extraCssText: 'box-shadow: 0 4px 16px rgba(16, 24, 40, 0.08); border-radius: 6px;',
+          formatter: params => {
+            const item = params[0]
+            if (!item) {
+              return ''
+            }
+            return `${item.axisValue}<br/>${item.marker}${item.seriesName}：${Number(item.value).toLocaleString()}`
+          }
+        },
+        grid: {
+          left: 8,
+          right: 16,
+          top: 24,
+          bottom: 8,
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: xData,
+          axisLine: {
+            lineStyle: {
+              color: '#e6ebf2'
+            }
+          },
+          axisTick: {
+            show: false
+          },
+          axisLabel: {
+            color: '#8a919f',
+            fontSize: 12,
+            hideOverlap: true
+          }
+        },
+        yAxis: {
+          type: 'value',
+          minInterval: 1,
+          axisLine: {
+            show: false
+          },
+          axisTick: {
+            show: false
+          },
+          axisLabel: {
+            color: '#8a919f',
+            fontSize: 12
+          },
+          splitLine: {
+            lineStyle: {
+              color: '#eef1f5',
+              type: 'dashed'
+            }
+          }
+        },
+        series: [
+          {
+            name: title || '访问量',
+            type: 'line',
+            data: yData,
+            smooth: true,
+            showSymbol: false,
+            symbol: 'circle',
+            symbolSize: 6,
+            lineStyle: {
+              width: 2,
+              color: '#1890ff'
+            },
+            itemStyle: {
+              color: '#1890ff'
+            },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                {
+                  offset: 0,
+                  color: 'rgba(24, 144, 255, 0.2)'
+                },
+                {
+                  offset: 1,
+                  color: 'rgba(24, 144, 255, 0)'
+                }
+              ])
+            },
+            emphasis: {
+              focus: 'series'
+            },
+            animationDuration: 800,
+            animationEasing: 'cubicOut'
+          }
+        ]
       })
     }
   }
