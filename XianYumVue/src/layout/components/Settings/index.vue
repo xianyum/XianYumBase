@@ -83,158 +83,159 @@
   </el-drawer>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
 import { DocumentAdd, Refresh } from '@element-plus/icons-vue'
 import ThemePicker from '@/components/ThemePicker'
+import modal from '@/plugins/modal'
+import cache from '@/plugins/cache'
 import { useSettingsStore } from '@/store/modules/settings'
 import { useAppStore } from '@/store/modules/app'
 import { usePermissionStore } from '@/store/modules/permission'
 
-export default {
-  components: { ThemePicker },
-  expose: ['openSetting'],
-  data() {
-    const settingsStore = useSettingsStore()
-    return {
-      DocumentAdd,
-      Refresh,
-      theme: settingsStore.theme,
-      sideTheme: settingsStore.sideTheme,
-      showSettings: false
-    }
+const settingsStore = useSettingsStore()
+
+const theme = ref(settingsStore.theme)
+const sideTheme = ref(settingsStore.sideTheme)
+const showSettings = ref(false)
+
+const fixedHeader = computed({
+  get() {
+    return useSettingsStore().fixedHeader
   },
-  computed: {
-    fixedHeader: {
-      get() {
-        return useSettingsStore().fixedHeader
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'fixedHeader',
-          value: val
-        })
-      }
-    },
-    topNav: {
-      get() {
-        return useSettingsStore().topNav
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'topNav',
-          value: val
-        })
-        if (!val) {
-          useAppStore().toggleSideBarHide(false)
-          const permissionStore = usePermissionStore()
-          permissionStore.sidebarRouters = permissionStore.defaultRoutes
-        }
-      }
-    },
-    tagsView: {
-      get() {
-        return useSettingsStore().tagsView
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'tagsView',
-          value: val
-        })
-      }
-    },
-    tagsIcon: {
-      get() {
-        return useSettingsStore().tagsIcon
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'tagsIcon',
-          value: val
-        })
-      }
-    },
-    sidebarLogo: {
-      get() {
-        return useSettingsStore().sidebarLogo
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'sidebarLogo',
-          value: val
-        })
-      }
-    },
-    dynamicTitle: {
-      get() {
-        return useSettingsStore().dynamicTitle
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'dynamicTitle',
-          value: val
-        })
-        const settingsStore = useSettingsStore()
-        settingsStore.setTitle(settingsStore.title)
-      }
-    },
-    footerVisible: {
-      get() {
-        return useSettingsStore().footerVisible
-      },
-      set(val) {
-        useSettingsStore().changeSetting({
-          key: 'footerVisible',
-          value: val
-        })
-      }
-    }
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'fixedHeader',
+      value: val
+    })
+  }
+})
+
+const topNav = computed({
+  get() {
+    return useSettingsStore().topNav
   },
-  methods: {
-    themeChange(val) {
-      useSettingsStore().changeSetting({
-        key: 'theme',
-        value: val
-      })
-      this.theme = val
-    },
-    handleTheme(val) {
-      useSettingsStore().changeSetting({
-        key: 'sideTheme',
-        value: val
-      })
-      this.sideTheme = val
-    },
-    openSetting() {
-      this.showSettings = true
-    },
-    closeSetting(){
-      this.showSettings = false
-    },
-    saveSetting() {
-      this.$modal.loading("正在保存到本地，请稍候...")
-      this.$cache.local.set(
-        "layout-setting",
-        `{
-            "topNav":${this.topNav},
-            "tagsView":${this.tagsView},
-            "tagsIcon":${this.tagsIcon},
-            "fixedHeader":${this.fixedHeader},
-            "sidebarLogo":${this.sidebarLogo},
-            "dynamicTitle":${this.dynamicTitle},
-            "footerVisible":${this.footerVisible},
-            "sideTheme":"${this.sideTheme}",
-            "theme":"${this.theme}"
-          }`
-      )
-      setTimeout(this.$modal.closeLoading(), 1000)
-    },
-    resetSetting() {
-      this.$modal.loading("正在清除设置缓存并刷新，请稍候...")
-      this.$cache.local.remove("layout-setting")
-      setTimeout(() => window.location.reload(), 1000)
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'topNav',
+      value: val
+    })
+    if (!val) {
+      useAppStore().toggleSideBarHide(false)
+      const permissionStore = usePermissionStore()
+      permissionStore.sidebarRouters = permissionStore.defaultRoutes
     }
   }
+})
+
+const tagsView = computed({
+  get() {
+    return useSettingsStore().tagsView
+  },
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'tagsView',
+      value: val
+    })
+  }
+})
+
+const tagsIcon = computed({
+  get() {
+    return useSettingsStore().tagsIcon
+  },
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'tagsIcon',
+      value: val
+    })
+  }
+})
+
+const sidebarLogo = computed({
+  get() {
+    return useSettingsStore().sidebarLogo
+  },
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'sidebarLogo',
+      value: val
+    })
+  }
+})
+
+const dynamicTitle = computed({
+  get() {
+    return useSettingsStore().dynamicTitle
+  },
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'dynamicTitle',
+      value: val
+    })
+    const settingsStore = useSettingsStore()
+    settingsStore.setTitle(settingsStore.title)
+  }
+})
+
+const footerVisible = computed({
+  get() {
+    return useSettingsStore().footerVisible
+  },
+  set(val) {
+    useSettingsStore().changeSetting({
+      key: 'footerVisible',
+      value: val
+    })
+  }
+})
+
+function themeChange(val) {
+  useSettingsStore().changeSetting({
+    key: 'theme',
+    value: val
+  })
+  theme.value = val
 }
+
+function handleTheme(val) {
+  useSettingsStore().changeSetting({
+    key: 'sideTheme',
+    value: val
+  })
+  sideTheme.value = val
+}
+
+function openSetting() {
+  showSettings.value = true
+}
+
+function saveSetting() {
+  modal.loading("正在保存到本地，请稍候...")
+  cache.local.set(
+    "layout-setting",
+    `{
+        "topNav":${topNav.value},
+        "tagsView":${tagsView.value},
+        "tagsIcon":${tagsIcon.value},
+        "fixedHeader":${fixedHeader.value},
+        "sidebarLogo":${sidebarLogo.value},
+        "dynamicTitle":${dynamicTitle.value},
+        "footerVisible":${footerVisible.value},
+        "sideTheme":"${sideTheme.value}",
+        "theme":"${theme.value}"
+      }`
+  )
+  setTimeout(modal.closeLoading(), 1000)
+}
+
+function resetSetting() {
+  modal.loading("正在清除设置缓存并刷新，请稍候...")
+  cache.local.remove("layout-setting")
+  setTimeout(() => window.location.reload(), 1000)
+}
+
+defineExpose({ openSetting })
 </script>
 
 <style lang="scss" scoped>

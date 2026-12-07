@@ -25,6 +25,7 @@ export const usePermissionStore = defineStore('permission', {
           const rdata = JSON.parse(JSON.stringify(res.data))
           const sidebarRoutes = filterAsyncRouter(sdata)
           const rewriteRoutes = filterAsyncRouter(rdata, false, true)
+          ensureUniqueRouteNames(rewriteRoutes)
           const asyncRoutes = filterDynamicRoutes(dynamicRoutes)
           rewriteRoutes.push({ path: '/:pathMatch(.*)*', redirect: '/404', hidden: true })
           asyncRoutes.forEach(route => router.addRoute(route))
@@ -90,6 +91,27 @@ function filterChildren(childrenMap, lastRouter = false) {
     children = children.concat(el)
   })
   return children
+}
+
+// 后端按「菜单 path 首字母大写」生成路由 name，不同父级下同名菜单（如 server）会生成重复 name。
+// Vue Router 中同名路由后注册的会覆盖先注册的，导致部分菜单 404。这里为重复 name 追加序号。
+function ensureUniqueRouteNames(routes, used = new Set()) {
+  routes.forEach(route => {
+    if (route.name) {
+      if (used.has(route.name)) {
+        let index = 2
+        let name = `${route.name}${index}`
+        while (used.has(name)) {
+          name = `${route.name}${++index}`
+        }
+        route.name = name
+      }
+      used.add(route.name)
+    }
+    if (route.children && route.children.length) {
+      ensureUniqueRouteNames(route.children, used)
+    }
+  })
 }
 
 // 动态路由遍历，验证是否具备权限

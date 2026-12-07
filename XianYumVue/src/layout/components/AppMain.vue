@@ -12,34 +12,31 @@
   </section>
 </template>
 
-<script>
+<script setup>
+import { computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import copyright from "./Copyright/index"
 import iframeToggle from "./IframeToggle/index"
 import { useTagsViewStore } from '@/store/modules/tagsView'
 
-export default {
-  name: 'AppMain',
-  components: { iframeToggle, copyright },
-  computed: {
-    cachedViews() {
-      return useTagsViewStore().cachedViews
-    }
-  },
-  watch: {
-    $route() {
-      this.addIframe()
-    }
-  },
-  mounted() {
-    this.addIframe()
-  },
-  methods: {
-    addIframe() {
-      const { name } = this.$route
-      if (name && this.$route.meta.link) {
-        useTagsViewStore().addIframeView(this.$route)
-      }
-    }
+defineOptions({ name: 'AppMain' })
+
+const route = useRoute()
+
+const cachedViews = computed(() => useTagsViewStore().cachedViews)
+
+watch(() => route.fullPath, () => {
+  addIframe()
+})
+
+onMounted(() => {
+  addIframe()
+})
+
+function addIframe() {
+  const { name } = route
+  if (name && route.meta.link) {
+    useTagsViewStore().addIframeView(route)
   }
 }
 </script>

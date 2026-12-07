@@ -2,8 +2,8 @@
   <div class="navbar">
     <hamburger id="hamburger-container" :is-active="sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
 
-    <breadcrumb v-if="!topNav" id="breadcrumb-container" class="breadcrumb-container" />
-    <top-nav v-if="topNav" id="topmenu-container" class="topmenu-container" />
+    <breadcrumb v-if="!topNavEnabled" id="breadcrumb-container" class="breadcrumb-container" />
+    <top-nav v-if="topNavEnabled" id="topmenu-container" class="topmenu-container" />
 
     <div class="right-menu">
       <template v-if="device!=='mobile'">
@@ -45,7 +45,8 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useAppStore } from '@/store/modules/app'
 import { useUserStore } from '@/store/modules/user'
@@ -57,63 +58,38 @@ import Screenfull from '@/components/Screenfull'
 import SizeSelect from '@/components/SizeSelect'
 import Search from '@/components/HeaderSearch'
 
-export default {
-  emits: ['setLayout'],
-  components: {
-    Breadcrumb,
-    TopNav,
-    Hamburger,
-    Screenfull,
-    SizeSelect,
-    Search
-  },
-  computed: {
-    sidebar() {
-      return useAppStore().sidebar
-    },
-    avatar() {
-      return useUserStore().avatar
-    },
-    device() {
-      return useAppStore().device
-    },
-    nickName() {
-      return useUserStore().nickName
-    },
-    setting: {
-      get() {
-        return useSettingsStore().showSettings
-      }
-    },
-    topNav: {
-      get() {
-        return useSettingsStore().topNav
-      }
-    }
-  },
-  methods: {
-    setLayout() {
-      this.$emit('setLayout')
-    },
-    toGit(){
-      let url = "https://github.com/XianYum";
-      window.open(url)
-    },
-    toggleSideBar() {
-      useAppStore().toggleSideBar()
-    },
-    async logout() {
-      ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }).then(() => {
-        useUserStore().LogOut().then(() => {
-          location.href = '/index';
-        })
-      }).catch(() => {});
-    }
-  }
+const emit = defineEmits(['setLayout'])
+
+const sidebar = computed(() => useAppStore().sidebar)
+const avatar = computed(() => useUserStore().avatar)
+const device = computed(() => useAppStore().device)
+const nickName = computed(() => useUserStore().nickName)
+const setting = computed(() => useSettingsStore().showSettings)
+const topNavEnabled = computed(() => useSettingsStore().topNav)
+
+function setLayout() {
+  emit('setLayout')
+}
+
+function toGit() {
+  let url = "https://github.com/XianYum";
+  window.open(url)
+}
+
+function toggleSideBar() {
+  useAppStore().toggleSideBar()
+}
+
+async function logout() {
+  ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    useUserStore().LogOut().then(() => {
+      location.href = '/index';
+    })
+  }).catch(() => {});
 }
 </script>
 

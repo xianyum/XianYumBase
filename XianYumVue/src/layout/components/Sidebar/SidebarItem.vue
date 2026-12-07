@@ -24,77 +24,94 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { onMounted, ref, useTemplateRef } from 'vue'
 import path from '@/utils/path'
 import { isExternal } from '@/utils/validate'
+import { useAppStore } from '@/store/modules/app'
 import Item from './Item'
 import AppLink from './Link'
-import FixiOSBug from './FixiOSBug'
 
-export default {
-  name: 'SidebarItem',
-  components: { Item, AppLink },
-  mixins: [FixiOSBug],
-  props: {
-    // route object
-    item: {
-      type: Object,
-      required: true
-    },
-    isNest: {
-      type: Boolean,
-      default: false
-    },
-    basePath: {
-      type: String,
-      default: ''
-    }
+defineOptions({ name: 'SidebarItem' })
+
+const props = defineProps({
+  // route object
+  item: {
+    type: Object,
+    required: true
   },
-  data() {
-    return {
-      onlyOneChild: null
-    }
+  isNest: {
+    type: Boolean,
+    default: false
   },
-  methods: {
-    hasOneShowingChild(children = [], parent) {
-      if (!children) {
-        children = []
-      }
-      const showingChildren = children.filter(item => {
-        if (item.hidden) {
-          return false
-        }
-        // Temp set(will be used if only has one showing child)
-        this.onlyOneChild = item
-        return true
-      })
+  basePath: {
+    type: String,
+    default: ''
+  }
+})
 
-      // When there is only one child router, the child router is displayed by default
-      if (showingChildren.length === 1) {
-        return true
-      }
+const onlyOneChild = ref(null)
+const subMenuRef = useTemplateRef('subMenu')
 
-      // Show parent if there are no child router to display
-      if (showingChildren.length === 0) {
-        this.onlyOneChild = { ... parent, path: '', noShowingChildren: true }
-        return true
-      }
+onMounted(() => {
+  // In order to fix the click on menu on the ios device will trigger the mouseleave bug
+  fixBugIniOS()
+})
 
-      return false
-    },
-    resolvePath(routePath, routeQuery) {
-      if (isExternal(routePath)) {
-        return routePath
+function fixBugIniOS() {
+  const $subMenu = subMenuRef.value
+  if ($subMenu) {
+    const handleMouseleave = $subMenu.handleMouseleave
+    if (typeof handleMouseleave !== 'function') {
+      return
+    }
+    $subMenu.handleMouseleave = (e) => {
+      if (useAppStore().device === 'mobile') {
+        return
       }
-      if (isExternal(this.basePath)) {
-        return this.basePath
-      }
-      if (routeQuery) {
-        let query = JSON.parse(routeQuery)
-        return { path: path.resolve(this.basePath, routePath), query: query }
-      }
-      return path.resolve(this.basePath, routePath)
+      handleMouseleave(e)
     }
   }
+}
+
+function hasOneShowingChild(children = [], parent) {
+  if (!children) {
+    children = []
+  }
+  const showingChildren = children.filter(item => {
+    if (item.hidden) {
+      return false
+    }
+    // Temp set(will be used if only has one showing child)
+    onlyOneChild.value = item
+    return true
+  })
+
+  // When there is only one child router, the child router is displayed by default
+  if (showingChildren.length === 1) {
+    return true
+  }
+
+  // Show parent if there are no child router to display
+  if (showingChildren.length === 0) {
+    onlyOneChild.value = { ... parent, path: '', noShowingChildren: true }
+    return true
+  }
+
+  return false
+}
+
+function resolvePath(routePath, routeQuery) {
+  if (isExternal(routePath)) {
+    return routePath
+  }
+  if (isExternal(props.basePath)) {
+    return props.basePath
+  }
+  if (routeQuery) {
+    let query = JSON.parse(routeQuery)
+    return { path: path.resolve(props.basePath, routePath), query: query }
+  }
+  return path.resolve(props.basePath, routePath)
 }
 </script>

@@ -4,40 +4,36 @@
   </component>
 </template>
 
-<script>
-import { isExternal } from '@/utils/validate'
+<script setup>
+import { computed } from 'vue'
+import { isExternal as checkExternal } from '@/utils/validate'
 
-export default {
-  props: {
-    to: {
-      type: [String, Object],
-      required: true
+const props = defineProps({
+  to: {
+    type: [String, Object],
+    required: true
+  }
+})
+
+const isExternal = computed(() => checkExternal(props.to))
+
+const type = computed(() => {
+  if (isExternal.value) {
+    return 'a'
+  }
+  return 'router-link'
+})
+
+function linkProps(to) {
+  if (isExternal.value) {
+    return {
+      href: to,
+      target: '_blank',
+      rel: 'noopener'
     }
-  },
-  computed: {
-    isExternal() {
-      return isExternal(this.to)
-    },
-    type() {
-      if (this.isExternal) {
-        return 'a'
-      }
-      return 'router-link'
-    }
-  },
-  methods: {
-    linkProps(to) {
-      if (this.isExternal) {
-        return {
-          href: to,
-          target: '_blank',
-          rel: 'noopener'
-        }
-      }
-      return {
-        to: to
-      }
-    }
+  }
+  return {
+    to: to
   }
 }
 </script>

@@ -316,7 +316,7 @@ const queryFields = computed(() => [
     valueFormat: 'YYYY-MM-DD HH:mm:ss',
     startPlaceholder: '开始日期',
     endPlaceholder: '结束日期',
-    defaultTime: ['00:00:00', '23:59:59'],
+    defaultTime: [new Date(2000, 0, 1, 0, 0, 0), new Date(2000, 0, 1, 23, 59, 59)],
     attrs: { shortcuts: shortcuts }
   },
   { prop: 'status', label: '状态', type: 'select', placeholder: '请选择状态', options: statusList },

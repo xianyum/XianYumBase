@@ -15,92 +15,89 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import { scrollTo } from '@/utils/scroll-to'
 
-export default {
+defineOptions({
   name: 'Pagination',
-  inheritAttrs: false,
-  props: {
-    total: {
-      required: true,
-      type: [Number, String]
-    },
-    page: {
-      type: Number,
-      default: 1
-    },
-    limit: {
-      type: Number,
-      default: 20
-    },
-    pageSizes: {
-      type: Array,
-      default() {
-        return [10, 20, 30, 50]
-      }
-    },
-    // 移动端页码按钮的数量端默认值5
-    pagerCount: {
-      type: Number,
-      default: document.body.clientWidth < 992 ? 5 : 7
-    },
-    layout: {
-      type: String,
-      default: 'total, sizes, prev, pager, next, jumper'
-    },
-    background: {
-      type: Boolean,
-      default: true
-    },
-    autoScroll: {
-      type: Boolean,
-      default: true
-    },
-    hidden: {
-      type: Boolean,
-      default: false
+  inheritAttrs: false
+})
+
+const props = defineProps({
+  total: {
+    required: true,
+    type: [Number, String]
+  },
+  page: {
+    type: Number,
+    default: 1
+  },
+  limit: {
+    type: Number,
+    default: 20
+  },
+  pageSizes: {
+    type: Array,
+    default() {
+      return [10, 20, 30, 50]
     }
   },
-  computed: {
-    // 后端统一将 Long 序列化为字符串，这里转成数字，否则 el-pagination 无法计算总页数，导致最后一页仍可继续翻页
-    totalCount() {
-      const total = Number(this.total)
-      return isNaN(total) ? 0 : total
-    },
-    currentPage: {
-      get() {
-        return this.page
-      },
-      set(val) {
-        this.$emit('update:page', val)
-      }
-    },
-    pageSize: {
-      get() {
-        return this.limit
-      },
-      set(val) {
-        this.$emit('update:limit', val)
-      }
-    }
+  // 移动端页码按钮的数量端默认值5
+  pagerCount: {
+    type: Number,
+    default: document.body.clientWidth < 992 ? 5 : 7
   },
-  methods: {
-    handleSizeChange(val) {
-      if (this.currentPage * val > this.totalCount) {
-        this.currentPage = 1
-      }
-      this.$emit('pagination', { page: this.currentPage, limit: val })
-      if (this.autoScroll) {
-        scrollTo(0, 800)
-      }
-    },
-    handleCurrentChange(val) {
-      this.$emit('pagination', { page: val, limit: this.pageSize })
-      if (this.autoScroll) {
-        scrollTo(0, 800)
-      }
-    }
+  layout: {
+    type: String,
+    default: 'total, sizes, prev, pager, next, jumper'
+  },
+  background: {
+    type: Boolean,
+    default: true
+  },
+  autoScroll: {
+    type: Boolean,
+    default: true
+  },
+  hidden: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['update:page', 'update:limit', 'pagination'])
+
+// 后端统一将 Long 序列化为字符串，这里转成数字，否则 el-pagination 无法计算总页数，导致最后一页仍可继续翻页
+const totalCount = computed(() => {
+  const total = Number(props.total)
+  return isNaN(total) ? 0 : total
+})
+
+const currentPage = computed({
+  get: () => props.page,
+  set: val => emit('update:page', val)
+})
+
+const pageSize = computed({
+  get: () => props.limit,
+  set: val => emit('update:limit', val)
+})
+
+function handleSizeChange(val) {
+  if (currentPage.value * val > totalCount.value) {
+    currentPage.value = 1
+  }
+  emit('pagination', { page: currentPage.value, limit: val })
+  if (props.autoScroll) {
+    scrollTo(0, 800)
+  }
+}
+
+function handleCurrentChange(val) {
+  emit('pagination', { page: val, limit: pageSize.value })
+  if (props.autoScroll) {
+    scrollTo(0, 800)
   }
 }
 </script>

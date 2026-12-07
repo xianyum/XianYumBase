@@ -15,48 +15,44 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/store/modules/app'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 
-export default {
-  data() {
-    return {
-      sizeOptions: [
-        { label: 'Default', value: 'default' },
-        { label: 'Large', value: 'large' },
-        { label: 'Small', value: 'small' }
-      ]
-    }
-  },
-  computed: {
-    size() {
-      return useAppStore().size
-    }
-  },
-  methods: {
-    handleSetSize(size) {
-      useAppStore().setSize(size)
-      this.refreshView()
-      ElMessage({
-        message: 'Switch Size Success',
-        type: 'success'
-      })
-    },
-    refreshView() {
-      // In order to make the cached page re-rendered
-      useTagsViewStore().delAllCachedViews(this.$route)
+const route = useRoute()
+const router = useRouter()
 
-      const { fullPath } = this.$route
+const sizeOptions = [
+  { label: 'Default', value: 'default' },
+  { label: 'Large', value: 'large' },
+  { label: 'Small', value: 'small' }
+]
 
-      this.$nextTick(() => {
-        this.$router.replace({
-          path: '/redirect' + fullPath
-        })
-      })
-    }
-  }
+const size = computed(() => useAppStore().size)
+
+function handleSetSize(sizeValue) {
+  useAppStore().setSize(sizeValue)
+  refreshView()
+  ElMessage({
+    message: 'Switch Size Success',
+    type: 'success'
+  })
+}
+
+function refreshView() {
+  // In order to make the cached page re-rendered
+  useTagsViewStore().delAllCachedViews(route)
+
+  const { fullPath } = route
+
+  nextTick(() => {
+    router.replace({
+      path: '/redirect' + fullPath
+    })
+  })
 }
 </script>
 

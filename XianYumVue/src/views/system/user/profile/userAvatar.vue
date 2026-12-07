@@ -57,6 +57,7 @@
 import { ref, useTemplateRef } from 'vue'
 import { useUserStore } from '@/store/modules/user'
 import { VueCropper } from 'vue-cropper'
+import 'vue-cropper/dist/index.css'
 import { uploadAvatar } from '@/api/system/user'
 import { debounce } from '@/utils'
 import { Plus, Minus, RefreshLeft, RefreshRight, Upload } from '@element-plus/icons-vue'

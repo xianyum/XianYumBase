@@ -21,80 +21,73 @@
     </el-dialog>
   </div>
 </template>
-<script>
+<script setup>
+import { ref, computed } from 'vue'
 import { Search, Refresh, Menu } from '@element-plus/icons-vue'
 
-export default {
-  name: "RightToolbar",
-  data() {
-    return {
-      // 显隐数据
-      value: [],
-      // 弹出层标题
-      title: "显示/隐藏",
-      // 是否显示弹出层
-      open: false,
-      Search,
-      Refresh,
-      Menu
-    };
+defineOptions({ name: 'RightToolbar' })
+
+const props = defineProps({
+  showSearch: {
+    type: Boolean,
+    default: true,
   },
-  props: {
-    showSearch: {
-      type: Boolean,
-      default: true,
-    },
-    columns: {
-      type: Array,
-    },
-    search: {
-      type: Boolean,
-      default: true,
-    },
-    gutter: {
-      type: Number,
-      default: 10,
-    },
+  columns: {
+    type: Array,
   },
-  computed: {
-    style() {
-      const ret = {};
-      if (this.gutter) {
-        ret.marginRight = `${this.gutter / 2}px`;
-      }
-      return ret;
-    }
+  search: {
+    type: Boolean,
+    default: true,
   },
-  created() {
-    // 显隐列初始默认隐藏列
-    for (let item in this.columns) {
-      if (this.columns[item].visible === false) {
-        this.value.push(parseInt(item));
-      }
-    }
+  gutter: {
+    type: Number,
+    default: 10,
   },
-  methods: {
-    // 搜索
-    toggleSearch() {
-      this.$emit("update:showSearch", !this.showSearch);
-    },
-    // 刷新
-    refresh() {
-      this.$emit("queryTable");
-    },
-    // 右侧列表元素变化
-    dataChange(data) {
-      for (let item in this.columns) {
-        const key = this.columns[item].key;
-        this.columns[item].visible = !data.includes(key);
-      }
-    },
-    // 打开显隐列dialog
-    showColumn() {
-      this.open = true;
-    },
-  },
-};
+})
+
+const emit = defineEmits(['update:showSearch', 'queryTable'])
+
+// 显隐数据
+const value = ref([])
+// 弹出层标题
+const title = ref('显示/隐藏')
+// 是否显示弹出层
+const open = ref(false)
+
+const style = computed(() => {
+  const ret = {}
+  if (props.gutter) {
+    ret.marginRight = `${props.gutter / 2}px`
+  }
+  return ret
+})
+
+// 显隐列初始默认隐藏列
+for (const item in props.columns) {
+  if (props.columns[item].visible === false) {
+    value.value.push(parseInt(item))
+  }
+}
+
+// 搜索
+function toggleSearch() {
+  emit('update:showSearch', !props.showSearch)
+}
+// 刷新
+function refresh() {
+  emit('queryTable')
+}
+// 右侧列表元素变化
+function dataChange(data) {
+  for (const item in props.columns) {
+    const key = props.columns[item].key
+    props.columns[item].visible = !data.includes(key)
+  }
+}
+// 打开显隐列dialog
+function showColumn() {
+  open.value = true
+}
 </script>
 <style lang="scss" scoped>
 :deep(.el-transfer__button) {

@@ -42,177 +42,169 @@
   </div>
 </template>
 
-<script>
-import { getToken } from "@/utils/auth";
-import { isExternal } from "@/utils/validate";
+<script setup>
+import { ref, computed, watch, useTemplateRef } from 'vue'
+import { getToken } from '@/utils/auth'
+import { isExternal } from '@/utils/validate'
 import { Plus } from '@element-plus/icons-vue'
+import modal from '@/plugins/modal'
 
-export default {
-  components: { Plus },
-  props: {
-    modelValue: [String, Object, Array],
-    // 图片数量限制
-    limit: {
-      type: Number,
-      default: 5,
-    },
-    // 大小限制(MB)
-    fileSize: {
-      type: Number,
-      default: 5,
-    },
-    // 文件类型, 例如['png', 'jpg', 'jpeg']
-    fileType: {
-      type: Array,
-      default: () => ["png", "jpg", "jpeg"],
-    },
-    // 是否显示提示
-    isShowTip: {
-      type: Boolean,
-      default: true
-    }
+const props = defineProps({
+  modelValue: [String, Object, Array],
+  // 图片数量限制
+  limit: {
+    type: Number,
+    default: 5,
   },
-  data() {
-    return {
-      number: 0,
-      uploadList: [],
-      dialogImageUrl: "",
-      dialogVisible: false,
-      hideUpload: false,
-      baseUrl: import.meta.env.VITE_APP_BASE_API,
-      uploadImgUrl: import.meta.env.VITE_APP_BASE_API + "/common/upload", // 上传的图片服务器地址
-      headers: {
-        Authorization: "Bearer " + getToken(),
-      },
-      fileList: []
-    };
+  // 大小限制(MB)
+  fileSize: {
+    type: Number,
+    default: 5,
   },
-  watch: {
-    modelValue: {
-      handler(val) {
-        if (val) {
-          // 首先将值转为数组
-          const list = Array.isArray(val) ? val : val.split(',');
-          // 然后将数组转为对象数组
-          this.fileList = list.map(item => {
-            if (typeof item === "string") {
-              if (item.indexOf(this.baseUrl) === -1 && !isExternal(item)) {
-                item = { name: this.baseUrl + item, url: this.baseUrl + item };
-              } else {
-                item = { name: item, url: item };
-              }
-            }
-            return item;
-          });
+  // 文件类型, 例如['png', 'jpg', 'jpeg']
+  fileType: {
+    type: Array,
+    default: () => ['png', 'jpg', 'jpeg'],
+  },
+  // 是否显示提示
+  isShowTip: {
+    type: Boolean,
+    default: true
+  }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+const number = ref(0)
+const uploadList = ref([])
+const dialogImageUrl = ref('')
+const dialogVisible = ref(false)
+const baseUrl = import.meta.env.VITE_APP_BASE_API
+const uploadImgUrl = import.meta.env.VITE_APP_BASE_API + '/common/upload' // 上传的图片服务器地址
+const headers = {
+  Authorization: 'Bearer ' + getToken(),
+}
+const fileList = ref([])
+
+const imageUpload = useTemplateRef('imageUpload')
+
+watch(() => props.modelValue, val => {
+  if (val) {
+    // 首先将值转为数组
+    const list = Array.isArray(val) ? val : val.split(',')
+    // 然后将数组转为对象数组
+    fileList.value = list.map(item => {
+      if (typeof item === 'string') {
+        if (item.indexOf(baseUrl) === -1 && !isExternal(item)) {
+          item = { name: baseUrl + item, url: baseUrl + item }
         } else {
-          this.fileList = [];
-          return [];
+          item = { name: item, url: item }
         }
-      },
-      deep: true,
-      immediate: true
-    }
-  },
-  computed: {
-    // 是否显示提示
-    showTip() {
-      return this.isShowTip && (this.fileType || this.fileSize);
-    },
-  },
-  methods: {
-    // 上传前loading加载
-    handleBeforeUpload(file) {
-      let isImg = false;
-      if (this.fileType.length) {
-        let fileExtension = "";
-        if (file.name.lastIndexOf(".") > -1) {
-          fileExtension = file.name.slice(file.name.lastIndexOf(".") + 1);
-        }
-        isImg = this.fileType.some(type => {
-          if (file.type.indexOf(type) > -1) return true;
-          if (fileExtension && fileExtension.indexOf(type) > -1) return true;
-          return false;
-        });
-      } else {
-        isImg = file.type.indexOf("image") > -1;
       }
+      return item
+    })
+  } else {
+    fileList.value = []
+    return []
+  }
+}, { deep: true, immediate: true })
 
-      if (!isImg) {
-        this.$modal.msgError(`文件格式不正确，请上传${this.fileType.join("/")}图片格式文件!`);
-        return false;
-      }
-      if (file.name.includes(',')) {
-        this.$modal.msgError('文件名不正确，不能包含英文逗号!');
-        return false;
-      }
-      if (this.fileSize) {
-        const isLt = file.size / 1024 / 1024 < this.fileSize;
-        if (!isLt) {
-          this.$modal.msgError(`上传头像图片大小不能超过 ${this.fileSize} MB!`);
-          return false;
-        }
-      }
-      this.$modal.loading("正在上传图片，请稍候...");
-      this.number++;
-    },
-    // 文件个数超出
-    handleExceed() {
-      this.$modal.msgError(`上传文件数量不能超过 ${this.limit} 个!`);
-    },
-    // 上传成功回调
-    handleUploadSuccess(res, file) {
-      if (res.code === 200) {
-        this.uploadList.push({ name: res.fileName, url: res.fileName });
-        this.uploadedSuccessfully();
-      } else {
-        this.number--;
-        this.$modal.closeLoading();
-        this.$modal.msgError(res.msg);
-        this.$refs.imageUpload.handleRemove(file);
-        this.uploadedSuccessfully();
-      }
-    },
-    // 删除图片
-    handleDelete(file) {
-      const findex = this.fileList.map(f => f.name).indexOf(file.name);
-      if (findex > -1) {
-        this.fileList.splice(findex, 1);
-        this.$emit("update:modelValue", this.listToString(this.fileList));
-      }
-    },
-    // 上传失败
-    handleUploadError() {
-      this.$modal.msgError("上传图片失败，请重试");
-      this.$modal.closeLoading();
-    },
-    // 上传结束处理
-    uploadedSuccessfully() {
-      if (this.number > 0 && this.uploadList.length === this.number) {
-        this.fileList = this.fileList.concat(this.uploadList);
-        this.uploadList = [];
-        this.number = 0;
-        this.$emit("update:modelValue", this.listToString(this.fileList));
-        this.$modal.closeLoading();
-      }
-    },
-    // 预览
-    handlePictureCardPreview(file) {
-      this.dialogImageUrl = file.url;
-      this.dialogVisible = true;
-    },
-    // 对象转成指定字符串分隔
-    listToString(list, separator) {
-      let strs = "";
-      separator = separator || ",";
-      for (let i in list) {
-        if (list[i].url) {
-          strs += list[i].url.replace(this.baseUrl, "") + separator;
-        }
-      }
-      return strs != '' ? strs.substr(0, strs.length - 1) : '';
+// 是否显示提示
+const showTip = computed(() => {
+  return props.isShowTip && (props.fileType || props.fileSize)
+})
+
+// 上传前loading加载
+function handleBeforeUpload(file) {
+  let isImg = false
+  if (props.fileType.length) {
+    let fileExtension = ''
+    if (file.name.lastIndexOf('.') > -1) {
+      fileExtension = file.name.slice(file.name.lastIndexOf('.') + 1)
+    }
+    isImg = props.fileType.some(type => {
+      if (file.type.indexOf(type) > -1) return true
+      if (fileExtension && fileExtension.indexOf(type) > -1) return true
+      return false
+    })
+  } else {
+    isImg = file.type.indexOf('image') > -1
+  }
+
+  if (!isImg) {
+    modal.msgError(`文件格式不正确，请上传${props.fileType.join('/')}图片格式文件!`)
+    return false
+  }
+  if (file.name.includes(',')) {
+    modal.msgError('文件名不正确，不能包含英文逗号!')
+    return false
+  }
+  if (props.fileSize) {
+    const isLt = file.size / 1024 / 1024 < props.fileSize
+    if (!isLt) {
+      modal.msgError(`上传头像图片大小不能超过 ${props.fileSize} MB!`)
+      return false
     }
   }
-};
+  modal.loading('正在上传图片，请稍候...')
+  number.value++
+}
+// 文件个数超出
+function handleExceed() {
+  modal.msgError(`上传文件数量不能超过 ${props.limit} 个!`)
+}
+// 上传成功回调
+function handleUploadSuccess(res, file) {
+  if (res.code === 200) {
+    uploadList.value.push({ name: res.fileName, url: res.fileName })
+    uploadedSuccessfully()
+  } else {
+    number.value--
+    modal.closeLoading()
+    modal.msgError(res.msg)
+    imageUpload.value.handleRemove(file)
+    uploadedSuccessfully()
+  }
+}
+// 删除图片
+function handleDelete(file) {
+  const findex = fileList.value.map(f => f.name).indexOf(file.name)
+  if (findex > -1) {
+    fileList.value.splice(findex, 1)
+    emit('update:modelValue', listToString(fileList.value))
+  }
+}
+// 上传失败
+function handleUploadError() {
+  modal.msgError('上传图片失败，请重试')
+  modal.closeLoading()
+}
+// 上传结束处理
+function uploadedSuccessfully() {
+  if (number.value > 0 && uploadList.value.length === number.value) {
+    fileList.value = fileList.value.concat(uploadList.value)
+    uploadList.value = []
+    number.value = 0
+    emit('update:modelValue', listToString(fileList.value))
+    modal.closeLoading()
+  }
+}
+// 预览
+function handlePictureCardPreview(file) {
+  dialogImageUrl.value = file.url
+  dialogVisible.value = true
+}
+// 对象转成指定字符串分隔
+function listToString(list, separator) {
+  let strs = ''
+  separator = separator || ','
+  for (const i in list) {
+    if (list[i].url) {
+      strs += list[i].url.replace(baseUrl, '') + separator
+    }
+  }
+  return strs != '' ? strs.substr(0, strs.length - 1) : ''
+}
 </script>
 <style scoped lang="scss">
 // .el-upload--picture-card 控制加号部分

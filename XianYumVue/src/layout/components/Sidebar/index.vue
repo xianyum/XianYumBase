@@ -23,44 +23,34 @@
     </div>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAppStore } from '@/store/modules/app'
 import { useSettingsStore } from '@/store/modules/settings'
 import { usePermissionStore } from '@/store/modules/permission'
-import Logo from "./Logo"
-import SidebarItem from "./SidebarItem"
-import variables from "@/assets/styles/theme"
+import Logo from './Logo'
+import SidebarItem from './SidebarItem'
+import variables from '@/assets/styles/theme'
 
-export default {
-    components: { SidebarItem, Logo },
-    computed: {
-        settings() {
-            return useSettingsStore()
-        },
-        sidebarRouters() {
-            return usePermissionStore().sidebarRouters
-        },
-        sidebar() {
-            return useAppStore().sidebar
-        },
-        activeMenu() {
-            const route = this.$route
-            const { meta, path } = route
-            // if set path, the sidebar will highlight the path you set
-            if (meta.activeMenu) {
-                return meta.activeMenu
-            }
-            return path
-        },
-        showLogo() {
-            return this.settings.sidebarLogo
-        },
-        variables() {
-            return variables
-        },
-        isCollapse() {
-            return !this.sidebar.opened
-        }
-    }
-}
+const route = useRoute()
+
+const settings = computed(() => useSettingsStore())
+
+const sidebarRouters = computed(() => usePermissionStore().sidebarRouters)
+
+const sidebar = computed(() => useAppStore().sidebar)
+
+const activeMenu = computed(() => {
+  const { meta, path } = route
+  // if set path, the sidebar will highlight the path you set
+  if (meta.activeMenu) {
+    return meta.activeMenu
+  }
+  return path
+})
+
+const showLogo = computed(() => settings.value.sidebarLogo)
+
+const isCollapse = computed(() => !sidebar.value.opened)
 </script>

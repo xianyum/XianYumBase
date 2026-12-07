@@ -536,23 +536,12 @@ function handleAdd() {
 function handleUpdate(row) {
   reset()
   const roleId = row.id || ids.value
-  // const roleMenu = this.getRoleMenuTreeselect(roleId);
   getRole(roleId).then(response => {
     if (response.data) {
       response.data.status = response.data.status.toString()
     }
     form.value = response.data
     open.value = true
-    // this.$nextTick(() => {
-    //   roleMenu.then(res => {
-    //     let checkedKeys = res.checkedKeys
-    //     checkedKeys.forEach((v) => {
-    //         this.$nextTick(()=>{
-    //             this.$refs.menu.setChecked(v, true ,false);
-    //         })
-    //     })
-    //   });
-    // });
     title.value = '修改角色'
   })
 }
@@ -562,14 +551,12 @@ function submitForm() {
   formRef.value.validate(valid => {
     if (valid) {
       if (form.value.id != undefined) {
-        // this.form.menuIds = this.getMenuAllCheckedKeys();
         updateRole(form.value).then(response => {
           modal.msgSuccess('修改成功')
           open.value = false
           getList()
         })
       } else {
-        // this.form.menuIds = this.getMenuAllCheckedKeys();
         addRole(form.value).then(response => {
           modal.msgSuccess('新增成功')
           open.value = false

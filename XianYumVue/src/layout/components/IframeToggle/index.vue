@@ -10,25 +10,18 @@
   </transition-group>
 </template>
 
-<script>
-import InnerLink from "../InnerLink/index"
+<script setup>
+import { computed } from 'vue'
+import InnerLink from '../InnerLink/index'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 
-export default {
-  components: { InnerLink },
-  computed: {
-    iframeViews() {
-      return useTagsViewStore().iframeViews
-    }
-  },
-  methods: {
-    iframeUrl(url, query) {
-      if (Object.keys(query).length > 0) {
-        let params = Object.keys(query).map((key) => key + "=" + query[key]).join("&")
-        return url + "?" + params
-      }
-      return url
-    }
+const iframeViews = computed(() => useTagsViewStore().iframeViews)
+
+function iframeUrl(url, query) {
+  if (Object.keys(query).length > 0) {
+    const params = Object.keys(query).map(key => key + '=' + query[key]).join('&')
+    return url + '?' + params
   }
+  return url
 }
 </script>

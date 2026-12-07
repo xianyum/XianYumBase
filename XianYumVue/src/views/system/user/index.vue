@@ -58,11 +58,6 @@
       </el-table-column>
       <el-table-column label="手机号" align="center" prop="mobile" v-if="columns[2].visible"/>
       <el-table-column label="邮箱" align="center" prop="email" v-if="columns[3].visible"/>
-<!--      <el-table-column label="账号类型" align="center" prop="accountType" v-if="columns[8].visible">-->
-<!--        <template v-slot="scope">-->
-<!--          <dict-tag :options="dict.type.sys_user_account_type" :value="scope.row.accountType"/>-->
-<!--        </template>-->
-<!--      </el-table-column>-->
       <el-table-column label="状态" align="center" prop="status" v-if="columns[4].visible">
         <template #default="{ row }">
           <el-switch

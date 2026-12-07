@@ -152,6 +152,19 @@
           }
         }
       }
+
+      // 普通菜单项（无子菜单，如“首页”）折叠时同样隐藏文字。
+      // Element Plus 内置规则使用直接子选择器 .el-menu--collapse > .el-menu-item > span，
+      // 而菜单项被 div / a 包裹后无法命中，故在此补充。
+      .el-menu-item {
+        &>span {
+          height: 0;
+          width: 0;
+          overflow: hidden;
+          visibility: hidden;
+          display: inline-block;
+        }
+      }
     }
   }
 

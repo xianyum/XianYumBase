@@ -19,40 +19,42 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
 import icons from './requireIcons'
 import { Search } from '@element-plus/icons-vue'
-export default {
-  name: 'IconSelect',
-  components: { Search },
-  props: {
-    activeIcon: {
-      type: String
-    }
-  },
-  data() {
-    return {
-      name: '',
-      iconList: icons
-    }
-  },
-  methods: {
-    filterIcons() {
-      this.iconList = icons
-      if (this.name) {
-        this.iconList = this.iconList.filter(item => item.includes(this.name))
-      }
-    },
-    selectedIcon(name) {
-      this.$emit('selected', name)
-      document.body.click()
-    },
-    reset() {
-      this.name = ''
-      this.iconList = icons
-    }
+
+defineOptions({ name: 'IconSelect' })
+
+defineProps({
+  activeIcon: {
+    type: String
+  }
+})
+
+const emit = defineEmits(['selected'])
+
+const name = ref('')
+const iconList = ref(icons)
+
+function filterIcons() {
+  iconList.value = icons
+  if (name.value) {
+    iconList.value = iconList.value.filter(item => item.includes(name.value))
   }
 }
+
+function selectedIcon(icon) {
+  emit('selected', icon)
+  document.body.click()
+}
+
+function reset() {
+  name.value = ''
+  iconList.value = icons
+}
+
+defineExpose({ reset })
 </script>
 
 <style rel="stylesheet/scss" lang="scss" scoped>

@@ -13,34 +13,25 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
 import logoImg from '@/assets/logo/logo.png'
 import { useSettingsStore } from '@/store/modules/settings'
 import variables from '@/assets/styles/theme'
 
-export default {
-  name: 'SidebarLogo',
-  props: {
-    collapse: {
-      type: Boolean,
-      required: true
-    }
-  },
-  computed: {
-    variables() {
-      return variables
-    },
-    sideTheme() {
-      return useSettingsStore().sideTheme
-    }
-  },
-  data() {
-    return {
-      title: import.meta.env.VITE_APP_TITLE,
-      logo: logoImg
-    }
+defineOptions({ name: 'SidebarLogo' })
+
+defineProps({
+  collapse: {
+    type: Boolean,
+    required: true
   }
-}
+})
+
+const sideTheme = computed(() => useSettingsStore().sideTheme)
+
+const title = ref(import.meta.env.VITE_APP_TITLE)
+const logo = ref(logoImg)
 </script>
 
 <style lang="scss" scoped>

@@ -1,8 +1,8 @@
 <template>
   <div :class="classObj" class="app-wrapper" :style="{'--current-color': theme}">
-    <div v-if="device==='mobile'&&sidebar.opened" class="drawer-bg" @click="handleClickOutside"/>
-    <sidebar v-if="!sidebar.hide" class="sidebar-container"/>
-    <div :class="{hasTagsView:needTagsView,sidebarHide:sidebar.hide}" class="main-container">
+    <div v-if="device==='mobile'&&sidebarState.opened" class="drawer-bg" @click="handleClickOutside"/>
+    <sidebar v-if="!sidebarState.hide" class="sidebar-container"/>
+    <div :class="{hasTagsView:needTagsView,sidebarHide:sidebarState.hide}" class="main-container">
       <div :class="{'fixed-header':fixedHeader}">
         <navbar @setLayout="setLayout"/>
         <tags-view v-if="needTagsView"/>
@@ -13,58 +13,37 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, useTemplateRef } from 'vue'
 import { AppMain, Navbar, Settings, Sidebar, TagsView } from './components'
-import ResizeMixin from './mixin/ResizeHandler'
+import useResizeHandler from './composables/useResizeHandler'
 import { useAppStore } from '@/store/modules/app'
 import { useSettingsStore } from '@/store/modules/settings'
 
-export default {
-  name: 'Layout',
-  components: {
-    AppMain,
-    Navbar,
-    Settings,
-    Sidebar,
-    TagsView
-  },
-  mixins: [ResizeMixin],
-  computed: {
-    theme() {
-      return useSettingsStore().theme
-    },
-    sideTheme() {
-      return useSettingsStore().sideTheme
-    },
-    sidebar() {
-      return useAppStore().sidebar
-    },
-    device() {
-      return useAppStore().device
-    },
-    needTagsView() {
-      return useSettingsStore().tagsView
-    },
-    fixedHeader() {
-      return useSettingsStore().fixedHeader
-    },
-    classObj() {
-      return {
-        hideSidebar: !this.sidebar.opened,
-        openSidebar: this.sidebar.opened,
-        withoutAnimation: this.sidebar.withoutAnimation,
-        mobile: this.device === 'mobile'
-      }
-    }
-  },
-  methods: {
-    handleClickOutside() {
-      useAppStore().closeSideBar({ withoutAnimation: false })
-    },
-    setLayout() {
-      this.$refs.settingRef.openSetting()
-    }
-  }
+defineOptions({ name: 'Layout' })
+
+const settingRef = useTemplateRef('settingRef')
+
+useResizeHandler()
+
+const theme = computed(() => useSettingsStore().theme)
+const sidebarState = computed(() => useAppStore().sidebar)
+const device = computed(() => useAppStore().device)
+const needTagsView = computed(() => useSettingsStore().tagsView)
+const fixedHeader = computed(() => useSettingsStore().fixedHeader)
+const classObj = computed(() => ({
+  hideSidebar: !sidebarState.value.opened,
+  openSidebar: sidebarState.value.opened,
+  withoutAnimation: sidebarState.value.withoutAnimation,
+  mobile: device.value === 'mobile'
+}))
+
+function handleClickOutside() {
+  useAppStore().closeSideBar({ withoutAnimation: false })
+}
+
+function setLayout() {
+  settingRef.value.openSetting()
 }
 </script>
 

@@ -7,20 +7,17 @@
   </el-config-provider>
 </template>
 
-<script>
-import ThemePicker from "@/components/ThemePicker";
+<script setup>
+import { computed } from 'vue'
+import ThemePicker from "@/components/ThemePicker"
 import { useAppStore } from '@/store/modules/app'
 
-export default {
-  name: "App",
-  components: { ThemePicker },
-  computed: {
-    size() {
-      const size = useAppStore().size
-      if (size === 'medium') return 'default'
-      if (size === 'mini') return 'small'
-      return size || 'default'
-    }
-  }
-};
+defineOptions({ name: 'App' })
+
+const size = computed(() => {
+  const sizeValue = useAppStore().size
+  if (sizeValue === 'medium') return 'default'
+  if (sizeValue === 'mini') return 'small'
+  return sizeValue || 'default'
+})
 </script>

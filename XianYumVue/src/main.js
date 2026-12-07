@@ -20,7 +20,7 @@ import './assets/icons' // icon
 import './permission' // permission control
 import { getDicts } from "@/api/system/dict/data";
 import { getPublicSystemConstant, getPrivateSystemConstant } from "@/api/common/systemConstant";
-import { parseTime, resetForm, addDateRange, selectDictLabel, selectDictLabels, handleTree } from "@/utils/ruoyi";
+import { parseTime, addDateRange, selectDictLabel, selectDictLabels, handleTree } from "@/utils/ruoyi";
 import SvgIcon from '@/components/SvgIcon'
 // 分页组件
 import Pagination from "@/components/Pagination";
@@ -38,8 +38,6 @@ import ImageUpload from "@/components/ImageUpload"
 import ImagePreview from "@/components/ImagePreview"
 // 字典标签组件
 import DictTag from '@/components/DictTag'
-// 字典数据组件
-import DictData from '@/components/DictData'
 
 const app = createApp(App)
 
@@ -48,7 +46,6 @@ app.config.globalProperties.getDicts = getDicts
 app.config.globalProperties.getPublicSystemConstant = getPublicSystemConstant
 app.config.globalProperties.getPrivateSystemConstant = getPrivateSystemConstant
 app.config.globalProperties.parseTime = parseTime
-app.config.globalProperties.resetForm = resetForm
 app.config.globalProperties.addDateRange = addDateRange
 app.config.globalProperties.selectDictLabel = selectDictLabel
 app.config.globalProperties.selectDictLabels = selectDictLabels
@@ -80,7 +77,5 @@ app.use(ElementPlus, {
 
 app.use(pinia)
 app.use(router)
-
-DictData.install(app)
 
 app.mount('#app')

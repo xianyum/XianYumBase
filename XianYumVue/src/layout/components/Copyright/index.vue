@@ -4,19 +4,12 @@
   </footer>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import { useSettingsStore } from '@/store/modules/settings'
 
-export default {
-  computed: {
-    visible() {
-      return useSettingsStore().footerVisible
-    },
-    content() {
-      return useSettingsStore().footerContent
-    }
-  }
-}
+const visible = computed(() => useSettingsStore().footerVisible)
+const content = computed(() => useSettingsStore().footerContent)
 </script>
 
 <style scoped>

@@ -34,7 +34,7 @@
             <el-input
               v-model="loginForm.username"
               type="text"
-              auto-complete="off"
+              autocomplete="off"
               placeholder="账号"
               @keyup.enter="handleLogin"
             >
@@ -47,7 +47,7 @@
             <el-input
               v-model="loginForm.password"
               type="password"
-              auto-complete="off"
+              autocomplete="off"
               placeholder="密码"
               @keyup.enter="handleLogin"
             >
@@ -517,8 +517,19 @@ getCookie()
     .el-input {
       height: 36px;
       input {
-        height: 36px;
         font-size: 14px;
+
+        // 浏览器记住密码自动填充时会给 input 强制铺一层浅蓝底色，
+        // 该底色会盖住 wrapper 的 inset 边框并顶出圆角，这里用内阴影盖回白色
+        &:-webkit-autofill,
+        &:-webkit-autofill:hover,
+        &:-webkit-autofill:focus,
+        &:-webkit-autofill:active {
+          -webkit-text-fill-color: #333;
+          caret-color: #333;
+          -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+          transition: background-color 5000s ease-in-out 0s;
+        }
       }
 
       &:focus-within {

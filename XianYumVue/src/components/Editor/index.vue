@@ -17,184 +17,188 @@
   </div>
 </template>
 
-<script>
-import Quill from "quill";
-import "quill/dist/quill.core.css";
-import "quill/dist/quill.snow.css";
-import "quill/dist/quill.bubble.css";
-import { getToken } from "@/utils/auth";
+<script setup>
+import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
+import Quill from 'quill'
+import 'quill/dist/quill.core.css'
+import 'quill/dist/quill.snow.css'
+import 'quill/dist/quill.bubble.css'
+import { getToken } from '@/utils/auth'
 import { ElMessage } from 'element-plus'
 
-export default {
-  name: "Editor",
-  props: {
-    /* 编辑器的内容 */
-    modelValue: {
-      type: String,
-      default: "",
-    },
-    /* 高度 */
-    height: {
-      type: Number,
-      default: null,
-    },
-    /* 最小高度 */
-    minHeight: {
-      type: Number,
-      default: null,
-    },
-    /* 只读 */
-    readOnly: {
-      type: Boolean,
-      default: false,
-    },
-    /* 上传文件大小限制(MB) */
-    fileSize: {
-      type: Number,
-      default: 5,
-    },
-    /* 类型（base64格式、url格式） */
-    type: {
-      type: String,
-      default: "url",
+defineOptions({ name: 'Editor' })
+
+const props = defineProps({
+  /* 编辑器的内容 */
+  modelValue: {
+    type: String,
+    default: '',
+  },
+  /* 高度 */
+  height: {
+    type: Number,
+    default: null,
+  },
+  /* 最小高度 */
+  minHeight: {
+    type: Number,
+    default: null,
+  },
+  /* 只读 */
+  readOnly: {
+    type: Boolean,
+    default: false,
+  },
+  /* 上传文件大小限制(MB) */
+  fileSize: {
+    type: Number,
+    default: 5,
+  },
+  /* 类型（base64格式、url格式） */
+  type: {
+    type: String,
+    default: 'url',
+  }
+})
+
+const emit = defineEmits([
+  'update:modelValue',
+  'on-change',
+  'on-text-change',
+  'on-selection-change',
+  'on-editor-change'
+])
+
+const uploadUrl = import.meta.env.VITE_APP_BASE_API + '/common/upload' // 上传的图片服务器地址
+const headers = {
+  Authorization: 'Bearer ' + getToken()
+}
+const quill = shallowRef(null)
+const currentValue = ref('')
+const options = {
+  theme: 'snow',
+  bounds: document.body,
+  debug: 'warn',
+  modules: {
+    // 工具栏配置
+    toolbar: [
+      ['bold', 'italic', 'underline', 'strike'],       // 加粗 斜体 下划线 删除线
+      ['blockquote', 'code-block'],                    // 引用  代码块
+      [{ list: 'ordered' }, { list: 'bullet' }],       // 有序、无序列表
+      [{ indent: '-1' }, { indent: '+1' }],            // 缩进
+      [{ size: ['small', false, 'large', 'huge'] }],   // 字体大小
+      [{ header: [1, 2, 3, 4, 5, 6, false] }],         // 标题
+      [{ color: [] }, { background: [] }],             // 字体颜色、字体背景颜色
+      [{ align: [] }],                                 // 对齐方式
+      ['clean'],                                       // 清除文本格式
+      ['link', 'image', 'video']                       // 链接、图片、视频
+    ],
+  },
+  placeholder: '请输入内容',
+  readOnly: props.readOnly,
+}
+
+const editorRef = useTemplateRef('editor')
+const upload = useTemplateRef('upload')
+
+const styles = computed(() => {
+  const style = {}
+  if (props.minHeight) {
+    style.minHeight = `${props.minHeight}px`
+  }
+  if (props.height) {
+    style.height = `${props.height}px`
+  }
+  return style
+})
+
+watch(() => props.modelValue, val => {
+  if (val !== currentValue.value) {
+    currentValue.value = val === null ? '' : val
+    if (quill.value) {
+      quill.value.clipboard.dangerouslyPasteHTML(currentValue.value)
     }
-  },
-  data() {
-    return {
-      uploadUrl: import.meta.env.VITE_APP_BASE_API + "/common/upload", // 上传的图片服务器地址
-      headers: {
-        Authorization: "Bearer " + getToken()
-      },
-      Quill: null,
-      currentValue: "",
-      options: {
-        theme: "snow",
-        bounds: document.body,
-        debug: "warn",
-        modules: {
-          // 工具栏配置
-          toolbar: [
-            ["bold", "italic", "underline", "strike"],       // 加粗 斜体 下划线 删除线
-            ["blockquote", "code-block"],                    // 引用  代码块
-            [{ list: "ordered" }, { list: "bullet" }],       // 有序、无序列表
-            [{ indent: "-1" }, { indent: "+1" }],            // 缩进
-            [{ size: ["small", false, "large", "huge"] }],   // 字体大小
-            [{ header: [1, 2, 3, 4, 5, 6, false] }],         // 标题
-            [{ color: [] }, { background: [] }],             // 字体颜色、字体背景颜色
-            [{ align: [] }],                                 // 对齐方式
-            ["clean"],                                       // 清除文本格式
-            ["link", "image", "video"]                       // 链接、图片、视频
-          ],
-        },
-        placeholder: "请输入内容",
-        readOnly: this.readOnly,
-      },
-    };
-  },
-  computed: {
-    styles() {
-      let style = {};
-      if (this.minHeight) {
-        style.minHeight = `${this.minHeight}px`;
-      }
-      if (this.height) {
-        style.height = `${this.height}px`;
-      }
-      return style;
-    },
-  },
-  watch: {
-    modelValue: {
-      handler(val) {
-        if (val !== this.currentValue) {
-          this.currentValue = val === null ? "" : val;
-          if (this.Quill) {
-            this.Quill.clipboard.dangerouslyPasteHTML(this.currentValue);
-          }
-        }
-      },
-      immediate: true,
-    },
-  },
-  mounted() {
-    this.init();
-  },
-  beforeUnmount() {
-    this.Quill = null;
-  },
-  methods: {
-    init() {
-      const editor = this.$refs.editor;
-      this.Quill = new Quill(editor, this.options);
-      // 如果设置了上传地址则自定义图片上传事件
-      if (this.type == 'url') {
-        let toolbar = this.Quill.getModule("toolbar");
-        toolbar.addHandler("image", (value) => {
-          if (value) {
-            this.$refs.upload.$el.querySelector('input[type=file]').click();
-          } else {
-            this.quill.format("image", false);
-          }
-        });
-      }
-      this.Quill.clipboard.dangerouslyPasteHTML(this.currentValue);
-      this.Quill.on("text-change", (delta, oldDelta, source) => {
-        const html = this.$refs.editor.children[0].innerHTML;
-        const text = this.Quill.getText();
-        const quill = this.Quill;
-        this.currentValue = html;
-        this.$emit("update:modelValue", html);
-        this.$emit("on-change", { html, text, quill });
-      });
-      this.Quill.on("text-change", (delta, oldDelta, source) => {
-        this.$emit("on-text-change", delta, oldDelta, source);
-      });
-      this.Quill.on("selection-change", (range, oldRange, source) => {
-        this.$emit("on-selection-change", range, oldRange, source);
-      });
-      this.Quill.on("editor-change", (eventName, ...args) => {
-        this.$emit("on-editor-change", eventName, ...args);
-      });
-    },
-    // 上传前校检格式和大小
-    handleBeforeUpload(file) {
-      const type = ["image/jpeg", "image/jpg", "image/png", "image/svg"];
-      const isJPG = type.includes(file.type);
-      // 检验文件格式
-      if (!isJPG) {
-        ElMessage.error(`图片格式错误!`);
-        return false;
-      }
-      // 校检文件大小
-      if (this.fileSize) {
-        const isLt = file.size / 1024 / 1024 < this.fileSize;
-        if (!isLt) {
-          ElMessage.error(`上传文件大小不能超过 ${this.fileSize} MB!`);
-          return false;
-        }
-      }
-      return true;
-    },
-    handleUploadSuccess(res, file) {
-      // 如果上传成功
-      if (res.code == 200) {
-        // 获取富文本组件实例
-        let quill = this.Quill;
-        // 获取光标所在位置
-        let length = quill.getSelection().index;
-        // 插入图片  res.url为服务器返回的图片地址
-        quill.insertEmbed(length, "image", import.meta.env.VITE_APP_BASE_API + res.fileName);
-        // 调整光标到最后
-        quill.setSelection(length + 1);
+  }
+}, { immediate: true })
+
+onMounted(() => {
+  init()
+})
+
+onBeforeUnmount(() => {
+  quill.value = null
+})
+
+function init() {
+  const editor = editorRef.value
+  quill.value = new Quill(editor, options)
+  // 如果设置了上传地址则自定义图片上传事件
+  if (props.type == 'url') {
+    const toolbar = quill.value.getModule('toolbar')
+    toolbar.addHandler('image', value => {
+      if (value) {
+        upload.value.$el.querySelector('input[type=file]').click()
       } else {
-        ElMessage.error("图片插入失败");
+        quill.value.format('image', false)
       }
-    },
-    handleUploadError() {
-      ElMessage.error("图片插入失败");
-    },
-  },
-};
+    })
+  }
+  quill.value.clipboard.dangerouslyPasteHTML(currentValue.value)
+  quill.value.on('text-change', (delta, oldDelta, source) => {
+    const html = editorRef.value.children[0].innerHTML
+    const text = quill.value.getText()
+    const quillInstance = quill.value
+    currentValue.value = html
+    emit('update:modelValue', html)
+    emit('on-change', { html, text, quill: quillInstance })
+  })
+  quill.value.on('text-change', (delta, oldDelta, source) => {
+    emit('on-text-change', delta, oldDelta, source)
+  })
+  quill.value.on('selection-change', (range, oldRange, source) => {
+    emit('on-selection-change', range, oldRange, source)
+  })
+  quill.value.on('editor-change', (eventName, ...args) => {
+    emit('on-editor-change', eventName, ...args)
+  })
+}
+// 上传前校检格式和大小
+function handleBeforeUpload(file) {
+  const type = ['image/jpeg', 'image/jpg', 'image/png', 'image/svg']
+  const isJPG = type.includes(file.type)
+  // 检验文件格式
+  if (!isJPG) {
+    ElMessage.error(`图片格式错误!`)
+    return false
+  }
+  // 校检文件大小
+  if (props.fileSize) {
+    const isLt = file.size / 1024 / 1024 < props.fileSize
+    if (!isLt) {
+      ElMessage.error(`上传文件大小不能超过 ${props.fileSize} MB!`)
+      return false
+    }
+  }
+  return true
+}
+function handleUploadSuccess(res, file) {
+  // 如果上传成功
+  if (res.code == 200) {
+    // 获取富文本组件实例
+    const quillInstance = quill.value
+    // 获取光标所在位置
+    const length = quillInstance.getSelection().index
+    // 插入图片  res.url为服务器返回的图片地址
+    quillInstance.insertEmbed(length, 'image', import.meta.env.VITE_APP_BASE_API + res.fileName)
+    // 调整光标到最后
+    quillInstance.setSelection(length + 1)
+  } else {
+    ElMessage.error('图片插入失败')
+  }
+}
+function handleUploadError() {
+  ElMessage.error('图片插入失败')
+}
 </script>
 
 <style>
