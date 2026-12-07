@@ -148,287 +148,289 @@
   </div>
 </template>
 
-<script>
-import Cookies from "js-cookie";
-import { encrypt, decrypt } from '@/utils/jsencrypt';
+<script setup>
+import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import Cookies from 'js-cookie'
+import { encrypt, decrypt } from '@/utils/jsencrypt'
 import { ElMessage } from 'element-plus'
 import { Loading, FullScreen, SuccessFilled, Clock } from '@element-plus/icons-vue'
 import logo from '@/assets/logo/logo.png'
 import QRCode from 'qrcode' // 引入qrcode库
 import { getQrcodeTicket, checkQrcodeStatus } from '@/api/login'
 import { useUserStore } from '@/store/modules/user'
+import modal from '@/plugins/modal'
 
-export default {
-  name: "Login",
-  components: { Loading, FullScreen, SuccessFilled, Clock },
-  data() {
-    return {
-      // Tab切换状态
-      activeTab: 'password',
-      // 二维码相关
-      qrcodeSrc: '', // 前端生成的二维码base64地址
-      qrcodeTicket: '',
-      qrcodeStatusText: '',
-      qrcodeCheckTimer: null,
-      isLoginLoading: false,
-      isRefreshing: false,
-      loginForm: {
-        username: "xianyu",
-        password: "123456",
-        rememberMe: false,
-        verifyCode: ""
-      },
-      loginRules: {
-        username: [
-          { required: true, trigger: "blur", message: "请输入您的账号" },
-          { min: 3, max: 20, trigger: "blur", message: "账号长度应在3-20个字符之间" }
-        ],
-        password: [
-          { required: true, trigger: "blur", message: "请输入您的密码" },
-          { min: 6, max: 20, trigger: "blur", message: "密码长度应在6-20个字符之间" }
-        ]
-      },
-      loading: false,
-      // 验证码开关
-      captchaEnabled: true,
-      // 注册开关
-      register: false,
-      redirect: undefined,
-      showCaptchaMask: false,
-      qrcodeRawStatus: ''
-    };
-  },
-  watch: {
-    $route: {
-      handler: function(route) {
-        this.redirect = route.query && route.query.redirect;
-      },
-      immediate: true
-    },
-    // 监听Tab切换，切换到扫码登录时生成二维码
-    activeTab(newVal) {
-      if (newVal === 'qrcode') {
-        this.qrcodeStatusText  = ''
-        this.qrcodeRawStatus = '';
-        this.generateQrcode();
-      } else {
-        this.clearQrcodeCheckTimer();
-      }
-    }
-  },
-  created() {
-    this.getCookie();
-  },
-  beforeUnmount() {
-    // 组件销毁时清除定时器
-    this.clearQrcodeCheckTimer();
-  },
-  methods: {
-    getStatusClass() {
-      const statusMap = {
-        'SCANNED': 'status-scanned',
-        'CONFIRMED': 'status-success',
-        'EXPIRED': 'status-expired'
-      };
-      return statusMap[this.qrcodeRawStatus] || '';
-    },
-    getStatusIcon() {
-      const iconMap = {
-        'SCANNED': FullScreen,
-        'CONFIRMED': SuccessFilled,
-        'EXPIRED': Clock
-      };
-      return iconMap[this.qrcodeRawStatus] || '';
-    },
-    // 切换登录Tab
-    switchTab(tab) {
-      this.activeTab = tab;
-    },
+defineOptions({ name: 'Login' })
 
-    // 生成二维码（前端生成）
-    async generateQrcode() {
-      try {
-        // 1. 从后端获取ticket
-        const res = await getQrcodeTicket();
-        if (res.code === 200) {
-          this.qrcodeTicket = res.data.ticket;
-          const qrcodeContent = `login?ticket=${this.qrcodeTicket}`;
-          // 前端生成二维码（转为base64）
-          this.qrcodeSrc = await QRCode.toDataURL(qrcodeContent, {
-            width: 120, // 二维码宽度
-            margin: 1, // 边距
-            color: {
-              dark: '#000000', // 深色
-              light: '#ffffff' // 浅色
-            }
-          });
+const route = useRoute()
+const router = useRouter()
+const loginFormRef = useTemplateRef('loginForm')
 
-          // 启动定时器检查扫码状态
-          this.startQrcodeCheckTimer();
-        } else {
-          this.$modal.msgError("获取ticket失败：" + res.msg);
-        }
-      } catch (error) {
-        console.error('生成二维码失败：', error);
-        this.$modal.msgError("生成二维码失败，请刷新");
-      }
-    },
+// Tab切换状态
+const activeTab = ref('password')
+// 二维码相关
+const qrcodeSrc = ref('') // 前端生成的二维码base64地址
+const qrcodeTicket = ref('')
+const qrcodeStatusText = ref('')
+const qrcodeCheckTimer = ref(null)
+const isLoginLoading = ref(false)
+const isRefreshing = ref(false)
+const loginForm = ref({
+  username: 'xianyu',
+  password: '123456',
+  rememberMe: false,
+  verifyCode: ''
+})
+const loginRules = {
+  username: [
+    { required: true, trigger: 'blur', message: '请输入您的账号' },
+    { min: 3, max: 20, trigger: 'blur', message: '账号长度应在3-20个字符之间' }
+  ],
+  password: [
+    { required: true, trigger: 'blur', message: '请输入您的密码' },
+    { min: 6, max: 20, trigger: 'blur', message: '密码长度应在6-20个字符之间' }
+  ]
+}
+const loading = ref(false)
+// 注册开关
+const register = ref(false)
+const redirect = ref(undefined)
+const showCaptchaMask = ref(false)
+const qrcodeRawStatus = ref('')
 
-    // 刷新二维码
-    async refreshQrcode() {
-      this.isRefreshing = true;
-      try {
-        this.qrcodeRawStatus = '';
-        this.qrcodeStatusText = '';
-        this.qrcodeSrc = '';
-        this.clearQrcodeCheckTimer();
-        await this.generateQrcode();
-      } finally {
-        this.isRefreshing = false;
-      }
-    },
+watch(() => route.query, query => {
+  redirect.value = query && query.redirect
+}, { immediate: true })
 
-    // 启动检查扫码状态定时器
-    startQrcodeCheckTimer() {
-      // 先清除已有定时器
-      this.clearQrcodeCheckTimer();
-
-      // 每隔2秒检查一次扫码状态
-      this.qrcodeCheckTimer = setInterval(async () => {
-        try {
-          const requestData = {"ticket": this.qrcodeTicket}
-          const res = await checkQrcodeStatus(requestData);
-          if (res.code === 200) {
-            const status = res.data.loginStatus;
-            this.qrcodeRawStatus = status;
-            // 状态说明：
-            // UNSCANNED: 未扫码 SCANNED: 已扫码待确认 CONFIRMED: 已确认登录 EXPIRED: 二维码过期
-            switch (status) {
-              case 'UNSCANNED':
-                this.qrcodeStatusText  = '';
-                break;
-              case 'SCANNED':
-                this.qrcodeStatusText  = '已扫码，请在手机上确认登录';
-                break;
-              case 'CONFIRMED': {
-                this.isLoginLoading = true;
-                this.qrcodeStatusText = '登录成功，正在跳转...';
-                this.clearQrcodeCheckTimer();
-                // 登录成功，获取token并跳转
-                const loginData = {
-                  "authCode": this.qrcodeTicket,
-                  "loginType": "QR"
-                };
-                try {
-                  await useUserStore().Login(loginData);
-                  await this.$router.push({ path: this.redirect || "/" });
-                } finally {
-                  this.isLoginLoading = false;
-                }
-                break;
-              }
-              case 'EXPIRED':
-                this.qrcodeStatusText  = '二维码已过期，请刷新';
-                this.clearQrcodeCheckTimer();
-                this.qrcodeSrc = ''; // 清空二维码
-                // this.generateQrcode()
-                break;
-            }
-          }
-        } catch (error) {
-          console.error('检查扫码状态出错：', error);
-        }
-      }, 2000);
-    },
-
-    // 清除扫码状态检查定时器
-    clearQrcodeCheckTimer() {
-      if (this.qrcodeCheckTimer) {
-        clearInterval(this.qrcodeCheckTimer);
-        this.qrcodeCheckTimer = null;
-      }
-    },
-
-    qqLogin(){
-      let qqUrl = 'https://graph.qq.com/oauth2.0/authorize?response_type=code&client_id=101831000&redirect_uri=https%3A%2F%2Fbase.xianyum.cn%2FthirdLogin%3FloginType%3Dqq';
-      window.location.replace(qqUrl)
-    },
-    wechatLogin(){
-      ElMessage.error('微信登录功能待完善')
-    },
-    aliLogin(){
-      let aliUrl = 'https://openauth.alipay.com/oauth2/publicAppAuthorize.htm?app_id=2019110868997443&scope=auth_user&redirect_uri=https%3A%2F%2Fbase.xianyum.cn%2FthirdLogin%3FloginType%3Dalipay';
-      window.location.replace(aliUrl)
-    },
-    getCookie() {
-      const username = Cookies.get("username");
-      const password = Cookies.get("password");
-      const rememberMe = Cookies.get('rememberMe');
-      this.loginForm = {
-        username: username === undefined ? this.loginForm.username : username,
-        password: password === undefined ? this.loginForm.password : decrypt(password),
-        rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
-      };
-    },
-    async checkSuccess(){
-      this.loading = true;
-      try {
-        if (this.loginForm.rememberMe) {
-          Cookies.set("username", this.loginForm.username, { expires: 30 });
-          Cookies.set("password", encrypt(this.loginForm.password), { expires: 30 });
-          Cookies.set('rememberMe', this.loginForm.rememberMe, { expires: 30 });
-        } else {
-          Cookies.remove("username");
-          Cookies.remove("password");
-          Cookies.remove('rememberMe');
-        }
-        await useUserStore().Login(this.loginForm);
-        // 必须 await：路由守卫里还要拉取用户信息和动态路由，否则 loading 会提前结束
-        await this.$router.push({ path: this.redirect || "/" });
-      } finally {
-        this.loading = false;
-      }
-    },
-    handleLogin() {
-      this.$refs.loginForm.validate((valid) => {
-        if (valid) {
-          this.showCaptchaMask = true;
-          // config 对象为TAC验证码的一些配置和验证的回调
-          const config = {
-            // 生成接口 (必选项,必须配置)
-            requestCaptchaDataUrl: import.meta.env.VITE_APP_BASE_API + "/captcha/genCaptcha",
-            // 验证接口 (必选项,必须配置)
-            validCaptchaUrl: import.meta.env.VITE_APP_BASE_API + "/captcha/check",
-            // 验证码绑定的div块 (必选项,必须配置)
-            bindEl: "#captcha-box",
-            // 验证成功回调函数(必选项,必须配置)
-            validSuccess: (res, c, tac) => {
-              // 销毁验证码服务
-              tac.destroyWindow();
-              this.showCaptchaMask = false;
-              this.loginForm.verifyCode = res.data.id;
-              this.checkSuccess();
-            },
-            // 关闭按钮回调事件
-            btnCloseFun: (el, tac) => {
-              tac.destroyWindow();
-              this.showCaptchaMask = false;
-              this.loginForm.verifyCode = null;
-            }
-          };
-          let style = {
-            logoUrl: logo,
-          };
-          window.initTAC("./tac", config, style).then(tac => {
-            tac.init(); // 调用init则显示验证码
-          }).catch(e => {
-            console.log("初始化tac失败", e);
-          });
-        }
-      });
-    }
+// 监听Tab切换，切换到扫码登录时生成二维码
+watch(activeTab, newVal => {
+  if (newVal === 'qrcode') {
+    qrcodeStatusText.value = ''
+    qrcodeRawStatus.value = ''
+    generateQrcode()
+  } else {
+    clearQrcodeCheckTimer()
   }
-};
+})
+
+onBeforeUnmount(() => {
+  // 组件销毁时清除定时器
+  clearQrcodeCheckTimer()
+})
+
+function getStatusClass() {
+  const statusMap = {
+    'SCANNED': 'status-scanned',
+    'CONFIRMED': 'status-success',
+    'EXPIRED': 'status-expired'
+  }
+  return statusMap[qrcodeRawStatus.value] || ''
+}
+
+function getStatusIcon() {
+  const iconMap = {
+    'SCANNED': FullScreen,
+    'CONFIRMED': SuccessFilled,
+    'EXPIRED': Clock
+  }
+  return iconMap[qrcodeRawStatus.value] || ''
+}
+
+// 切换登录Tab
+function switchTab(tab) {
+  activeTab.value = tab
+}
+
+// 生成二维码（前端生成）
+async function generateQrcode() {
+  try {
+    // 1. 从后端获取ticket
+    const res = await getQrcodeTicket()
+    if (res.code === 200) {
+      qrcodeTicket.value = res.data.ticket
+      const qrcodeContent = `login?ticket=${qrcodeTicket.value}`
+      // 前端生成二维码（转为base64）
+      qrcodeSrc.value = await QRCode.toDataURL(qrcodeContent, {
+        width: 120, // 二维码宽度
+        margin: 1, // 边距
+        color: {
+          dark: '#000000', // 深色
+          light: '#ffffff' // 浅色
+        }
+      })
+
+      // 启动定时器检查扫码状态
+      startQrcodeCheckTimer()
+    } else {
+      modal.msgError('获取ticket失败：' + res.msg)
+    }
+  } catch (error) {
+    console.error('生成二维码失败：', error)
+    modal.msgError('生成二维码失败，请刷新')
+  }
+}
+
+// 刷新二维码
+async function refreshQrcode() {
+  isRefreshing.value = true
+  try {
+    qrcodeRawStatus.value = ''
+    qrcodeStatusText.value = ''
+    qrcodeSrc.value = ''
+    clearQrcodeCheckTimer()
+    await generateQrcode()
+  } finally {
+    isRefreshing.value = false
+  }
+}
+
+// 启动检查扫码状态定时器
+function startQrcodeCheckTimer() {
+  // 先清除已有定时器
+  clearQrcodeCheckTimer()
+
+  // 每隔2秒检查一次扫码状态
+  qrcodeCheckTimer.value = setInterval(async () => {
+    try {
+      const requestData = { 'ticket': qrcodeTicket.value }
+      const res = await checkQrcodeStatus(requestData)
+      if (res.code === 200) {
+        const status = res.data.loginStatus
+        qrcodeRawStatus.value = status
+        // 状态说明：
+        // UNSCANNED: 未扫码 SCANNED: 已扫码待确认 CONFIRMED: 已确认登录 EXPIRED: 二维码过期
+        switch (status) {
+          case 'UNSCANNED':
+            qrcodeStatusText.value = ''
+            break
+          case 'SCANNED':
+            qrcodeStatusText.value = '已扫码，请在手机上确认登录'
+            break
+          case 'CONFIRMED': {
+            isLoginLoading.value = true
+            qrcodeStatusText.value = '登录成功，正在跳转...'
+            clearQrcodeCheckTimer()
+            // 登录成功，获取token并跳转
+            const loginData = {
+              'authCode': qrcodeTicket.value,
+              'loginType': 'QR'
+            }
+            try {
+              await useUserStore().Login(loginData)
+              await router.push({ path: redirect.value || '/' })
+            } finally {
+              isLoginLoading.value = false
+            }
+            break
+          }
+          case 'EXPIRED':
+            qrcodeStatusText.value = '二维码已过期，请刷新'
+            clearQrcodeCheckTimer()
+            qrcodeSrc.value = '' // 清空二维码
+            // generateQrcode()
+            break
+        }
+      }
+    } catch (error) {
+      console.error('检查扫码状态出错：', error)
+    }
+  }, 2000)
+}
+
+// 清除扫码状态检查定时器
+function clearQrcodeCheckTimer() {
+  if (qrcodeCheckTimer.value) {
+    clearInterval(qrcodeCheckTimer.value)
+    qrcodeCheckTimer.value = null
+  }
+}
+
+function qqLogin() {
+  const qqUrl = 'https://graph.qq.com/oauth2.0/authorize?response_type=code&client_id=101831000&redirect_uri=https%3A%2F%2Fbase.xianyum.cn%2FthirdLogin%3FloginType%3Dqq'
+  window.location.replace(qqUrl)
+}
+
+function wechatLogin() {
+  ElMessage.error('微信登录功能待完善')
+}
+
+function aliLogin() {
+  const aliUrl = 'https://openauth.alipay.com/oauth2/publicAppAuthorize.htm?app_id=2019110868997443&scope=auth_user&redirect_uri=https%3A%2F%2Fbase.xianyum.cn%2FthirdLogin%3FloginType%3Dalipay'
+  window.location.replace(aliUrl)
+}
+
+function getCookie() {
+  const username = Cookies.get('username')
+  const password = Cookies.get('password')
+  const rememberMe = Cookies.get('rememberMe')
+  loginForm.value = {
+    username: username === undefined ? loginForm.value.username : username,
+    password: password === undefined ? loginForm.value.password : decrypt(password),
+    rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
+  }
+}
+
+async function checkSuccess() {
+  loading.value = true
+  try {
+    if (loginForm.value.rememberMe) {
+      Cookies.set('username', loginForm.value.username, { expires: 30 })
+      Cookies.set('password', encrypt(loginForm.value.password), { expires: 30 })
+      Cookies.set('rememberMe', loginForm.value.rememberMe, { expires: 30 })
+    } else {
+      Cookies.remove('username')
+      Cookies.remove('password')
+      Cookies.remove('rememberMe')
+    }
+    await useUserStore().Login(loginForm.value)
+    // 必须 await：路由守卫里还要拉取用户信息和动态路由，否则 loading 会提前结束
+    await router.push({ path: redirect.value || '/' })
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleLogin() {
+  loginFormRef.value.validate(valid => {
+    if (valid) {
+      showCaptchaMask.value = true
+      // config 对象为TAC验证码的一些配置和验证的回调
+      const config = {
+        // 生成接口 (必选项,必须配置)
+        requestCaptchaDataUrl: import.meta.env.VITE_APP_BASE_API + '/captcha/genCaptcha',
+        // 验证接口 (必选项,必须配置)
+        validCaptchaUrl: import.meta.env.VITE_APP_BASE_API + '/captcha/check',
+        // 验证码绑定的div块 (必选项,必须配置)
+        bindEl: '#captcha-box',
+        // 验证成功回调函数(必选项,必须配置)
+        validSuccess: (res, c, tac) => {
+          // 销毁验证码服务
+          tac.destroyWindow()
+          showCaptchaMask.value = false
+          loginForm.value.verifyCode = res.data.id
+          checkSuccess()
+        },
+        // 关闭按钮回调事件
+        btnCloseFun: (el, tac) => {
+          tac.destroyWindow()
+          showCaptchaMask.value = false
+          loginForm.value.verifyCode = null
+        }
+      }
+      const style = {
+        logoUrl: logo
+      }
+      window.initTAC('./tac', config, style).then(tac => {
+        tac.init() // 调用init则显示验证码
+      }).catch(e => {
+        console.log('初始化tac失败', e)
+      })
+    }
+  })
+}
+
+getCookie()
 </script>
 
 <style rel="stylesheet/scss" lang="scss">

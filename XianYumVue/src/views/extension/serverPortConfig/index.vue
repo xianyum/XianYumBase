@@ -69,18 +69,18 @@
 <!--      <el-table-column label="访问url" align="center" prop="accessUrl"/>-->
       <el-table-column label="启动命令" align="center" prop="startCommand"  :show-overflow-tooltip="true"/>
       <el-table-column label="创建日期" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['server-port-config:update']"
           >修改
           </el-button>
@@ -89,7 +89,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['server-port-config:delete']"
           >删除
           </el-button>
@@ -152,168 +152,169 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
 import {
   getServerPortConfigPage,
   getServerPortConfigById, delServerPortConfig,
   addServerPortConfig, updateServerPortConfig
 } from '@/api/extension/serverPortConfig.js'
 import { getServerConfigList } from '@/api/extension/serverConfig'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: 'serverPortConfig',
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      drawer: false,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 客户端管理表格数据
-      serverConfigList:[],
-      serverPortConfigList: [],
-      // 弹出层标题
-      title: '',
-      // 是否显示弹出层
-      open: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        serverConfigId: undefined,
-        port: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        serverConfigId: [
-          { required: true, message: '主机不能为空', trigger: 'blur' }
-        ],
-        port: [
-          { required: true, message: '端口不能为空', trigger: 'blur' }
-        ]
-      }
-    }
-  },
-  created() {
-    this.getServerConfigLists()
-    this.getList()
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'serverConfigId', label: '主机', type: 'select', placeholder: '请选择主机' },
-        { prop: 'port', label: '端口', placeholder: '请输入端口' }
-      ]
-    }
-  },
-  methods: {
-    getServerConfigLists(){
-      getServerConfigList().then(res => {
-        this.serverConfigList = res.data
-      })
-    },
-    /** 查询客户端端口管理列表 */
-    getList() {
-      this.loading = true
-      getServerPortConfigPage(this.queryParams).then(response => {
-        this.serverPortConfigList = response.data
-        this.total = response.total
-        this.loading = false
-      })
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false
-      this.reset()
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        serverConfigId: undefined,
-        port: undefined,
-        remark: undefined,
-        accessUrl: undefined,
-        startCommand: undefined
-      }
-      this.resetForm('form')
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.getList()
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery()
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length !== 1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset()
-      this.open = true
-      this.title = '添加端口配置'
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset()
-      const id = row.id || this.ids
-      getServerPortConfigById(id).then(response => {
-        this.form = response.data
-        this.open = true
-        this.title = '修改端口配置'
-      })
-    },
-    /** 提交按钮 */
-    submitForm() {
-      this.$refs['form'].validate(valid => {
-        if (valid) {
-          if (this.form.id != null) {
-            updateServerPortConfig(this.form).then(response => {
-              this.$modal.msgSuccess('修改成功')
-              this.open = false
-              this.getList()
-            })
-          } else {
-            addServerPortConfig(this.form).then(response => {
-              this.$modal.msgSuccess('新增成功')
-              this.open = false
-              this.getList()
-            })
-          }
-        }
-      })
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ? [row.id] : this.ids
-      this.$modal.confirm('是否确认删除端口配置数据？').then(function() {
-        return delServerPortConfig(ids)
-      }).then(() => {
-        this.getList()
-        this.$modal.msgSuccess('删除成功')
-      }).catch(() => {
-      })
-    }
-  }
+defineOptions({ name: 'serverPortConfig' })
+
+const formRef = useTemplateRef('form')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 客户端管理表格数据
+const serverConfigList = ref([])
+const serverPortConfigList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  serverConfigId: undefined,
+  port: undefined
+})
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  serverConfigId: [
+    { required: true, message: '主机不能为空', trigger: 'blur' }
+  ],
+  port: [
+    { required: true, message: '端口不能为空', trigger: 'blur' }
+  ]
 }
+
+const queryFields = computed(() => [
+  { prop: 'serverConfigId', label: '主机', type: 'select', placeholder: '请选择主机' },
+  { prop: 'port', label: '端口', placeholder: '请输入端口' }
+])
+
+function getServerConfigLists(){
+  getServerConfigList().then(res => {
+    serverConfigList.value = res.data
+  })
+}
+
+/** 查询客户端端口管理列表 */
+function getList() {
+  loading.value = true
+  getServerPortConfigPage(queryParams.value).then(response => {
+    serverPortConfigList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    serverConfigId: undefined,
+    port: undefined,
+    remark: undefined,
+    accessUrl: undefined,
+    startCommand: undefined
+  }
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length !== 1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '添加端口配置'
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const id = row.id || ids.value
+  getServerPortConfigById(id).then(response => {
+    form.value = response.data
+    open.value = true
+    title.value = '修改端口配置'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != null) {
+        updateServerPortConfig(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        addServerPortConfig(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value
+  modal.confirm('是否确认删除端口配置数据？').then(function() {
+    return delServerPortConfig(deleteIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {
+  })
+}
+
+getServerConfigLists()
+getList()
 </script>

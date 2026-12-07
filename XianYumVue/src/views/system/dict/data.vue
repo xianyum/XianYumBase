@@ -59,32 +59,32 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="字典编码" align="center" prop="id" />
       <el-table-column label="字典标签" align="center" prop="dictLabel">
-        <template v-slot="scope">
-          <span v-if="(scope.row.listClass == '' || scope.row.listClass == 'default') && (scope.row.cssClass == '' || scope.row.cssClass == null)">{{ scope.row.dictLabel }}</span>
-          <el-tag v-else :type="scope.row.listClass == 'primary' ? '' : scope.row.listClass" :class="scope.row.cssClass">{{ scope.row.dictLabel }}</el-tag>
+        <template #default="{ row }">
+          <span v-if="(row.listClass == '' || row.listClass == 'default') && (row.cssClass == '' || row.cssClass == null)">{{ row.dictLabel }}</span>
+          <el-tag v-else :type="row.listClass == 'primary' ? '' : row.listClass" :class="row.cssClass">{{ row.dictLabel }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="字典键值" align="center" prop="dictValue" />
       <el-table-column label="字典排序" align="center" prop="dictSort" />
       <el-table-column label="状态" align="center" prop="status">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.sys_normal_disable" :value="row.status"/>
         </template>
       </el-table-column>
       <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true" />
       <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:dict:update']"
           >修改</el-button>
           <el-button
@@ -92,7 +92,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:dict:delete']"
           >删除</el-button>
         </template>
@@ -158,228 +158,210 @@
   </div>
 </template>
 
-<script>
-import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data";
-import { optionselect as getDictOptionselect, getType } from "@/api/system/dict/type";
-import { useDictStore } from '@/store/modules/dict';
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
+import { listData, getData, delData, addData, updateData } from '@/api/system/dict/data'
+import { optionselect as getDictOptionselect, getType as getDictType } from '@/api/system/dict/type'
+import { useDictStore } from '@/store/modules/dict'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import tab from '@/plugins/tab'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, Close } from '@element-plus/icons-vue'
 
-export default {
-  name: "Data",
-  dicts: ['sys_normal_disable'],
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      Close,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 字典表格数据
-      dataList: [],
-      // 默认字典类型
-      defaultDictType: "",
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 数据标签回显样式
-      listClassOptions: [
-        {
-          value: "default",
-          label: "默认"
-        },
-        {
-          value: "primary",
-          label: "主要"
-        },
-        {
-          value: "success",
-          label: "成功"
-        },
-        {
-          value: "info",
-          label: "信息"
-        },
-        {
-          value: "warning",
-          label: "警告"
-        },
-        {
-          value: "danger",
-          label: "危险"
-        }
-      ],
-      // 类型数据字典
-      typeOptions: [],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        dictName: undefined,
-        dictType: undefined,
-        status: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        dictLabel: [
-          { required: true, message: "数据标签不能为空", trigger: "blur" }
-        ],
-        dictValue: [
-          { required: true, message: "数据键值不能为空", trigger: "blur" }
-        ],
-        dictSort: [
-          { required: true, message: "数据顺序不能为空", trigger: "blur" }
-        ]
-      }
-    };
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'dictType', label: '字典名称', type: 'select', options: this.typeOptions, labelKey: 'dictName', valueKey: 'dictType', attrs: { clearable: false } },
-        { prop: 'dictLabel', label: '字典标签', placeholder: '请输入字典标签' },
-        { prop: 'status', label: '状态', type: 'select', placeholder: '数据状态', options: this.dict.type.sys_normal_disable }
-      ]
-    }
-  },
-  created() {
-    const id = this.$route.params && this.$route.params.id;
-    this.getType(id);
-    this.getTypeList();
-  },
-  methods: {
-    /** 查询字典类型详细 */
-    getType(id) {
-      getType(id).then(response => {
-        this.queryParams.dictType = response.data.dictType;
-        this.defaultDictType = response.data.dictType;
-        this.getList();
-      });
-    },
-    /** 查询字典类型列表 */
-    getTypeList() {
-      getDictOptionselect().then(response => {
-        this.typeOptions = response.data;
-      });
-    },
-    /** 查询字典数据列表 */
-    getList() {
-      this.loading = true;
-      listData(this.queryParams).then(response => {
-        this.dataList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        dictLabel: undefined,
-        dictValue: undefined,
-        cssClass: undefined,
-        listClass: 'default',
-        dictSort: 0,
-        status: "0",
-        remark: undefined
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 返回按钮操作 */
-    handleClose() {
-      const obj = { path: "/system/dict" };
-      this.$tab.closeOpenPage(obj);
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.queryParams.dictType = this.defaultDictType;
-      this.handleQuery();
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加字典数据";
-      this.form.dictType = this.queryParams.dictType;
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!=1
-      this.multiple = !selection.length
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const id = row.id || this.ids
-      getData(id).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改字典数据";
-      });
-    },
-    /** 提交按钮 */
-    submitForm: function() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.id != undefined) {
-            updateData(this.form).then(response => {
-              useDictStore().removeDict(this.queryParams.dictType);
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addData(this.form).then(response => {
-              useDictStore().removeDict(this.queryParams.dictType);
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const dictCodes = row.id || this.ids;
-      this.$modal.confirm('是否确认删除字典编码为"' + dictCodes + '"的数据项？').then(function() {
-        return delData(dictCodes);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-        useDictStore().removeDict(this.queryParams.dictType);
-      }).catch(() => {});
-    },
-    /** 导出按钮操作 */
-    handleExport() {
-      this.download('system/dict/data/export', {
-        ...this.queryParams
-      }, `data_${new Date().getTime()}.xlsx`)
-    }
+defineOptions({ name: 'Data' })
+
+const route = useRoute()
+const dict = useDict('sys_normal_disable')
+const formRef = useTemplateRef('form')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 字典表格数据
+const dataList = ref([])
+// 默认字典类型
+const defaultDictType = ref('')
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 数据标签回显样式
+const listClassOptions = [
+  { value: 'default', label: '默认' },
+  { value: 'primary', label: '主要' },
+  { value: 'success', label: '成功' },
+  { value: 'info', label: '信息' },
+  { value: 'warning', label: '警告' },
+  { value: 'danger', label: '危险' }
+]
+// 类型数据字典
+const typeOptions = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  dictName: undefined,
+  dictType: undefined,
+  status: undefined
+})
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  dictLabel: [
+    { required: true, message: '数据标签不能为空', trigger: 'blur' }
+  ],
+  dictValue: [
+    { required: true, message: '数据键值不能为空', trigger: 'blur' }
+  ],
+  dictSort: [
+    { required: true, message: '数据顺序不能为空', trigger: 'blur' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'dictType', label: '字典名称', type: 'select', options: typeOptions.value, labelKey: 'dictName', valueKey: 'dictType', attrs: { clearable: false } },
+  { prop: 'dictLabel', label: '字典标签', placeholder: '请输入字典标签' },
+  { prop: 'status', label: '状态', type: 'select', placeholder: '数据状态', options: dict.type.sys_normal_disable }
+])
+
+/** 查询字典类型详细 */
+function getType(id) {
+  getDictType(id).then(response => {
+    queryParams.value.dictType = response.data.dictType
+    defaultDictType.value = response.data.dictType
+    getList()
+  })
+}
+
+/** 查询字典类型列表 */
+function getTypeList() {
+  getDictOptionselect().then(response => {
+    typeOptions.value = response.data
+  })
+}
+
+/** 查询字典数据列表 */
+function getList() {
+  loading.value = true
+  listData(queryParams.value).then(response => {
+    dataList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    dictLabel: undefined,
+    dictValue: undefined,
+    cssClass: undefined,
+    listClass: 'default',
+    dictSort: 0,
+    status: '0',
+    remark: undefined
   }
-};
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 返回按钮操作 */
+function handleClose() {
+  tab.closeOpenPage({ path: '/system/dict' })
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  queryParams.value.dictType = defaultDictType.value
+  handleQuery()
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '添加字典数据'
+  form.value.dictType = queryParams.value.dictType
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length != 1
+  multiple.value = !selection.length
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const id = row.id || ids.value
+  getData(id).then(response => {
+    form.value = response.data
+    open.value = true
+    title.value = '修改字典数据'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != undefined) {
+        updateData(form.value).then(() => {
+          useDictStore().removeDict(queryParams.value.dictType)
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        addData(form.value).then(() => {
+          useDictStore().removeDict(queryParams.value.dictType)
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const dictCodes = row.id || ids.value
+  modal.confirm('是否确认删除字典编码为"' + dictCodes + '"的数据项？').then(() => {
+    return delData(dictCodes)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+    useDictStore().removeDict(queryParams.value.dictType)
+  }).catch(() => {})
+}
+
+const id = route.params && route.params.id
+getType(id)
+getTypeList()
 </script>

@@ -51,10 +51,10 @@
       <el-table-column label="序号" type="index" align="center" width="50" />
       <el-table-column label="名称" align="center" prop="title" :show-overflow-tooltip="true" />
       <el-table-column label="ApiKey" align="center" prop="apiKey" width="240">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <div class="api-key-cell">
-            <el-tooltip :content="scope.row.apiKey" placement="top">
-              <span class="api-key-text">{{ scope.row.apiKey }}</span>
+            <el-tooltip :content="row.apiKey" placement="top">
+              <span class="api-key-text">{{ row.apiKey }}</span>
             </el-tooltip>
             <el-button
               type="primary"
@@ -62,7 +62,7 @@
               size="small"
               :icon="DocumentCopy"
               title="复制"
-              v-clipboard:copy="scope.row.apiKey"
+              v-clipboard:copy="row.apiKey"
               v-clipboard:success="handleCopySuccess"
             />
           </div>
@@ -70,46 +70,46 @@
       </el-table-column>
       <el-table-column label="介绍" align="center" prop="intro" :show-overflow-tooltip="true" />
       <el-table-column label="归属账号" align="center" prop="loginId">
-        <template v-slot="scope">
-          <span>{{ userMap[scope.row.loginId] || scope.row.loginId }}</span>
+        <template #default="{ row }">
+          <span>{{ userMap[row.loginId] || row.loginId }}</span>
         </template>
       </el-table-column>
       <el-table-column label="授权范围" align="center" prop="scopes">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-tag
-            v-for="item in scope.row.scopes"
+            v-for="item in row.scopes"
             :key="item"
             size="small"
             style="margin-right: 4px"
           >{{ item }}</el-tag>
-          <span v-if="!scope.row.scopes || scope.row.scopes.length === 0">-</span>
+          <span v-if="!row.scopes || row.scopes.length === 0">-</span>
         </template>
       </el-table-column>
       <el-table-column label="到期时间" align="center" prop="expiresTime" width="160">
-        <template v-slot="scope">
-          <el-tag v-if="isNeverExpires(scope.row.expiresTime)" size="small" type="warning">永不过期</el-tag>
-          <span v-else>{{ parseTime(scope.row.expiresTime) }}</span>
+        <template #default="{ row }">
+          <el-tag v-if="isNeverExpires(row.expiresTime)" size="small" type="warning">永不过期</el-tag>
+          <span v-else>{{ parseTime(row.expiresTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="状态" align="center" prop="isValid" width="80">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.isValid" size="small" type="success">生效</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.isValid" size="small" type="success">生效</el-tag>
           <el-tag v-else size="small" type="danger">禁用</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime" width="160">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:apiKey:update']"
           >修改</el-button>
           <el-button
@@ -117,7 +117,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:apiKey:delete']"
           >删除</el-button>
         </template>
@@ -207,262 +207,269 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
 import { listApiKey, getApiKey, addApiKey, updateApiKey, delApiKey, getScopeList } from '@/api/system/apiKey'
 import { listUser } from '@/api/system/user'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, DocumentCopy } from '@element-plus/icons-vue'
 
-export default {
-  name: 'ApiKey',
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      DocumentCopy,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // API Key 表格数据
-      apiKeyList: [],
-      // 用户下拉数据
-      userOptions: [],
-      // 用户ID与账号映射
-      userMap: {},
-      // 授权范围可选项
-      scopeOptions: [],
-      // 到期时间禁止选择今天之前的日期
-      expiresTimePickerOptions: {
-        disabledDate(time) {
-          return time.getTime() < new Date().setHours(0, 0, 0, 0)
-        }
-      },
-      // 弹出层标题
-      title: '',
-      // 是否显示弹出层
-      open: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        title: undefined,
-        apiKey: undefined,
-        isValid: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        title: [
-          { required: true, message: '名称不能为空', trigger: 'blur' }
-        ],
-        loginId: [
-          { required: true, message: '请选择归属账号', trigger: 'change' }
-        ],
-        expiresTime: [
-          { validator: this.validateExpiresTime, trigger: 'change' }
-        ]
-      }
-    }
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'title', label: '名称', placeholder: '请输入名称', width: 200 },
-        { prop: 'apiKey', label: 'ApiKey', placeholder: '请输入 ApiKey', width: 200 },
-        {
-          prop: 'isValid',
-          label: '状态',
-          type: 'select',
-          placeholder: '全部',
-          width: 200,
-          options: [
-            { label: '生效', value: true },
-            { label: '禁用', value: false }
-          ]
-        }
-      ]
-    }
-  },
-  created() {
-    this.getList()
-    this.getUserOptions()
-    this.getScopeOptions()
-  },
-  methods: {
-    /** 查询 API Key 列表 */
-    getList() {
-      this.loading = true
-      listApiKey(this.queryParams).then(response => {
-        this.apiKeyList = response.data || []
-        this.total = response.total
-        this.loading = false
-      }).catch(() => {
-        this.loading = false
-      })
-    },
-    /** 获取用户下拉数据 */
-    getUserOptions() {
-      listUser({ pageNum: 1, pageSize: 10000 }).then(response => {
-        this.userOptions = response.data || []
-        const userMap = {}
-        this.userOptions.forEach(item => {
-          userMap[item.id] = item.username
-        })
-        this.userMap = userMap
-      })
-    },
-    /** 获取授权范围下拉数据 */
-    getScopeOptions() {
-      getScopeList().then(response => {
-        this.scopeOptions = response.data || []
-      })
-    },
-    /** 是否永不过期 */
-    isNeverExpires(value) {
-      if (value === null || value === undefined || value === '') {
-        return true
-      }
-      return Number(value) === -1
-    },
-    formatUserLabel(user) {
-      return user.nickName ? `${user.username}（${user.nickName}）` : user.username
-    },
-    /** 到期时间校验 */
-    validateExpiresTime(rule, value, callback) {
-      if (this.form.expiresType === 'custom' && !value) {
-        callback(new Error('请选择到期时间'))
-      } else if (this.form.expiresType === 'custom' && Number(value) <= Date.now()) {
-        callback(new Error('到期时间必须晚于当前时间'))
-      } else {
-        callback()
-      }
-    },
-    /** 切换到期类型 */
-    handleExpiresTypeChange(value) {
-      if (value === 'never') {
-        this.form.expiresTime = undefined
-      }
-    },
-    /** 复制成功 */
-    handleCopySuccess() {
-      this.$modal.msgSuccess('复制成功')
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false
-      this.reset()
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        apiKey: undefined,
-        title: undefined,
-        intro: undefined,
-        loginId: undefined,
-        scopes: [],
-        expiresType: 'never',
-        expiresTime: undefined,
-        isValid: true
-      }
-      this.resetForm('form')
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.getList()
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery()
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length !== 1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset()
-      this.open = true
-      this.title = '添加ApiKey'
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset()
-      const id = row.id || this.ids[0]
-      getApiKey(id).then(response => {
-        const data = response.data
-        const neverExpires = this.isNeverExpires(data.expiresTime)
-        this.form = {
-          id: data.id,
-          apiKey: data.apiKey,
-          title: data.title,
-          intro: data.intro,
-          loginId: data.loginId,
-          scopes: data.scopes || [],
-          expiresType: neverExpires ? 'never' : 'custom',
-          expiresTime: neverExpires ? undefined : data.expiresTime,
-          isValid: data.isValid !== false
-        }
-        this.open = true
-        this.title = '修改ApiKey'
-      })
-    },
-    /** 提交按钮 */
-    submitForm() {
-      this.$refs['form'].validate(valid => {
-        if (!valid) {
-          return
-        }
-        const payload = {
-          title: this.form.title,
-          intro: this.form.intro,
-          scopes: this.form.scopes,
-          expiresTime: this.form.expiresType === 'never' ? -1 : this.form.expiresTime,
-          isValid: this.form.isValid
-        }
-        if (this.form.id != null) {
-          payload.id = this.form.id
-          updateApiKey(payload).then(() => {
-            this.$modal.msgSuccess('修改成功')
-            this.open = false
-            this.getList()
-          })
-        } else {
-          payload.apiKey = this.form.apiKey
-          payload.loginId = this.form.loginId
-          addApiKey(payload).then(() => {
-            this.$modal.msgSuccess('新增成功')
-            this.open = false
-            this.getList()
-          })
-        }
-      })
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ? [row.id] : this.ids
-      this.$modal.confirm('是否确认删除选中的ApiKey？').then(() => {
-        return delApiKey(ids)
-      }).then(() => {
-        this.getList()
-        this.$modal.msgSuccess('删除成功')
-      }).catch(() => {})
-    }
+defineOptions({ name: 'ApiKey' })
+
+const formRef = useTemplateRef('form')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// API Key 表格数据
+const apiKeyList = ref([])
+// 用户下拉数据
+const userOptions = ref([])
+// 用户ID与账号映射
+const userMap = ref({})
+// 授权范围可选项
+const scopeOptions = ref([])
+// 到期时间禁止选择今天之前的日期
+const expiresTimePickerOptions = {
+  disabledDate(time) {
+    return time.getTime() < new Date().setHours(0, 0, 0, 0)
   }
 }
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  title: undefined,
+  apiKey: undefined,
+  isValid: undefined
+})
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  title: [
+    { required: true, message: '名称不能为空', trigger: 'blur' }
+  ],
+  loginId: [
+    { required: true, message: '请选择归属账号', trigger: 'change' }
+  ],
+  expiresTime: [
+    { validator: validateExpiresTime, trigger: 'change' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'title', label: '名称', placeholder: '请输入名称', width: 200 },
+  { prop: 'apiKey', label: 'ApiKey', placeholder: '请输入 ApiKey', width: 200 },
+  {
+    prop: 'isValid',
+    label: '状态',
+    type: 'select',
+    placeholder: '全部',
+    width: 200,
+    options: [
+      { label: '生效', value: true },
+      { label: '禁用', value: false }
+    ]
+  }
+])
+
+/** 查询 API Key 列表 */
+function getList() {
+  loading.value = true
+  listApiKey(queryParams.value).then(response => {
+    apiKeyList.value = response.data || []
+    total.value = response.total
+    loading.value = false
+  }).catch(() => {
+    loading.value = false
+  })
+}
+
+/** 获取用户下拉数据 */
+function getUserOptions() {
+  listUser({ pageNum: 1, pageSize: 10000 }).then(response => {
+    userOptions.value = response.data || []
+    const userMapData = {}
+    userOptions.value.forEach(item => {
+      userMapData[item.id] = item.username
+    })
+    userMap.value = userMapData
+  })
+}
+
+/** 获取授权范围下拉数据 */
+function getScopeOptions() {
+  getScopeList().then(response => {
+    scopeOptions.value = response.data || []
+  })
+}
+
+/** 是否永不过期 */
+function isNeverExpires(value) {
+  if (value === null || value === undefined || value === '') {
+    return true
+  }
+  return Number(value) === -1
+}
+
+function formatUserLabel(user) {
+  return user.nickName ? `${user.username}（${user.nickName}）` : user.username
+}
+
+/** 到期时间校验 */
+function validateExpiresTime(rule, value, callback) {
+  if (form.value.expiresType === 'custom' && !value) {
+    callback(new Error('请选择到期时间'))
+  } else if (form.value.expiresType === 'custom' && Number(value) <= Date.now()) {
+    callback(new Error('到期时间必须晚于当前时间'))
+  } else {
+    callback()
+  }
+}
+
+/** 切换到期类型 */
+function handleExpiresTypeChange(value) {
+  if (value === 'never') {
+    form.value.expiresTime = undefined
+  }
+}
+
+/** 复制成功 */
+function handleCopySuccess() {
+  modal.msgSuccess('复制成功')
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    apiKey: undefined,
+    title: undefined,
+    intro: undefined,
+    loginId: undefined,
+    scopes: [],
+    expiresType: 'never',
+    expiresTime: undefined,
+    isValid: true
+  }
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length !== 1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '添加ApiKey'
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const id = row.id || ids.value[0]
+  getApiKey(id).then(response => {
+    const data = response.data
+    const neverExpires = isNeverExpires(data.expiresTime)
+    form.value = {
+      id: data.id,
+      apiKey: data.apiKey,
+      title: data.title,
+      intro: data.intro,
+      loginId: data.loginId,
+      scopes: data.scopes || [],
+      expiresType: neverExpires ? 'never' : 'custom',
+      expiresTime: neverExpires ? undefined : data.expiresTime,
+      isValid: data.isValid !== false
+    }
+    open.value = true
+    title.value = '修改ApiKey'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (!valid) {
+      return
+    }
+    const payload = {
+      title: form.value.title,
+      intro: form.value.intro,
+      scopes: form.value.scopes,
+      expiresTime: form.value.expiresType === 'never' ? -1 : form.value.expiresTime,
+      isValid: form.value.isValid
+    }
+    if (form.value.id != null) {
+      payload.id = form.value.id
+      updateApiKey(payload).then(() => {
+        modal.msgSuccess('修改成功')
+        open.value = false
+        getList()
+      })
+    } else {
+      payload.apiKey = form.value.apiKey
+      payload.loginId = form.value.loginId
+      addApiKey(payload).then(() => {
+        modal.msgSuccess('新增成功')
+        open.value = false
+        getList()
+      })
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const delIds = row.id ? [row.id] : ids.value
+  modal.confirm('是否确认删除选中的ApiKey？').then(() => {
+    return delApiKey(delIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+getList()
+getUserOptions()
+getScopeOptions()
 </script>
 
 <style scoped>

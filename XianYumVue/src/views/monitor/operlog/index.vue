@@ -54,8 +54,8 @@
       <el-table-column label="账号" align="center" prop="userName" width="100"/>
       <el-table-column label="模块" align="center" prop="module" width="120" :show-overflow-tooltip="true"/>
       <el-table-column label="操作类型" align="center" prop="operType" width="100">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.user_oper_type" :value="scope.row.operType"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.user_oper_type" :value="row.operType"/>
         </template>
       </el-table-column>
       <el-table-column label="操作描述" align="center" prop="operDesc" :show-overflow-tooltip="true"/>
@@ -64,36 +64,36 @@
       <el-table-column label="IP地址" align="center" prop="ipAddress" width="130"/>
       <el-table-column label="IP归属地" align="center" prop="location" width="160" :show-overflow-tooltip="true"/>
       <el-table-column label="操作状态" align="center" prop="status" width="90">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.status === 1" size="small" type="success">成功</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.status === 1" size="small" type="success">成功</el-tag>
           <el-tag v-else size="small" type="danger">失败</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="耗时" align="center" prop="costTime" width="90">
-        <template v-slot="scope">
-          <span>{{ scope.row.costTime }}ms</span>
+        <template #default="{ row }">
+          <span>{{ row.costTime }}ms</span>
         </template>
       </el-table-column>
       <el-table-column label="操作时间" align="center" prop="createTime" width="170">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150" fixed="right">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="View"
-            @click="handleView(scope.row)"
+            @click="handleView(row)"
           >详细</el-button>
           <el-button
             size="small"
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['monitor:operlog:delete']"
           >删除</el-button>
         </template>
@@ -237,118 +237,119 @@
   </div>
 </template>
 
-<script>
-import { list, delOperLog, cleanOperLog } from "@/api/monitor/operlog";
-import { JsonViewer } from 'vue3-json-viewer';
-import 'vue3-json-viewer/dist/vue3-json-viewer.css';
+<script setup>
+import { computed, ref } from 'vue'
+import { list as listOperLog, delOperLog, cleanOperLog } from '@/api/monitor/operlog'
+import { JsonViewer } from 'vue3-json-viewer'
+import 'vue3-json-viewer/dist/vue3-json-viewer.css'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import { parseTime, addDateRange } from '@/utils/ruoyi'
 import { Delete, View } from '@element-plus/icons-vue'
 
-export default {
-  name: "Operlog",
-  dicts: ['user_oper_type'],
-  components: { JsonViewer },
-  data() {
-    return {
-      Delete,
-      View,
-      loading: true,
-      ids: [],
-      multiple: true,
-      showSearch: true,
-      total: 0,
-      list: [],
-      open: false,
-      form: {},
-      dateRange: [],
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        userName: undefined,
-        module: undefined,
-        operTypeList: [],
-        status: undefined
-      }
-    };
-  },
-  created() {
-    this.getList();
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'userName', label: '账号', placeholder: '请输入账号', width: 150 },
-        { prop: 'module', label: '模块名', placeholder: '请输入模块名', width: 200 },
-        { prop: 'operTypeList', label: '操作类型', type: 'select', placeholder: '请选择操作类型', multiple: true, options: this.dict.type.user_oper_type },
-        { prop: 'status', label: '操作状态', type: 'select', placeholder: '请选择操作状态', options: [{ label: '成功', value: 1 }, { label: '失败', value: 0 }] },
-        { prop: 'dateRange', label: '操作时间' }
-      ]
-    }
-  },
-  methods: {
-    getList() {
-      this.loading = true;
-      const params = this.addDateRange(this.queryParams, this.dateRange);
-      list(params).then(response => {
-        this.list = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    resetQuery() {
-      this.dateRange = [];
-      this.queryParams.pageNum = 1;
-      this.handleQuery();
-    },
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id);
-      this.multiple = !selection.length;
-    },
-    handleView(row) {
-      this.open = true;
-      this.form = row;
-    },
-    /** 点击行打开操作日志详细（忽略按钮、勾选等操作元素） */
-    handleRowClick(row, column, event) {
-      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
-        return;
-      }
-      this.handleView(row);
-    },
-    showValue(val) {
-      return val === null || val === undefined || val === '' ? '—' : val;
-    },
-    parseJson(str) {
-      if (!str) return {};
-      if (typeof str === 'object') return str;
-      try {
-        return JSON.parse(str);
-      } catch {
-        return str;
-      }
-    },
-    handleDelete(row) {
-      const operIds = row.id ? [row.id] : this.ids;
-      this.$modal.confirm('是否确认删除日志编号为"' + operIds + '"的数据项？').then(function() {
-        return delOperLog(operIds);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    },
-    handleClean() {
-      this.$modal.confirm('是否确认清空所有操作日志数据项？').then(function() {
-        return cleanOperLog();
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("清空成功");
-      }).catch(() => {});
-    }
+defineOptions({ name: 'Operlog' })
+
+const dict = useDict('user_oper_type')
+
+const loading = ref(true)
+const ids = ref([])
+const multiple = ref(true)
+const showSearch = ref(true)
+const total = ref(0)
+const list = ref([])
+const open = ref(false)
+const form = ref({})
+const dateRange = ref([])
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  userName: undefined,
+  module: undefined,
+  operTypeList: [],
+  status: undefined
+})
+
+const queryFields = computed(() => [
+  { prop: 'userName', label: '账号', placeholder: '请输入账号', width: 150 },
+  { prop: 'module', label: '模块名', placeholder: '请输入模块名', width: 200 },
+  { prop: 'operTypeList', label: '操作类型', type: 'select', placeholder: '请选择操作类型', multiple: true, options: dict.type.user_oper_type },
+  { prop: 'status', label: '操作状态', type: 'select', placeholder: '请选择操作状态', options: [{ label: '成功', value: 1 }, { label: '失败', value: 0 }] },
+  { prop: 'dateRange', label: '操作时间' }
+])
+
+function getList() {
+  loading.value = true
+  const params = addDateRange(queryParams.value, dateRange.value)
+  listOperLog(params).then(response => {
+    list.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+function resetQuery() {
+  dateRange.value = []
+  queryParams.value.pageNum = 1
+  handleQuery()
+}
+
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  multiple.value = !selection.length
+}
+
+function handleView(row) {
+  open.value = true
+  form.value = row
+}
+
+/** 点击行打开操作日志详细（忽略按钮、勾选等操作元素） */
+function handleRowClick(row, column, event) {
+  if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+    return
   }
-};
+  handleView(row)
+}
+
+function showValue(val) {
+  return val === null || val === undefined || val === '' ? '—' : val
+}
+
+function parseJson(str) {
+  if (!str) return {}
+  if (typeof str === 'object') return str
+  try {
+    return JSON.parse(str)
+  } catch {
+    return str
+  }
+}
+
+function handleDelete(row) {
+  const operIds = row.id ? [row.id] : ids.value
+  modal.confirm('是否确认删除日志编号为"' + operIds + '"的数据项？').then(function() {
+    return delOperLog(operIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+function handleClean() {
+  modal.confirm('是否确认清空所有操作日志数据项？').then(function() {
+    return cleanOperLog()
+  }).then(() => {
+    getList()
+    modal.msgSuccess('清空成功')
+  }).catch(() => {})
+}
+
+getList()
 </script>
 
 <style scoped>

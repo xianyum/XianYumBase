@@ -55,26 +55,26 @@
     <el-table v-loading="loading" :data="appVersionList" @selection-change="handleSelectionChange">
 
       <el-table-column type="expand" width="50">
-        <template #default="scope">
+        <template #default="{ row }">
           <div class="expand-panel">
-            <template v-if="(scope.row.updateLog && scope.row.updateLog.trim()) || (scope.row.remark && scope.row.remark.trim())">
+            <template v-if="(row.updateLog && row.updateLog.trim()) || (row.remark && row.remark.trim())">
               <!-- 更新日志：适配\n换行，为空不显示 -->
-              <div class="expand-item" v-if="scope.row.updateLog && scope.row.updateLog.trim()">
+              <div class="expand-item" v-if="row.updateLog && row.updateLog.trim()">
                 <div class="expand-label">
                   <el-icon><Document /></el-icon>
                   <span>更新日志</span>
                 </div>
                 <!-- 双重兼容：replace转<br/> + white-space: pre-wrap兜底 -->
-                <div class="expand-content log-content" v-html="formatLineBreak(scope.row.updateLog)"></div>
+                <div class="expand-content log-content" v-html="formatLineBreak(row.updateLog)"></div>
               </div>
 
               <!-- 备注：为空不显示 -->
-              <div class="expand-item" v-if="scope.row.remark && scope.row.remark.trim()">
+              <div class="expand-item" v-if="row.remark && row.remark.trim()">
                 <div class="expand-label">
                   <el-icon><InfoFilled /></el-icon>
                   <span>备注</span>
                 </div>
-                <div class="expand-content remark-content">{{ scope.row.remark }}</div>
+                <div class="expand-content remark-content">{{ row.remark }}</div>
               </div>
             </template>
             <div class="expand-empty" v-else>暂无更多信息</div>
@@ -87,26 +87,26 @@
       <el-table-column label="应用ID" align="center" prop="appId"/>
       <el-table-column label="版本号" align="center" prop="version"/>
       <el-table-column label="更新包类型" align="center" prop="packageType">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.packageType === 1" effect="plain" type="success">热更新包(wgt)</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.packageType === 1" effect="plain" type="success">热更新包(wgt)</el-tag>
           <el-tag v-else type="primary" effect="plain">整包安装包(apk)</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="更新标题" align="center" prop="updateTitle" :show-overflow-tooltip="true"/>
       <el-table-column label="强制更新" align="center" prop="isForceUpdate">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.isForceUpdate === 0" effect="plain" type="danger">是</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.isForceUpdate === 0" effect="plain" type="danger">是</el-tag>
           <el-tag v-else type="success" effect="plain">否</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['app:version_control:update']"
           >修改
           </el-button>
@@ -115,7 +115,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['app:version_control:delete']"
           >删除
           </el-button>
@@ -124,7 +124,7 @@
             type="primary"
             link
             :icon="Download"
-            @click="handleDownload(scope.row)"
+            @click="handleDownload(row)"
           >下载
           </el-button>
         </template>
@@ -243,340 +243,333 @@
   </div>
 </template>
 
-<script>
-import {getAppVersionControlPage, updateAppVersionControl, saveAppVersionControl, delAppVersionControl, getAppVersionControl} from '@/api/extension/appVersionControl'
-import {presignedFileUrl} from "@/api/system/file";
-import {uploadFileDirectly} from "@/utils/upload";
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
+import { getAppVersionControlPage, updateAppVersionControl, saveAppVersionControl, delAppVersionControl, getAppVersionControl } from '@/api/extension/appVersionControl'
+import { presignedFileUrl } from "@/api/system/file";
+import { uploadFileDirectly } from "@/utils/upload";
+import modal from '@/plugins/modal'
 import { Plus, Edit, Delete, Download, UploadFilled, Document, InfoFilled } from '@element-plus/icons-vue'
 
-export default {
-  name: 'appVersion',
-  components: { UploadFilled, Document, InfoFilled },
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      Download,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 版本列表数据
-      appVersionList: [],
-      // 弹出层标题
-      title: '',
-      // 是否显示弹出层
-      open: false,
-      // 文件上传相关
-      fileList: [],
-      // 上传中
-      uploading: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        appId: undefined
-      },
-      // 表单参数
-      form: {
-        id: undefined,
-        appId: '__UNI__B40ED08',
-        version: undefined,
-        packageType: 1,
-        packageFileId: undefined,
-        updateLog: undefined,
-        updateTitle: undefined,
-        isForceUpdate: 0, // 默认非强制更新
-        remark: undefined
-      },
-      // 表单校验规则
-      rules: {
-        appId: [
-          { required: true, message: '应用ID不能为空', trigger: 'blur' }
-        ],
-        version: [
-          { required: true, message: '版本号不能为空', trigger: 'blur' }
-        ],
-        packageType: [
-          { required: true, message: '更新包类型不能为空', trigger: 'change' }
-        ],
-        packageFileId: [
-          { required: true, message: '请上传更新包文件', trigger: 'change' }
-        ],
-        updateTitle: [
-          { required: true, message: '更新标题不能为空', trigger: 'blur' }
-        ],
-        isForceUpdate: [
-          { required: true, message: '请选择是否强制更新', trigger: 'change' }
-        ],
-        updateLog: [
-          { required: true, message: '更新日志不能为空', trigger: 'blur' }
-        ]
-      }
+defineOptions({ name: 'appVersion' })
+
+const formRef = useTemplateRef('form')
+const uploadRef = useTemplateRef('upload')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 版本列表数据
+const appVersionList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 文件上传相关
+const fileList = ref([])
+// 上传中
+const uploading = ref(false)
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  appId: undefined
+})
+// 表单参数
+const form = ref({
+  id: undefined,
+  appId: '__UNI__B40ED08',
+  version: undefined,
+  packageType: 1,
+  packageFileId: undefined,
+  updateLog: undefined,
+  updateTitle: undefined,
+  isForceUpdate: 0, // 默认非强制更新
+  remark: undefined
+})
+// 表单校验规则
+const rules = {
+  appId: [
+    { required: true, message: '应用ID不能为空', trigger: 'blur' }
+  ],
+  version: [
+    { required: true, message: '版本号不能为空', trigger: 'blur' }
+  ],
+  packageType: [
+    { required: true, message: '更新包类型不能为空', trigger: 'change' }
+  ],
+  packageFileId: [
+    { required: true, message: '请上传更新包文件', trigger: 'change' }
+  ],
+  updateTitle: [
+    { required: true, message: '更新标题不能为空', trigger: 'blur' }
+  ],
+  isForceUpdate: [
+    { required: true, message: '请选择是否强制更新', trigger: 'change' }
+  ],
+  updateLog: [
+    { required: true, message: '更新日志不能为空', trigger: 'blur' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'appId', label: '应用ID', placeholder: '请输入应用id' }
+])
+
+function handleDownload(row) {
+  // 无文件ID直接提示
+  if (!row.packageFileId) {
+    modal.msgError('该版本未上传更新包，无法下载');
+    return;
+  }
+  // 加载提示
+  modal.loading("正在获取下载地址...");
+
+  // 调用接口获取预签名URL
+  presignedFileUrl(row.packageFileId).then(response => {
+    modal.closeLoading();
+    const fileUrl = response.data && response.data.fileUrl;
+    if (response.code !== 200 || !fileUrl) {
+      modal.msgError('获取下载地址失败');
+      return;
     }
-  },
-  created() {
-    this.getList()
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'appId', label: '应用ID', placeholder: '请输入应用id' }
-      ]
-    }
-  },
-  methods: {
-    handleDownload(row) {
-      // 无文件ID直接提示
-      if (!row.packageFileId) {
-        this.$modal.msgError('该版本未上传更新包，无法下载');
-        return;
-      }
-      // 加载提示
-      this.$modal.loading("正在获取下载地址...");
+    // 预签名地址为跨域 CDN 地址且未开启 CORS，用 XHR 拉流会被浏览器拦截（浏览器直接访问却正常），
+    // 因此直接交给浏览器导航下载；referrerPolicy=no-referrer 避免被 CDN 防盗链拦截
+    const a = document.createElement('a');
+    a.href = fileUrl;
+    // 同源时生效，跨域时浏览器会忽略并使用响应头中的文件名
+    a.download = response.data.originalFilename || '';
+    a.referrerPolicy = 'no-referrer';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }).catch(() => {
+    modal.closeLoading();
+    modal.msgError('获取下载地址异常，请重试');
+  });
+}
 
-      // 调用接口获取预签名URL
-      presignedFileUrl(row.packageFileId).then(response => {
-        this.$modal.closeLoading();
-        const fileUrl = response.data && response.data.fileUrl;
-        if (response.code !== 200 || !fileUrl) {
-          this.$modal.msgError('获取下载地址失败');
-          return;
-        }
-        // 预签名地址为跨域 CDN 地址且未开启 CORS，用 XHR 拉流会被浏览器拦截（浏览器直接访问却正常），
-        // 因此直接交给浏览器导航下载；referrerPolicy=no-referrer 避免被 CDN 防盗链拦截
-        const a = document.createElement('a');
-        a.href = fileUrl;
-        // 同源时生效，跨域时浏览器会忽略并使用响应头中的文件名
-        a.download = response.data.originalFilename || '';
-        a.referrerPolicy = 'no-referrer';
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }).catch(() => {
-        this.$modal.closeLoading();
-        this.$modal.msgError('获取下载地址异常，请重试');
-      });
-    },
-    formatLineBreak(text) {
-      if (!text) return '';
-      // 先替换\r\n（Windows换行），再替换\n（Unix换行），最后处理转义的\\n
-      return text.replace(/\r\n/g, '<br/>').replace(/\n/g, '<br/>').replace(/\\n/g, '<br/>');
-    },
-    handleLogEnter(e) {
-      // 阻止回车触发表单提交
-      e.preventDefault();
-      // 在光标位置插入换行符
-      const el = e.target;
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
-      this.form.updateLog =
-        this.form.updateLog.substring(0, start) +
-        '\n' +
-        this.form.updateLog.substring(end);
-      // 重置光标位置
-      el.selectionStart = el.selectionEnd = start + 1;
-    },
-    /** 查询APP版本列表 */
-    getList() {
-      this.loading = true
-      getAppVersionControlPage(this.queryParams).then(response => {
-        this.appVersionList = response.data
-        this.total = response.total
-        this.loading = false
-      })
-    },
+function formatLineBreak(text) {
+  if (!text) return '';
+  // 先替换\r\n（Windows换行），再替换\n（Unix换行），最后处理转义的\\n
+  return text.replace(/\r\n/g, '<br/>').replace(/\n/g, '<br/>').replace(/\\n/g, '<br/>');
+}
 
-    /** 文件上传前置校验 */
-    beforeUpload(file) {
-      // 校验文件类型
-      const fileName = file.name
-      const fileExt = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
-      if (fileExt !== 'wgt' && fileExt !== 'apk') {
-        this.$modal.msgError('仅支持上传.wgt/.apk格式的文件！')
-        return false
-      }
-      // 校验文件大小（100MB）
-      const isLt100M = file.size / 1024 / 1024 < 100
-      if (!isLt100M) {
-        this.$modal.msgError('上传文件大小不能超过100MB！')
-        return false
-      }
-      return true
-    },
+function handleLogEnter(e) {
+  // 阻止回车触发表单提交
+  e.preventDefault();
+  // 在光标位置插入换行符
+  const el = e.target;
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  form.value.updateLog =
+    form.value.updateLog.substring(0, start) +
+    '\n' +
+    form.value.updateLog.substring(end);
+  // 重置光标位置
+  el.selectionStart = el.selectionEnd = start + 1;
+}
 
-    /**
-     * 自定义上传：调用通用直传工具，上传成功后写入 fileId
-     */
-    handleUploadRequest(options) {
-      this.uploading = true
-      uploadFileDirectly(options.file, {
-        onProgress: percent => options.onProgress({ percent })
-      }).then(presign => {
-        options.onSuccess(presign)
-      }).catch(error => {
-        this.uploading = false
-        options.onError(error)
-        this.$modal.msgError('文件上传失败：' + (error && error.message ? error.message : '请重试'))
-      })
-    },
+/** 查询APP版本列表 */
+function getList() {
+  loading.value = true
+  getAppVersionControlPage(queryParams.value).then(response => {
+    appVersionList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
 
-    /** 文件上传成功回调 */
-    handleFileSuccess(presign) {
-      this.uploading = false
-      this.form.packageFileId = presign.fileId
-      this.fileList = [{
-        name: presign.originalFilename,
-        url: ''
-      }]
-      if (this.$refs['form']) {
-        this.$refs['form'].validateField('packageFileId')
-      }
-      this.$modal.msgSuccess('文件上传成功！')
-    },
+/** 文件上传前置校验 */
+function beforeUpload(file) {
+  // 校验文件类型
+  const fileName = file.name
+  const fileExt = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
+  if (fileExt !== 'wgt' && fileExt !== 'apk') {
+    modal.msgError('仅支持上传.wgt/.apk格式的文件！')
+    return false
+  }
+  // 校验文件大小（100MB）
+  const isLt100M = file.size / 1024 / 1024 < 100
+  if (!isLt100M) {
+    modal.msgError('上传文件大小不能超过100MB！')
+    return false
+  }
+  return true
+}
 
-    /** 文件上传失败回调 */
-    handleFileError() {
-      this.uploading = false
-      // 清理失败项，便于重新选择文件
-      if (this.$refs['upload']) {
-        this.$refs['upload'].clearFiles()
-      }
-    },
+/**
+ * 自定义上传：调用通用直传工具，上传成功后写入 fileId
+ */
+function handleUploadRequest(options) {
+  uploading.value = true
+  uploadFileDirectly(options.file, {
+    onProgress: percent => options.onProgress({ percent })
+  }).then(presign => {
+    options.onSuccess(presign)
+  }).catch(error => {
+    uploading.value = false
+    options.onError(error)
+    modal.msgError('文件上传失败：' + (error && error.message ? error.message : '请重试'))
+  })
+}
 
-    /** 移除文件时清空文件ID */
-    handleFileRemove() {
-      this.form.packageFileId = undefined
-      this.fileList = []
-    },
+/** 文件上传成功回调 */
+function handleFileSuccess(presign) {
+  uploading.value = false
+  form.value.packageFileId = presign.fileId
+  fileList.value = [{
+    name: presign.originalFilename,
+    url: ''
+  }]
+  if (formRef.value) {
+    formRef.value.validateField('packageFileId')
+  }
+  modal.msgSuccess('文件上传成功！')
+}
 
-    // 取消按钮
-    cancel() {
-      this.open = false
-      this.reset()
-      // 清空文件上传列表
-      this.fileList = []
-    },
-
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        appId: '__UNI__B40ED08',
-        version: undefined,
-        packageType: 1,
-        packageFileId: undefined,
-        updateLog: undefined,
-        updateTitle: undefined,
-        isForceUpdate: 0,
-        remark: undefined
-      }
-      if (this.$refs['form']) {
-        this.$refs['form'].resetFields()
-      }
-      // 清空文件上传组件
-      if (this.$refs['upload']) {
-        this.$refs['upload'].clearFiles()
-      }
-    },
-
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.getList()
-    },
-
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.queryParams.appId = undefined
-      this.handleQuery()
-    },
-
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length !== 1
-      this.multiple = !selection.length
-    },
-
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset()
-      this.open = true
-      this.title = '新增APP版本'
-      // 清空文件列表
-      this.fileList = []
-    },
-
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset()
-      const id = row.id || this.ids
-      getAppVersionControl(id).then(response => {
-        this.form = response.data
-        // 回显文件列表（如果有文件ID）
-        if (this.form.packageFileId && this.form.fileInfo) {
-          this.fileList = [{
-            name: this.form.fileInfo.originalFilename,
-            url: this.form.fileInfo.fileUrl
-          }]
-        }else{
-          this.fileList = []
-        }
-        this.open = true
-        this.title = '修改APP版本'
-      })
-    },
-    /** 提交按钮 */
-    submitForm() {
-      if (this.uploading) {
-        this.$modal.msgError('文件正在上传中，请稍候')
-        return
-      }
-      this.$refs['form'].validate(valid => {
-        if (valid) {
-          // 转换强制更新为数字类型
-          this.form.isForceUpdate = parseInt(this.form.isForceUpdate)
-
-          if (this.form.id != null) {
-            updateAppVersionControl(this.form).then(response => {
-              this.$modal.msgSuccess('修改成功')
-              this.open = false
-              this.getList()
-            })
-          } else {
-            saveAppVersionControl(this.form).then(response => {
-              this.$modal.msgSuccess('新增成功')
-              this.open = false
-              this.getList()
-            })
-          }
-        }
-      })
-    },
-
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ? [row.id] : this.ids
-      this.$modal.confirm('是否确认删除所选APP版本记录？').then(() => {
-        return delAppVersionControl(ids)
-      }).then(() => {
-        this.getList()
-        this.$modal.msgSuccess('删除成功')
-      }).catch(() => {})
-    }
+/** 文件上传失败回调 */
+function handleFileError() {
+  uploading.value = false
+  // 清理失败项，便于重新选择文件
+  if (uploadRef.value) {
+    uploadRef.value.clearFiles()
   }
 }
+
+/** 移除文件时清空文件ID */
+function handleFileRemove() {
+  form.value.packageFileId = undefined
+  fileList.value = []
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+  // 清空文件上传列表
+  fileList.value = []
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    appId: '__UNI__B40ED08',
+    version: undefined,
+    packageType: 1,
+    packageFileId: undefined,
+    updateLog: undefined,
+    updateTitle: undefined,
+    isForceUpdate: 0,
+    remark: undefined
+  }
+  if (formRef.value) {
+    formRef.value.resetFields()
+  }
+  // 清空文件上传组件
+  if (uploadRef.value) {
+    uploadRef.value.clearFiles()
+  }
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  queryParams.value.appId = undefined
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length !== 1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '新增APP版本'
+  // 清空文件列表
+  fileList.value = []
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const id = row.id || ids.value
+  getAppVersionControl(id).then(response => {
+    form.value = response.data
+    // 回显文件列表（如果有文件ID）
+    if (form.value.packageFileId && form.value.fileInfo) {
+      fileList.value = [{
+        name: form.value.fileInfo.originalFilename,
+        url: form.value.fileInfo.fileUrl
+      }]
+    }else{
+      fileList.value = []
+    }
+    open.value = true
+    title.value = '修改APP版本'
+  })
+}
+/** 提交按钮 */
+function submitForm() {
+  if (uploading.value) {
+    modal.msgError('文件正在上传中，请稍候')
+    return
+  }
+  formRef.value.validate(valid => {
+    if (valid) {
+      // 转换强制更新为数字类型
+      form.value.isForceUpdate = parseInt(form.value.isForceUpdate)
+
+      if (form.value.id != null) {
+        updateAppVersionControl(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        saveAppVersionControl(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value
+  modal.confirm('是否确认删除所选APP版本记录？').then(() => {
+    return delAppVersionControl(deleteIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+getList()
 </script>
 
 <style scoped lang="scss">

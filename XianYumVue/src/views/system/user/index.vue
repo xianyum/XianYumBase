@@ -64,29 +64,29 @@
 <!--        </template>-->
 <!--      </el-table-column>-->
       <el-table-column label="状态" align="center" prop="status" v-if="columns[4].visible">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-switch
-            v-model="scope.row.status"
+            v-model="row.status"
             :active-value=0
             :inactive-value=1
-            @change="handleStatusChange(scope.row)"
+            @change="handleStatusChange(row)"
           ></el-switch>
         </template>
       </el-table-column>
 
       <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[6].visible" width="160">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:user:update']"
           >修改
           </el-button>
@@ -95,7 +95,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:user:delete']"
           >删除
           </el-button>
@@ -153,236 +153,244 @@
   </div>
 </template>
 
-<script>
-import {listUser, getUser, delUser, addUser, updateUser, changeUserStatus} from '@/api/system/user'
-import {getRoleList} from "@/api/system/role";
+<script setup>
+import { computed, getCurrentInstance, ref, useTemplateRef } from 'vue'
+import { listUser, getUser, delUser, addUser, updateUser, changeUserStatus } from '@/api/system/user'
+import { getRoleList as getRoleOptions } from '@/api/system/role'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: 'User',
-  data() {
-    const validatePassword = (rule, value, callback) => {
-      if (!this.form.id && !/\S/.test(value)) {
-        callback(new Error('密码不能为空'))
-      } else {
-        callback()
-      }
-    };
-    const validateConfirmPassword = (rule, value, callback) => {
-      if (!this.form.id && !/\S/.test(value)) {
-        callback(new Error('确认密码不能为空'))
-      } else if (this.form.password !== value) {
-        callback(new Error('确认密码与密码输入不一致'))
-      } else {
-        callback()
-      }
-    };
-    return {
-      Plus,
-      Edit,
-      Delete,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 【请填写功能名称】表格数据
-      userList: [],
-      // 弹出层标题
-      title: '',
-      // 是否显示弹出层
-      open: false,
-      roleList: [],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        username: null
-      },
-      // 列信息
-      columns: [
-        { key: 0, label: `序号`, visible: true },
-        { key: 1, label: `登录账号`, visible: true },
-        { key: 7, label: `用户名称`, visible: true },
-        { key: 2, label: `手机号`, visible: true },
-        { key: 3, label: `邮箱`, visible: true },
-        { key: 4, label: `状态`, visible: true },
-        { key: 5, label: `用户权限`, visible: true },
-        { key: 6, label: `创建时间`, visible: true }
-      ],
-      // 表单参数
-      form: {
-      },
-      // 表单校验
-      rules: {
-        nickName:[
-          { required: true, message: '用户名称不能为空', trigger: 'blur' }
-        ],
-        username: [
-          { required: true, message: '登录账号不能为空', trigger: 'blur' }
-        ],
-        roleIds: [
-          { required: true, message: '请选择用户角色', trigger: 'blur' }
-        ],
-        password: [
-          { validator: validatePassword, trigger: 'blur' }
-        ],
-        confirmPassword: [
-          { validator: validateConfirmPassword, trigger: 'blur' }
-        ],
-        email: [{
-          required: true,
-          type: 'email',
-          message: '请输入正确的邮箱地址',
-          trigger: ['blur', 'change']
-        }
-        ],
-        mobile: [{
-          required: true,
-          pattern: /^1[3|4|5|6|7|8|9][0-9]\d{8}$/,
-          message: '请输入正确的手机号码',
-          trigger: 'blur'
-        }
-        ]
-      }
-    }
-  },
-  created() {
-    this.getList()
-  },
-  computed: {
-    // 查询字段配置
-    queryFields() {
-      return [
-        { prop: 'username', label: '用户名' },
-        { prop: 'mobile', label: '手机号' }
-      ]
-    }
-  },
-  methods: {
-    handleStatusChange(row){
-      let text = row.status === "0" ? "启用" : "停用";
-      this.$modal.confirm('确认要' + text + '【' + row.username + '】用户吗？').then(function() {
-        return changeUserStatus(row.id, row.status);
-      }).then(() => {
-        this.$modal.msgSuccess("账户"+text + "成功");
-      }).catch(function() {
-        row.status = row.status === 0 ? 1 : 0;
-      });
-    },
-    changeInput(){
-      this.$forceUpdate();
-    },
-    getRoleList(){
-      getRoleList().then(response => {
-        this.roleList = response.data
-      });
-    },
-    /** 查询列表 */
-    getList() {
-      this.loading = true
-      listUser(this.queryParams).then(response => {
-        this.userList = response.data
-        this.total = response.total
-        this.loading = false
-      })
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false
-      this.reset()
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: null,
-        username: null,
-        password: null,
-        nickName: null,
-        confirmPassword: null,
-        email: null,
-        mobile: null,
-        status: null,
-        createTime: null,
-        delTag: null,
-        permission: null,
-        sex: null,
-        avatar: null,
-        roleIds: []
-      }
-      this.resetForm('form')
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1
-      this.getList()
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery()
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length !== 1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset()
-      this.getRoleList()
-      this.open = true
-      this.title = '添加用户'
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset()
-      this.getRoleList()
-      const id = row.id || this.ids[0]
-      getUser(id).then(response => {
-        this.form = response.data
-        this.open = true
-        this.title = '修改用户'
-      })
-    },
-    /** 提交按钮 */
-    submitForm() {
-      this.$refs['form'].validate(valid => {
-        if (valid) {
-          if (this.form.id != null) {
-            updateUser(this.form).then(response => {
-              this.$modal.msgSuccess('修改成功')
-              this.open = false
-              this.getList()
-            })
-          } else {
-            addUser(this.form).then(response => {
-              this.$modal.msgSuccess('新增成功')
-              this.open = false
-              this.getList()
-            })
-          }
-        }
-      })
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = [row.id]
-      this.$modal.confirm('是否确认删除数据吗？').then(function() {
-        return delUser(ids)
-      }).then(() => {
-        this.getList()
-        this.$modal.msgSuccess('删除成功')
-      }).catch(() => {
-      })
-    }
+defineOptions({ name: 'User' })
+
+const instance = getCurrentInstance()
+const formRef = useTemplateRef('form')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 【请填写功能名称】表格数据
+const userList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+const roleList = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  username: null
+})
+// 列信息
+const columns = [
+  { key: 0, label: `序号`, visible: true },
+  { key: 1, label: `登录账号`, visible: true },
+  { key: 7, label: `用户名称`, visible: true },
+  { key: 2, label: `手机号`, visible: true },
+  { key: 3, label: `邮箱`, visible: true },
+  { key: 4, label: `状态`, visible: true },
+  { key: 5, label: `用户权限`, visible: true },
+  { key: 6, label: `创建时间`, visible: true }
+]
+// 表单参数
+const form = ref({
+})
+
+const validatePassword = (rule, value, callback) => {
+  if (!form.value.id && !/\S/.test(value)) {
+    callback(new Error('密码不能为空'))
+  } else {
+    callback()
   }
 }
+
+const validateConfirmPassword = (rule, value, callback) => {
+  if (!form.value.id && !/\S/.test(value)) {
+    callback(new Error('确认密码不能为空'))
+  } else if (form.value.password !== value) {
+    callback(new Error('确认密码与密码输入不一致'))
+  } else {
+    callback()
+  }
+}
+
+// 表单校验
+const rules = {
+  nickName: [
+    { required: true, message: '用户名称不能为空', trigger: 'blur' }
+  ],
+  username: [
+    { required: true, message: '登录账号不能为空', trigger: 'blur' }
+  ],
+  roleIds: [
+    { required: true, message: '请选择用户角色', trigger: 'blur' }
+  ],
+  password: [
+    { validator: validatePassword, trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { validator: validateConfirmPassword, trigger: 'blur' }
+  ],
+  email: [{
+    required: true,
+    type: 'email',
+    message: '请输入正确的邮箱地址',
+    trigger: ['blur', 'change']
+  }
+  ],
+  mobile: [{
+    required: true,
+    pattern: /^1[3|4|5|6|7|8|9][0-9]\d{8}$/,
+    message: '请输入正确的手机号码',
+    trigger: 'blur'
+  }
+  ]
+}
+
+// 查询字段配置
+const queryFields = computed(() => [
+  { prop: 'username', label: '用户名' },
+  { prop: 'mobile', label: '手机号' }
+])
+
+function handleStatusChange(row) {
+  let text = row.status === '0' ? '启用' : '停用'
+  modal.confirm('确认要' + text + '【' + row.username + '】用户吗？').then(function() {
+    return changeUserStatus(row.id, row.status)
+  }).then(() => {
+    modal.msgSuccess('账户' + text + '成功')
+  }).catch(function() {
+    row.status = row.status === 0 ? 1 : 0
+  })
+}
+
+function changeInput() {
+  instance.proxy.$forceUpdate()
+}
+
+function getRoleList() {
+  getRoleOptions().then(response => {
+    roleList.value = response.data
+  })
+}
+
+/** 查询列表 */
+function getList() {
+  loading.value = true
+  listUser(queryParams.value).then(response => {
+    userList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: null,
+    username: null,
+    password: null,
+    nickName: null,
+    confirmPassword: null,
+    email: null,
+    mobile: null,
+    status: null,
+    createTime: null,
+    delTag: null,
+    permission: null,
+    sex: null,
+    avatar: null,
+    roleIds: []
+  }
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length !== 1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  getRoleList()
+  open.value = true
+  title.value = '添加用户'
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  getRoleList()
+  const id = row.id || ids.value[0]
+  getUser(id).then(response => {
+    form.value = response.data
+    open.value = true
+    title.value = '修改用户'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != null) {
+        updateUser(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        addUser(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const userIds = [row.id]
+  modal.confirm('是否确认删除数据吗？').then(function() {
+    return delUser(userIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {
+  })
+}
+
+getList()
 </script>

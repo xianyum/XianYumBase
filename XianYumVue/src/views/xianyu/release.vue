@@ -76,86 +76,84 @@
   </div>
 </template>
 
-<script>
-
-
+<script setup>
+import { ref, useTemplateRef } from 'vue'
 import { updateConfig } from '@/api/system/config'
+import { getPublicSystemConstant } from '@/api/common/systemConstant'
+import { parseTime } from '@/utils/ruoyi'
+import modal from '@/plugins/modal'
 
-export default {
-  name: "XianYu_Release",
+defineOptions({ name: 'XianYu_Release' })
 
-  data() {
-    return {
-      form: {},
-      dataRule: {
-        serverAddress: [
-          { required: true, message: '服务端地址不能为空', trigger: 'blur' }
-        ],
-        serverPort: [
-          { required: true, message: '服务端端口不能为空', trigger: 'blur' }
-        ],
-        constantKey: [
-          { required: true, message: '客户端标识不能为空', trigger: 'blur' }
-        ],
-        versionNo: [
-          { required: true, message: '客户端版本号不能为空', trigger: 'blur' }
-        ],
-        title: [
-          { required: true, message: '客户端版本标签不能为空', trigger: 'blur' }
-        ],
-        apiUrl: [
-          { required: true, message: '客户端API地址不能为空', trigger: 'blur' }
-        ],
-        downloadUrl: [
-          { required: true, message: '客户端更新地址不能为空', trigger: 'blur' }
-        ],
-        notice: [
-          { required: true, message: '客户端公告不能为空', trigger: 'blur' }
-        ],
-        labelTitle: [
-          { required: true, message: '客户端版本标题不能为空', trigger: 'blur' }
-        ]
-      }
-    };
-  },
-  created() {
-    this.getData()
-  },
-  methods: {
-    // 初始化數據
-    getData(){
-      this.getPublicSystemConstant('xianyu_client').then(response => {
-        this.form = JSON.parse(response.data.constantValue)
-        this.form.updateTime = this.parseTime(response.data.updateTime)
-        this.form.constantKey = response.data.constantKey
-        this.form.id = response.data.id
-      })
-    },
-    refresh(){
-      this.getData()
-    },
-    sendInfo(){
-      let params = {
-        'versionNo': this.form.versionNo,
-        'title': this.form.title,
-        'downloadUrl': this.form.downloadUrl,
-        'notice': this.form.notice,
-        'labelTitle': this.form.labelTitle,
-        'apiUrl': this.form.apiUrl,
-        'serverAddress': this.form.serverAddress,
-        'serverPort': this.form.serverPort,
-        'redirectDetailUrl': this.form.redirectDetailUrl
-      }
-      this.form.constantValue = JSON.stringify(params)
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          updateConfig(this.form).then(response => {
-            this.$modal.msgSuccess("咸鱼服务端发版成功");
-            this.getData();
-          });
-        }
-      });
-    }
+const formRef = useTemplateRef('form')
+
+const form = ref({})
+const dataRule = {
+  serverAddress: [
+    { required: true, message: '服务端地址不能为空', trigger: 'blur' }
+  ],
+  serverPort: [
+    { required: true, message: '服务端端口不能为空', trigger: 'blur' }
+  ],
+  constantKey: [
+    { required: true, message: '客户端标识不能为空', trigger: 'blur' }
+  ],
+  versionNo: [
+    { required: true, message: '客户端版本号不能为空', trigger: 'blur' }
+  ],
+  title: [
+    { required: true, message: '客户端版本标签不能为空', trigger: 'blur' }
+  ],
+  apiUrl: [
+    { required: true, message: '客户端API地址不能为空', trigger: 'blur' }
+  ],
+  downloadUrl: [
+    { required: true, message: '客户端更新地址不能为空', trigger: 'blur' }
+  ],
+  notice: [
+    { required: true, message: '客户端公告不能为空', trigger: 'blur' }
+  ],
+  labelTitle: [
+    { required: true, message: '客户端版本标题不能为空', trigger: 'blur' }
+  ]
+}
+
+// 初始化數據
+function getData() {
+  getPublicSystemConstant('xianyu_client').then(response => {
+    form.value = JSON.parse(response.data.constantValue)
+    form.value.updateTime = parseTime(response.data.updateTime)
+    form.value.constantKey = response.data.constantKey
+    form.value.id = response.data.id
+  })
+}
+
+function refresh() {
+  getData()
+}
+
+function sendInfo() {
+  const params = {
+    'versionNo': form.value.versionNo,
+    'title': form.value.title,
+    'downloadUrl': form.value.downloadUrl,
+    'notice': form.value.notice,
+    'labelTitle': form.value.labelTitle,
+    'apiUrl': form.value.apiUrl,
+    'serverAddress': form.value.serverAddress,
+    'serverPort': form.value.serverPort,
+    'redirectDetailUrl': form.value.redirectDetailUrl
   }
-};
+  form.value.constantValue = JSON.stringify(params)
+  formRef.value.validate(valid => {
+    if (valid) {
+      updateConfig(form.value).then(response => {
+        modal.msgSuccess('咸鱼服务端发版成功')
+        getData()
+      })
+    }
+  })
+}
+
+getData()
 </script>

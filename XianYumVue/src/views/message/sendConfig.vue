@@ -53,24 +53,24 @@
       <el-table-column label="消息编码" align="center" prop="messageCode" width="400"/>
       <el-table-column label="消息类型描述" align="center" prop="messageTypeDescription" />
       <el-table-column label="状态" align="center" prop="status">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.status === 1" size="small" type="danger">禁用</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.status === 1" size="small" type="danger">禁用</el-tag>
           <el-tag v-else type="success" size="small">启用</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="创建日期" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['message:send-config:update']"
           >修改</el-button>
           <el-button
@@ -78,7 +78,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['message:send-config:delete']"
           >删除</el-button>
         </template>
@@ -96,105 +96,93 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { getMessageEmailConfigPage, delMessageSendConfig } from '@/api/message/messageSendConfig'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
+defineOptions({ name: 'Email' })
 
-export default {
-  name: "Email",
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      sendEmailLoading: false,
-      drawer: false,
-      direction: 'rtl',
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 客户端管理表格数据
-      proxyList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        messageCode: undefined,
-        messageTitle: undefined
-      },
-      // 表单参数
-      form: {}
-    };
-  },
-  created() {
-    this.getList();
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'messageCode', label: '消息编码', placeholder: '请输入消息编码' },
-        { prop: 'messageTitle', label: '消息标题', placeholder: '请输入消息标题' }
-      ]
-    }
-  },
-  methods: {
-    /** 查询客户端管理列表 */
-    getList() {
-      this.loading = true;
-      getMessageEmailConfigPage(this.queryParams).then(response => {
-        this.proxyList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!==1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.$router.push({ name: "SendConfigAddOrUpdate" });
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      const id = row.id || this.ids
-      this.$router.push({ name: "SendConfigAddOrUpdate", query: {'id': id} });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ?[row.id] : this.ids;
-      this.$modal.confirm('是否确认删除发送配置数据？').then(function() {
-        return delMessageSendConfig(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    }
-  }
+const router = useRouter()
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 客户端管理表格数据
+const proxyList = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  messageCode: undefined,
+  messageTitle: undefined
+})
+const queryFields = computed(() => [
+  { prop: 'messageCode', label: '消息编码', placeholder: '请输入消息编码' },
+  { prop: 'messageTitle', label: '消息标题', placeholder: '请输入消息标题' }
+])
+
+/** 查询客户端管理列表 */
+function getList() {
+  loading.value = true;
+  getMessageEmailConfigPage(queryParams.value).then(response => {
+    proxyList.value = response.data;
+    total.value = response.total;
+    loading.value = false;
+  });
 }
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1;
+  getList();
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery();
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length!==1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  router.push({ name: "SendConfigAddOrUpdate" });
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  const id = row.id || ids.value
+  router.push({ name: "SendConfigAddOrUpdate", query: {'id': id} });
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value;
+  modal.confirm('是否确认删除发送配置数据？').then(() => {
+    return delMessageSendConfig(deleteIds);
+  }).then(() => {
+    getList();
+    modal.msgSuccess('删除成功');
+  }).catch(() => {});
+}
+
+getList();
 </script>

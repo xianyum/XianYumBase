@@ -83,53 +83,48 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
 import { getGoldPriceLatestPrice, getGoldPriceTrend , getGoldPriceKLine} from '@/api/monitor/goldPrice'
 import GoldPriceTrend from '@/views/dashboard/GoldPriceTrend'
 import { parseTime } from '@/utils/ruoyi'
 import GoldPriceByDayKLine from '@/views/dashboard/GoldPriceByDayKLine'
 
-export default {
-  name: 'index',
-  components: { GoldPriceByDayKLine, GoldPriceTrend },
-  data() {
-    return {
-      goldPriceKLineData: [],
-      goldPriceData: {},
-      goldPriceTrendChartData: {
-        data: [],
-        date: []
-      }
-    }
-  },
-  created() {
-    this.getLatestPriceRequest()
-    this.getGoldPriceTrendRequest()
-    this.getGoldPriceKLineData()
-  },
-  methods: {
-    getGoldPriceKLineData(){
-      getGoldPriceKLine().then(response => {
-          this.goldPriceKLineData = response.data
-        }
-      )
-    },
-    getLatestPriceRequest() {
-      getGoldPriceLatestPrice().then(response => {
-          this.goldPriceData = response.data
-        }
-      )
-    },
-    getGoldPriceTrendRequest() {
-      getGoldPriceTrend().then(response => {
-          response.data.forEach((item, index) => {
-            this.goldPriceTrendChartData.data.push(item.latestPrice)
-            this.goldPriceTrendChartData.date.push(parseTime(new Date(item.time)))
-          })
+defineOptions({ name: 'index' })
 
-        }
-      )
+const goldPriceKLineData = ref([])
+const goldPriceData = ref({})
+const goldPriceTrendChartData = ref({
+  data: [],
+  date: []
+})
+
+function getGoldPriceKLineData(){
+  getGoldPriceKLine().then(response => {
+      goldPriceKLineData.value = response.data
     }
-  }
+  )
 }
+
+function getLatestPriceRequest() {
+  getGoldPriceLatestPrice().then(response => {
+      goldPriceData.value = response.data
+    }
+  )
+}
+
+function getGoldPriceTrendRequest() {
+  getGoldPriceTrend().then(response => {
+      response.data.forEach((item, index) => {
+        goldPriceTrendChartData.value.data.push(item.latestPrice)
+        goldPriceTrendChartData.value.date.push(parseTime(new Date(item.time)))
+      })
+
+    }
+  )
+}
+
+getLatestPriceRequest()
+getGoldPriceTrendRequest()
+getGoldPriceKLineData()
 </script>

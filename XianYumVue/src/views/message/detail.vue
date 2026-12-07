@@ -78,73 +78,73 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { JsonViewer } from 'vue3-json-viewer';
 import 'vue3-json-viewer/dist/vue3-json-viewer.css';
 import {getMessageDetailInfo} from '@/api/message/message';
+import { getPublicSystemConstant } from '@/api/common/systemConstant'
+import { parseTime } from '@/utils/ruoyi'
 
-export default {
-  data() {
-    return {
-      clickMoreText: '查看详情',
-      showMoreInfo: false,
-      messageContentListForm: [],
-      messageAccountTypeList: [],
-      dataForm: {
-        messageId: ''
-      },
-      messageContent: '',
-      messageResponse: ''
-    }
-  },
-  components: { JsonViewer },
-  created() {
-    this.dataForm.messageId = this.$route.query.messageId
-    console.log(this.dataForm.messageId)
-    this.getMessageAccountTypeList()
-    this.getDataList()
-  },
-  methods: {
-    clickMore(){
-      if(this.showMoreInfo){
-        this.showMoreInfo = false
-        this.clickMoreText = "查看详情"
-      }else{
-        this.showMoreInfo = true
-        this.clickMoreText = "隐藏详情"
-      }
-    },
-    formatMessageType(type) {
-      if (!type) {
-        return ''
-      }
-      let name = type
-      this.messageAccountTypeList.filter(function (item) {
-        if (item.code === type) {
-          name = item.name
-        }
-      })
-      return name
-    },
-    getMessageAccountTypeList() {
-      this.getPublicSystemConstant('message_account_type').then(res => {
-        this.messageAccountTypeList = JSON.parse(res.data.constantValue)
-      });
-    },
-    getDataList() {
-      getMessageDetailInfo(this.dataForm.messageId).then(res => {
-        this.dataForm = res.data
-        this.messageContent = JSON.parse(res.data.messageContent)
-        this.messageContentListForm = this.messageContent.messageContents
-        try {
-          this.messageResponse = JSON.parse(res.data.messageResponse)
-        } catch {
-          this.messageResponse = res.data.messageResponse
-        }
-      })
-    }
+const route = useRoute()
+
+const clickMoreText = ref('查看详情')
+const showMoreInfo = ref(false)
+const messageContentListForm = ref([])
+const messageAccountTypeList = ref([])
+const dataForm = ref({
+  messageId: ''
+})
+const messageContent = ref('')
+const messageResponse = ref('')
+
+function clickMore() {
+  if(showMoreInfo.value){
+    showMoreInfo.value = false
+    clickMoreText.value = "查看详情"
+  }else{
+    showMoreInfo.value = true
+    clickMoreText.value = "隐藏详情"
   }
 }
+
+function formatMessageType(type) {
+  if (!type) {
+    return ''
+  }
+  let name = type
+  messageAccountTypeList.value.filter(function (item) {
+    if (item.code === type) {
+      name = item.name
+    }
+  })
+  return name
+}
+
+function getMessageAccountTypeList() {
+  getPublicSystemConstant('message_account_type').then(res => {
+    messageAccountTypeList.value = JSON.parse(res.data.constantValue)
+  });
+}
+
+function getDataList() {
+  getMessageDetailInfo(dataForm.value.messageId).then(res => {
+    dataForm.value = res.data
+    messageContent.value = JSON.parse(res.data.messageContent)
+    messageContentListForm.value = messageContent.value.messageContents
+    try {
+      messageResponse.value = JSON.parse(res.data.messageResponse)
+    } catch {
+      messageResponse.value = res.data.messageResponse
+    }
+  })
+}
+
+dataForm.value.messageId = route.query.messageId
+console.log(dataForm.value.messageId)
+getMessageAccountTypeList()
+getDataList()
 </script>
 
 <style scoped>

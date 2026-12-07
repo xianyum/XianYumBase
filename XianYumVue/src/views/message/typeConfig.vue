@@ -53,24 +53,24 @@
       <el-table-column label="类型描述" align="center" prop="description" />
       <el-table-column label="发送量" align="center" prop="sendCount" />
       <el-table-column label="echarts" align="center" prop="echartsTag" >
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.echartsTag === 0" size="small" type="warning">隐藏</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.echartsTag === 0" size="small" type="warning">隐藏</el-tag>
           <el-tag  v-else type="success" size="small">显示</el-tag >
         </template>
       </el-table-column>
       <el-table-column label="创建日期" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['message:type-config:update']"
           >修改</el-button>
           <el-button
@@ -78,7 +78,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['message:type-config:delete']"
           >删除</el-button>
         </template>
@@ -119,155 +119,155 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
 import { getMessageTypeConfigPage, getMessageTypeConfigById, addMessageTypeConfig, updateMessageTypeConfig, delMessageTypeConfig } from '@/api/message/messageTypeConfig'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: "Proxy",
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 客户端管理表格数据
-      proxyList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        messageCode: undefined,
-        description: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        messageCode: [
-          {required: true, message: '消息编码名称不能为空', trigger: 'blur'}
-        ],
-        description: [
-          {required: true, message: '类型描述名称不能为空', trigger: 'blur'}
-        ],
-        echartsTag: [
-          {required: true, message: 'echarts状态不能为空', trigger: 'blur'}
-        ]
-      }
-    };
-  },
-  created() {
-    this.getList();
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'messageCode', label: '消息编码', placeholder: '请输入消息编码' },
-        { prop: 'description', label: '消息描述', placeholder: '请输入消息描述' }
-      ]
-    }
-  },
-  methods: {
-    /** 查询客户端管理列表 */
-    getList() {
-      this.loading = true;
-      getMessageTypeConfigPage(this.queryParams).then(response => {
-        this.proxyList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        messageCode: undefined,
-        description: undefined,
-        echartsTag: 1,
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!==1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加消息类型配置";
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const id = row.id || this.ids
-      getMessageTypeConfigById(id).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改消息类型配置";
-      });
-    },
-    /** 提交按钮 */
-    submitForm() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.id != null) {
-            updateMessageTypeConfig(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addMessageTypeConfig(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ?[row.id] : this.ids;
-      this.$modal.confirm('是否确认删除消息类型配置数据？').then(function() {
-        return delMessageTypeConfig(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    }
-  }
+defineOptions({ name: 'Proxy' })
+
+const formRef = useTemplateRef('form')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 客户端管理表格数据
+const proxyList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  messageCode: undefined,
+  description: undefined
+})
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  messageCode: [
+    {required: true, message: '消息编码名称不能为空', trigger: 'blur'}
+  ],
+  description: [
+    {required: true, message: '类型描述名称不能为空', trigger: 'blur'}
+  ],
+  echartsTag: [
+    {required: true, message: 'echarts状态不能为空', trigger: 'blur'}
+  ]
 }
+const queryFields = computed(() => [
+  { prop: 'messageCode', label: '消息编码', placeholder: '请输入消息编码' },
+  { prop: 'description', label: '消息描述', placeholder: '请输入消息描述' }
+])
+
+/** 查询客户端管理列表 */
+function getList() {
+  loading.value = true;
+  getMessageTypeConfigPage(queryParams.value).then(response => {
+    proxyList.value = response.data;
+    total.value = response.total;
+    loading.value = false;
+  });
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false;
+  reset();
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    messageCode: undefined,
+    description: undefined,
+    echartsTag: 1,
+  };
+  formRef.value?.resetFields();
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1;
+  getList();
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery();
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length!==1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset();
+  open.value = true;
+  title.value = '添加消息类型配置';
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset();
+  const id = row.id || ids.value
+  getMessageTypeConfigById(id).then(response => {
+    form.value = response.data;
+    open.value = true;
+    title.value = '修改消息类型配置';
+  });
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != null) {
+        updateMessageTypeConfig(form.value).then(response => {
+          modal.msgSuccess('修改成功');
+          open.value = false;
+          getList();
+        });
+      } else {
+        addMessageTypeConfig(form.value).then(response => {
+          modal.msgSuccess('新增成功');
+          open.value = false;
+          getList();
+        });
+      }
+    }
+  });
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value;
+  modal.confirm('是否确认删除消息类型配置数据？').then(() => {
+    return delMessageTypeConfig(deleteIds);
+  }).then(() => {
+    getList();
+    modal.msgSuccess('删除成功');
+  }).catch(() => {});
+}
+
+getList();
 </script>

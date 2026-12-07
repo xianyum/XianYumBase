@@ -41,43 +41,43 @@
       <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true" />
       <el-table-column label="JobHandler" align="center" prop="jobHandler" :show-overflow-tooltip="true" />
       <el-table-column label="执行状态" align="center" prop="status">
-        <template v-slot="scope">
-          <el-tag v-if="scope.row.status == 1" size="small" type="danger">失败</el-tag>
+        <template #default="{ row }">
+          <el-tag v-if="row.status == 1" size="small" type="danger">失败</el-tag>
           <el-tag v-else type="success" size="small">正常</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="执行耗时" align="center" prop="jobRunTime" width="180">
-        <template v-slot="scope">
-          <span>{{ formatDuration(scope.row.jobRunTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ formatDuration(row.jobRunTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="执行ip" align="center" prop="executeIp"/>
       <el-table-column label="开始时间" align="center" prop="startTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.startTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.startTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="结束时间" align="center" prop="stopTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.stopTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.stopTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="异常信息  " align="center" prop="exceptionInfo" :show-overflow-tooltip="true" width="100"/>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="View"
-            @click="handleView(scope.row)"
+            @click="handleView(row)"
           >详情</el-button>
           <el-button
             size="small"
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['job:log:delete']"
           >删除</el-button>
         </template>
@@ -146,199 +146,201 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { listJobLog, getJobLog, delJobLog, cleanJobLog } from "@/api/job/jobLog";
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Delete, View, DocumentCopy, WarningFilled, Document } from "@element-plus/icons-vue";
 
-export default {
-  name: "JobLog",
-  components: { WarningFilled, Document },
-  data() {
-    return {
-      Delete,
-      View,
-      DocumentCopy,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 调度日志表格数据
-      jobLogList: [],
-      // 是否显示弹出层
-      open: false,
-      // 详情加载状态
-      detailLoading: false,
-      // 日期范围
-      dateRange: [],
-      // 表单参数
-      form: {},
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        jobId: undefined,
-        jobName: undefined,
-        jobHandler: undefined,
-        status: undefined
-      },
-      logStatusList: [
-        {
-          'code': 0,
-          'name': '正常'
-        }, {
-          'code': 1,
-          'name': '失败'
-        }
-      ],
-    };
-  },
-  created() {
-    // 从任务列表点击「调度日志」进入时，回显 JobHandler 查询条件
-    const routeParams = this.$route.params || {};
-    const routeQuery = this.$route.query || {};
-    this.queryParams.jobHandler = routeParams.jobHandler || routeQuery.jobHandler;
-    this.getList();
-  },
-  computed: {
-    // 查询字段配置
-    queryFields() {
-      return [
-        { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称', width: 200 },
-        { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler', width: 200 },
-        {
-          prop: 'status',
-          label: '执行状态',
-          type: 'select',
-          placeholder: '请选择执行状态',
-          width: 200,
-          options: this.logStatusList,
-          labelKey: 'name',
-          valueKey: 'code'
-        }
-      ]
+defineOptions({ name: "JobLog" })
+
+const route = useRoute()
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 调度日志表格数据
+const jobLogList = ref([])
+// 是否显示弹出层
+const open = ref(false)
+// 详情加载状态
+const detailLoading = ref(false)
+// 日期范围
+const dateRange = ref([])
+// 表单参数
+const form = ref({})
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  jobId: undefined,
+  jobName: undefined,
+  jobHandler: undefined,
+  status: undefined
+})
+const logStatusList = [
+  {
+    'code': 0,
+    'name': '正常'
+  }, {
+    'code': 1,
+    'name': '失败'
+  }
+]
+
+// 查询字段配置
+const queryFields = computed(() => [
+  { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称', width: 200 },
+  { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler', width: 200 },
+  {
+    prop: 'status',
+    label: '执行状态',
+    type: 'select',
+    placeholder: '请选择执行状态',
+    width: 200,
+    options: logStatusList,
+    labelKey: 'name',
+    valueKey: 'code'
+  }
+])
+
+/** 查询调度日志列表 */
+function getList() {
+  loading.value = true;
+  listJobLog(queryParams.value).then(response => {
+      jobLogList.value = response.data;
+      total.value = response.total;
+      loading.value = false;
     }
-  },
-  methods: {
-    /** 查询调度日志列表 */
-    getList() {
-      this.loading = true;
-      listJobLog(this.queryParams).then(response => {
-          this.jobLogList = response.data;
-          this.total = response.total;
-          this.loading = false;
-        }
-      );
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.queryParams.jobId = undefined;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.dateRange = [];
-      this.queryParams.jobId = undefined;
-      this.queryParams.jobName = undefined;
-      this.queryParams.jobHandler = undefined;
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id);
-      this.multiple = !selection.length;
-    },
-    /** 详情按钮操作（含执行日志） */
-    handleView(row) {
-      this.open = true;
-      this.detailLoading = true;
-      // 先用列表数据兜底展示，详情接口返回后以详情数据为准
-      this.form = Object.assign({}, row, { logMessage: null });
-      getJobLog(row.id).then(response => {
-        this.form = response.data || {};
-        this.detailLoading = false;
-      }).catch(() => {
-        this.detailLoading = false;
-      });
-    },
-    /** 点击行打开执行日志详情（忽略按钮、勾选等操作元素） */
-    handleRowClick(row, column, event) {
-      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
-        return;
-      }
-      this.handleView(row);
-    },
-    /** 执行耗时格式化：毫秒转可读文本 */
-    formatDuration(value) {
-      if (value === null || value === undefined || value === '') {
-        return '-';
-      }
-      const ms = Number(value);
-      if (isNaN(ms)) {
-        return '-';
-      }
-      return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
-    },
-    /** 复制执行日志 */
-    handleCopyLog() {
-      const text = this.form.logMessage || '';
-      if (!text) {
-        this.$modal.msgWarning('暂无执行日志');
-        return;
-      }
-      const success = () => this.$modal.msgSuccess('日志已复制到剪贴板');
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(success).catch(() => this.fallbackCopy(text, success));
-      } else {
-        this.fallbackCopy(text, success);
-      }
-    },
-    /** 剪贴板降级方案 */
-    fallbackCopy(text, success) {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.top = '-9999px';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        success();
-      } catch {
-        this.$modal.msgError('复制失败，请手动选择日志复制');
-      }
-      document.body.removeChild(textarea);
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const jobLogIds = row.id ? [row.id] : this.ids;
-      this.$modal.confirm('是否确认删除调度日志数据？').then(function() {
-        return delJobLog(jobLogIds);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {
-      });
-    },
-    /** 清空按钮操作 */
-    handleClean() {
-      this.$modal.confirm('是否确认清空所有调度日志数据项？').then(function() {
-        return cleanJobLog();
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("清空成功");
-      }).catch(() => {
-      });
-    }
+  );
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1;
+  queryParams.value.jobId = undefined;
+  getList();
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  dateRange.value = [];
+  queryParams.value.jobId = undefined;
+  queryParams.value.jobName = undefined;
+  queryParams.value.jobHandler = undefined;
+  handleQuery();
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id);
+  multiple.value = !selection.length;
+}
+
+/** 详情按钮操作（含执行日志） */
+function handleView(row) {
+  open.value = true;
+  detailLoading.value = true;
+  // 先用列表数据兜底展示，详情接口返回后以详情数据为准
+  form.value = Object.assign({}, row, { logMessage: null });
+  getJobLog(row.id).then(response => {
+    form.value = response.data || {};
+    detailLoading.value = false;
+  }).catch(() => {
+    detailLoading.value = false;
+  });
+}
+
+/** 点击行打开执行日志详情（忽略按钮、勾选等操作元素） */
+function handleRowClick(row, column, event) {
+  if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+    return;
+  }
+  handleView(row);
+}
+
+/** 执行耗时格式化：毫秒转可读文本 */
+function formatDuration(value) {
+  if (value === null || value === undefined || value === '') {
+    return '-';
+  }
+  const ms = Number(value);
+  if (isNaN(ms)) {
+    return '-';
+  }
+  return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
+}
+
+/** 复制执行日志 */
+function handleCopyLog() {
+  const text = form.value.logMessage || '';
+  if (!text) {
+    modal.msgWarning('暂无执行日志');
+    return;
+  }
+  const success = () => modal.msgSuccess('日志已复制到剪贴板');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(success).catch(() => fallbackCopy(text, success));
+  } else {
+    fallbackCopy(text, success);
   }
 }
+
+/** 剪贴板降级方案 */
+function fallbackCopy(text, success) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    document.execCommand('copy');
+    success();
+  } catch {
+    modal.msgError('复制失败，请手动选择日志复制');
+  }
+  document.body.removeChild(textarea);
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const jobLogIds = row.id ? [row.id] : ids.value;
+  modal.confirm('是否确认删除调度日志数据？').then(function() {
+    return delJobLog(jobLogIds);
+  }).then(() => {
+    getList();
+    modal.msgSuccess("删除成功");
+  }).catch(() => {
+  });
+}
+
+/** 清空按钮操作 */
+function handleClean() {
+  modal.confirm('是否确认清空所有调度日志数据项？').then(function() {
+    return cleanJobLog();
+  }).then(() => {
+    getList();
+    modal.msgSuccess("清空成功");
+  }).catch(() => {
+  });
+}
+
+// 从任务列表点击「调度日志」进入时，回显 JobHandler 查询条件
+const routeParams = route.params || {};
+const routeQuery = route.query || {};
+queryParams.value.jobHandler = routeParams.jobHandler || routeQuery.jobHandler;
+getList();
 </script>
 
 <style scoped>

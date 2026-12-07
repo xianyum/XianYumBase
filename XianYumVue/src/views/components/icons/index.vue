@@ -37,28 +37,19 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import svgIcons from './svg-icons'
 import elementIcons from './element-icons'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import * as elementIconComponents from '@element-plus/icons-vue'
 
-export default {
-  name: 'Icons',
-  data() {
-    return {
-      svgIcons,
-      elementIcons,
-      elementIconComponents: ElementPlusIconsVue
-    }
-  },
-  methods: {
-    generateIconCode(symbol) {
-      return `<svg-icon icon-class="${symbol}" />`
-    },
-    generateElementIconCode(symbol) {
-      return `<el-icon><${symbol} /></el-icon>`
-    }
-  }
+defineOptions({ name: 'Icons' })
+
+function generateIconCode(symbol) {
+  return `<svg-icon icon-class="${symbol}" />`
+}
+
+function generateElementIconCode(symbol) {
+  return `<el-icon><${symbol} /></el-icon>`
 }
 </script>
 

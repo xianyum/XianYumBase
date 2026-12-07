@@ -54,18 +54,18 @@
       <el-table-column label="WebHook地址" align="center" prop="webHookUrl" :show-overflow-tooltip="true"/>
       <el-table-column label="秘钥" align="center" prop="webHookSecret" :show-overflow-tooltip="true"/>
       <el-table-column label="创建日期" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Flag"
-            @click="openSendWebhookDrawer(scope.row)"
+            @click="openSendWebhookDrawer(row)"
             v-hasPermi="['message:webhook:test-send']"
           >测试</el-button>
           <el-button
@@ -73,7 +73,7 @@
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['message:webhook:update']"
           >修改</el-button>
           <el-button
@@ -81,7 +81,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['message:webhook:delete']"
           >删除</el-button>
         </template>
@@ -156,234 +156,238 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
 import { getMessageConfigWebhookPage,
   getMessageConfigWebhookById, addMessageConfigWebhook,
-  updateMessageConfigWebhook, delMessageConfigWebhook, sendWebhook} from '@/api/message/webhook'
+  updateMessageConfigWebhook, delMessageConfigWebhook, sendWebhook as sendWebhookApi } from '@/api/message/webhook'
+import { getPublicSystemConstant } from '@/api/common/systemConstant'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, Flag } from '@element-plus/icons-vue'
 
+defineOptions({ name: 'Wechat' })
 
-export default {
-  name: "Wechat",
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      Flag,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 客户端管理表格数据
-      proxyList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      drawer: false,
-      sendWebhookLoading: false,
-      direction: 'rtl',
-      webhookForm: {
-        title: '',
-        content: '',
-        messageCode: 'SYSTEM_TEST_NOTIFY'
-      },
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        messageAccountType: undefined,
-        description: undefined
-      },
-      // 账户类型
-      messageAccountTypeList: [],
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        webHookUrl: [
-          {required: true, message: 'webHook地址不能为空', trigger: 'blur'}
-        ],
-        webHookSecret: [
-          {required: true, message: '秘钥不能为空', trigger: 'blur'}
-        ],
-        messageAccountType: [
-          {required: true, message: '账户类型不能为空', trigger: 'blur'}
-        ],
-        description: [
-          {required: true, message: '配置描述不能为空', trigger: 'blur'}
-        ]
-      },
-      webhookFormRule: {
-        title: [
-          {required: true, message: '发送标题不能为空', trigger: 'blur'}
-        ],
-        content: [
-          {required: true, message: '发送内容不能为空', trigger: 'blur'}
-        ],
-        messageCode: [
-          {required: true, message: '消息编码不能为空', trigger: 'blur'}
-        ]
-      }
-    };
-  },
-  created() {
-    this.getMessageAccountTypeList()
-    this.getList();
-  },
-  computed: {
-    // 查询字段配置
-    queryFields() {
-      return [
-        { prop: 'description', label: '配置描述', placeholder: '请输入配置描述' },
-        {
-          prop: 'messageAccountType',
-          label: '账户类型',
-          type: 'select',
-          placeholder: '请选择账户类型',
-          options: this.messageAccountTypeList,
-          labelKey: 'name',
-          valueKey: 'code',
-          attrs: { filterable: true }
-        }
-      ]
-    }
-  },
-  methods: {
-    sendWebhook(){
-      this.$refs["webhookForm"].validate(valid => {
-        if(valid){
-          this.sendWebhookLoading = true
-          sendWebhook(this.webhookForm).then(res => {
-            this.$modal.msgSuccess("执行成功，请看收信");
-          }) .finally(() => {
-            // 最后一定会执行的代码
-            this.sendWebhookLoading = false;
-          });
-        }
-      });
-    },
-    openSendWebhookDrawer(row){
-      this.resetForm("webhookForm");
-      this.webhookForm.messageCode = 'SYSTEM_TEST_NOTIFY'
-      this.drawer = true
-      this.sendWebhookLoading = false
-      this.webhookForm.messageConfigId = row.id
-      this.webhookForm.messageAccountType = row.messageAccountType
-    },
-    getMessageAccountTypeList() {
-      this.getPublicSystemConstant('message_account_type').then(res => {
-        let dataList = JSON.parse(res.data.constantValue)
-        this.messageAccountTypeList = dataList.filter(item => item.type === 'webhook');
-      });
-    },
-    /** 查询客户端管理列表 */
-    getList() {
-      this.loading = true;
-      getMessageConfigWebhookPage(this.queryParams).then(response => {
-        this.proxyList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        corpId: undefined,
-        corpSecret: undefined,
-        agentId: undefined,
-        description: undefined
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!==1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加消息类型配置";
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const id = row.id || this.ids
-      getMessageConfigWebhookById(id).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改消息类型配置";
-      });
-    },
-    /** 提交按钮 */
-    submitForm() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.id != null) {
-            updateMessageConfigWebhook(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addMessageConfigWebhook(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ?[row.id] : this.ids;
-      this.$modal.confirm('是否确认删除Webhook配置数据？').then(function() {
-        return delMessageConfigWebhook(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    },
-    formatMessageAccountType(row, column, cell){
-      if (!cell) {
-        return ''
-      }
-      let name = cell;
-      this.messageAccountTypeList.filter(function (item){
-        if(item.code === cell){
-          name = item.name
-        }
-      })
-      return name
-    }
-  }
+const formRef = useTemplateRef('form')
+const webhookFormRef = useTemplateRef('webhookForm')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 客户端管理表格数据
+const proxyList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+const drawer = ref(false)
+const sendWebhookLoading = ref(false)
+const direction = ref('rtl')
+const webhookForm = ref({
+  title: '',
+  content: '',
+  messageCode: 'SYSTEM_TEST_NOTIFY'
+})
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  messageAccountType: undefined,
+  description: undefined
+})
+// 账户类型
+const messageAccountTypeList = ref([])
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  webHookUrl: [
+    {required: true, message: 'webHook地址不能为空', trigger: 'blur'}
+  ],
+  webHookSecret: [
+    {required: true, message: '秘钥不能为空', trigger: 'blur'}
+  ],
+  messageAccountType: [
+    {required: true, message: '账户类型不能为空', trigger: 'blur'}
+  ],
+  description: [
+    {required: true, message: '配置描述不能为空', trigger: 'blur'}
+  ]
 }
+const webhookFormRule = {
+  title: [
+    {required: true, message: '发送标题不能为空', trigger: 'blur'}
+  ],
+  content: [
+    {required: true, message: '发送内容不能为空', trigger: 'blur'}
+  ],
+  messageCode: [
+    {required: true, message: '消息编码不能为空', trigger: 'blur'}
+  ]
+}
+// 查询字段配置
+const queryFields = computed(() => [
+  { prop: 'description', label: '配置描述', placeholder: '请输入配置描述' },
+  {
+    prop: 'messageAccountType',
+    label: '账户类型',
+    type: 'select',
+    placeholder: '请选择账户类型',
+    options: messageAccountTypeList.value,
+    labelKey: 'name',
+    valueKey: 'code',
+    attrs: { filterable: true }
+  }
+])
+
+function sendWebhook() {
+  webhookFormRef.value.validate(valid => {
+    if (valid) {
+      sendWebhookLoading.value = true
+      sendWebhookApi(webhookForm.value).then(res => {
+        modal.msgSuccess('执行成功，请看收信');
+      }).finally(() => {
+        // 最后一定会执行的代码
+        sendWebhookLoading.value = false;
+      });
+    }
+  });
+}
+
+function openSendWebhookDrawer(row) {
+  webhookFormRef.value?.resetFields();
+  webhookForm.value.messageCode = 'SYSTEM_TEST_NOTIFY'
+  drawer.value = true
+  sendWebhookLoading.value = false
+  webhookForm.value.messageConfigId = row.id
+  webhookForm.value.messageAccountType = row.messageAccountType
+}
+
+function getMessageAccountTypeList() {
+  getPublicSystemConstant('message_account_type').then(res => {
+    let dataList = JSON.parse(res.data.constantValue)
+    messageAccountTypeList.value = dataList.filter(item => item.type === 'webhook');
+  });
+}
+
+/** 查询客户端管理列表 */
+function getList() {
+  loading.value = true;
+  getMessageConfigWebhookPage(queryParams.value).then(response => {
+    proxyList.value = response.data;
+    total.value = response.total;
+    loading.value = false;
+  });
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false;
+  reset();
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    corpId: undefined,
+    corpSecret: undefined,
+    agentId: undefined,
+    description: undefined
+  };
+  formRef.value?.resetFields();
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1;
+  getList();
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery();
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length!==1
+  multiple.value = !selection.length
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset();
+  open.value = true;
+  title.value = '添加消息类型配置';
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset();
+  const id = row.id || ids.value
+  getMessageConfigWebhookById(id).then(response => {
+    form.value = response.data;
+    open.value = true;
+    title.value = '修改消息类型配置';
+  });
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != null) {
+        updateMessageConfigWebhook(form.value).then(response => {
+          modal.msgSuccess('修改成功');
+          open.value = false;
+          getList();
+        });
+      } else {
+        addMessageConfigWebhook(form.value).then(response => {
+          modal.msgSuccess('新增成功');
+          open.value = false;
+          getList();
+        });
+      }
+    }
+  });
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value;
+  modal.confirm('是否确认删除Webhook配置数据？').then(() => {
+    return delMessageConfigWebhook(deleteIds);
+  }).then(() => {
+    getList();
+    modal.msgSuccess('删除成功');
+  }).catch(() => {});
+}
+
+function formatMessageAccountType(row, column, cell) {
+  if (!cell) {
+    return ''
+  }
+  let name = cell;
+  messageAccountTypeList.value.filter(function (item) {
+    if (item.code === cell) {
+      name = item.name
+    }
+  })
+  return name
+}
+
+getMessageAccountTypeList()
+getList();
 </script>

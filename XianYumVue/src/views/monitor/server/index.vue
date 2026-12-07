@@ -187,35 +187,30 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
 import { getServer } from "@/api/monitor/server";
+import modal from '@/plugins/modal';
 import { Cpu, Tickets, Monitor, CoffeeCup, Coin } from '@element-plus/icons-vue';
 
-export default {
-  name: "Server",
-  components: { Cpu, Tickets, Monitor, CoffeeCup, Coin },
-  data() {
-    return {
-      // 服务器信息
-      server: []
-    };
-  },
-  created() {
-    this.getList();
-    this.openLoading();
-  },
-  methods: {
-    /** 查询服务器信息 */
-    getList() {
-      getServer().then(response => {
-        this.server = response.data;
-        this.$modal.closeLoading();
-      });
-    },
-    // 打开加载层
-    openLoading() {
-      this.$modal.loading("正在加载服务监控数据，请稍候！");
-    }
-  }
-};
+defineOptions({ name: 'Server' })
+
+// 服务器信息
+const server = ref([])
+
+/** 查询服务器信息 */
+function getList() {
+  getServer().then(response => {
+    server.value = response.data;
+    modal.closeLoading();
+  });
+}
+
+// 打开加载层
+function openLoading() {
+  modal.loading("正在加载服务监控数据，请稍候！");
+}
+
+getList();
+openLoading();
 </script>

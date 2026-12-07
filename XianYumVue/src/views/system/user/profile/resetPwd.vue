@@ -16,53 +16,54 @@
   </el-form>
 </template>
 
-<script>
-import { updateUserPwd } from "@/api/system/user";
+<script setup>
+import { ref, useTemplateRef } from 'vue'
+import { updateUserPwd } from '@/api/system/user'
+import modal from '@/plugins/modal'
+import tab from '@/plugins/tab'
 
-export default {
-  data() {
-    const equalToPassword = (rule, value, callback) => {
-      if (this.user.newPassword !== value) {
-        callback(new Error("两次输入的密码不一致"));
-      } else {
-        callback();
-      }
-    };
-    return {
-      user: {
-        oldPassword: undefined,
-        newPassword: undefined,
-        confirmPassword: undefined
-      },
-      // 表单校验
-      rules: {
-        oldPassword: [
-          { required: true, message: "旧密码不能为空", trigger: "blur" }
-        ],
-        newPassword: [
-          { required: true, message: "新密码不能为空", trigger: "blur" },
-          { min: 6, max: 20, message: "长度在 6 到 20 个字符", trigger: "blur" }
-        ],
-        confirmPassword: [
-          { required: true, message: "确认密码不能为空", trigger: "blur" },
-          { required: true, validator: equalToPassword, trigger: "blur" }
-        ]
-      }
-    };
-  },
-  methods: {
-    submit() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          updateUserPwd(this.user.oldPassword, this.user.newPassword).then(response => {
-            this.$modal.msgSuccess("修改成功");
-          });
-        }
-      });
-    },
-    close() {
-      this.$tab.closePage();
-    }
+const formRef = useTemplateRef('form')
+
+const user = ref({
+  oldPassword: undefined,
+  newPassword: undefined,
+  confirmPassword: undefined
+})
+
+function equalToPassword(rule, value, callback) {
+  if (user.value.newPassword !== value) {
+    callback(new Error('两次输入的密码不一致'))
+  } else {
+    callback()
   }
-};
+}
+
+// 表单校验
+const rules = {
+  oldPassword: [
+    { required: true, message: '旧密码不能为空', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '新密码不能为空', trigger: 'blur' },
+    { min: 6, max: 20, message: '长度在 6 到 20 个字符', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '确认密码不能为空', trigger: 'blur' },
+    { required: true, validator: equalToPassword, trigger: 'blur' }
+  ]
+}
+
+function submit() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      updateUserPwd(user.value.oldPassword, user.value.newPassword).then(response => {
+        modal.msgSuccess('修改成功')
+      })
+    }
+  })
+}
+
+function close() {
+  tab.closePage()
+}
 </script>

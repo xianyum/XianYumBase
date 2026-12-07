@@ -42,9 +42,9 @@
     >
       <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="180"></el-table-column>
       <el-table-column prop="icon" label="图标" align="center" >
-        <template v-slot="scope">
-          <template v-if="scope.row.platformType !== '1'">
-            <svg-icon :icon-class="scope.row.icon" />
+        <template #default="{ row }">
+          <template v-if="row.platformType !== '1'">
+            <svg-icon :icon-class="row.icon" />
           </template>
           <template v-else>
             <svg-icon icon-class="uniapp" />
@@ -52,38 +52,38 @@
         </template>
       </el-table-column>
       <el-table-column prop="platformType" label="平台类型">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.platform_type" :value="scope.row.platformType"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.platform_type" :value="row.platformType"/>
         </template>
       </el-table-column>
       <el-table-column prop="menuType" label="菜单类型">
-        <template v-slot="scope">
-          <div v-if="scope.row.menuType === 'M'" size="small" type="danger">目录</div>
-          <div v-else-if="scope.row.menuType === 'C'" size="small">菜单</div>
-          <div v-else-if="scope.row.menuType === 'F'" size="small">按钮</div>
+        <template #default="{ row }">
+          <div v-if="row.menuType === 'M'" size="small" type="danger">目录</div>
+          <div v-else-if="row.menuType === 'C'" size="small">菜单</div>
+          <div v-else-if="row.menuType === 'F'" size="small">按钮</div>
         </template>
       </el-table-column>
       <el-table-column prop="orderNum" label="排序" width="60"></el-table-column>
       <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true"></el-table-column>
       <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true"></el-table-column>
       <el-table-column prop="status" label="状态">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.sys_normal_disable" :value="scope.row.status"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.sys_normal_disable" :value="row.status"/>
         </template>
       </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="260" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:role:update']"
           >修改</el-button>
           <el-button
@@ -91,7 +91,7 @@
             type="primary"
             link
             :icon="Plus"
-            @click="handleAdd(scope.row)"
+            @click="handleAdd(row)"
             v-hasPermi="['system:role:save']"
           >新增</el-button>
           <el-button
@@ -99,7 +99,7 @@
             type="primary"
             link
             :icon="DocumentCopy"
-            @click="handleCopy(scope.row)"
+            @click="handleCopy(row)"
             v-hasPermi="['system:role:save']"
           >复制</el-button>
           <el-button
@@ -107,7 +107,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:role:delete']"
           >删除</el-button>
         </template>
@@ -164,7 +164,7 @@
                 placement="bottom-start"
                 width="460"
                 trigger="click"
-                @show="$refs['iconSelect'].reset()"
+                @show="iconSelectRef?.reset()"
               >
                 <IconSelect ref="iconSelect" @selected="selected" :active-icon="form.icon" />
                 <template #reference>
@@ -325,220 +325,211 @@
   </div>
 </template>
 
-<script>
-import { listMenu, getMenu, delMenu, addMenu, updateMenu } from "@/api/system/menu";
-import IconSelect from "@/components/IconSelect";
+<script setup>
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { listMenu, getMenu, delMenu, addMenu, updateMenu } from '@/api/system/menu'
+import IconSelect from '@/components/IconSelect'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import { parseTime, handleTree } from '@/utils/ruoyi'
 import { Search, Plus, Edit, Delete, Sort, DocumentCopy, QuestionFilled } from '@element-plus/icons-vue'
 
-export default {
-  name: "Menu",
-  dicts: ['sys_show_hide', 'sys_normal_disable','platform_type'],
-  components: { IconSelect, QuestionFilled },
-  data() {
-    return {
-      Search,
-      Plus,
-      Edit,
-      Delete,
-      Sort,
-      DocumentCopy,
-      // 遮罩层
-      loading: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 菜单表格树数据
-      menuList: [],
-      // 菜单树选项
-      menuOptions: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 是否展开，默认全部折叠
-      isExpandAll: false,
-      // 重新渲染表格状态
-      refreshTable: true,
-      // 查询参数
-      queryParams: {
-        menuName: undefined,
-        visible: undefined
-      },
-      // 表单参数
-      form: {
-      },
-      // 表单校验
-      rules: {
-        menuName: [
-          { required: true, message: "菜单名称不能为空", trigger: "blur" }
-        ],
-        orderNum: [
-          { required: true, message: "菜单顺序不能为空", trigger: "blur" }
-        ],
-        path: [
-          { required: true, message: "路由地址不能为空", trigger: "blur" }
-        ],
-        platformType: [
-          { required: true, message: "平台类型不能为空", trigger: "change" }
-        ]
-      }
-    };
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'menuName', label: '菜单名称', placeholder: '请输入菜单名称' },
-        { prop: 'status', label: '状态', type: 'select', placeholder: '菜单状态', width: 200, options: this.dict.type.sys_normal_disable }
-      ]
-    }
-  },
-  created() {
-    this.getList();
-  },
-  methods: {
-    // 选择图标
-    selected(name) {
-      this.form.icon = name;
-    },
-    /** 查询菜单列表 */
-    getList() {
-      this.loading = true;
-      listMenu(this.queryParams).then(response => {
-        this.menuList = this.handleTree(response.data, "menuId");
-        this.loading = false;
-      });
-    },
-    /** 转换菜单数据结构 */
-    normalizer(node) {
-      if (node.children && !node.children.length) {
-        delete node.children;
-      }
-      return {
-        id: node.menuId,
-        label: node.menuName,
-        children: node.children
-      };
-    },
-    /** 查询菜单下拉树结构 */
-    getTreeSelect() {
-      this.form.pageSize = 5000
-      listMenu(this.form).then(response => {
-        this.menuOptions = [];
-        const menu = { menuId: 0, menuName: '主类目', children: [] };
-        menu.children = this.handleTree(response.data, "menuId");
-        this.menuOptions.push(menu);
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        menuId: undefined,
-        parentId: 0,
-        menuName: undefined,
-        icon: undefined,
-        menuType: "M",
-        orderNum: undefined,
-        isFrame: "1",
-        isCache: "0",
-        visible: "0",
-        status: "0",
-        platformType: "0",
-        iconBgColor: ''
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    /** 新增按钮操作 */
-    handleAdd(row) {
-      this.reset();
-      this.getTreeSelect();
-      if (row != null && row.menuId) {
-        this.form.parentId = row.menuId;
-      } else {
-        this.form.parentId = 0;
-      }
-      this.open = true;
-      this.title = "添加菜单";
-    },
-    /** 展开/折叠操作 */
-    toggleExpandAll() {
-      this.refreshTable = false;
-      this.isExpandAll = !this.isExpandAll;
-      this.$nextTick(() => {
-        this.refreshTable = true;
-      });
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      this.getTreeSelect();
-      getMenu(row.menuId).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改菜单";
-      });
-    },
-    /** 复制按钮操作 */
-    handleCopy(row) {
-      this.reset();
-      this.getTreeSelect();
-      getMenu(row.menuId).then(response => {
-        const data = response.data || {};
-        delete data.children;
-        delete data.createBy;
-        delete data.createTime;
-        delete data.updateBy;
-        delete data.updateTime;
-        this.form = {
-          ...this.form,
-          ...data,
-          menuId: undefined,
-          menuName: data.menuName + "_副本"
-        };
-        this.open = true;
-        this.title = "复制菜单";
-      });
-    },
-    /** 提交按钮 */
-    submitForm: function() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.menuId != undefined) {
-            updateMenu(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addMenu(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      this.$modal.confirm('是否确认删除名称为"' + row.menuName + '"的数据项？').then(function() {
-        return delMenu(row.menuId);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    }
+defineOptions({ name: 'Menu' })
+
+const dict = useDict('sys_show_hide', 'sys_normal_disable', 'platform_type')
+const formRef = useTemplateRef('form')
+const iconSelectRef = useTemplateRef('iconSelect')
+
+// 遮罩层
+const loading = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 菜单表格树数据
+const menuList = ref([])
+// 菜单树选项
+const menuOptions = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 是否展开，默认全部折叠
+const isExpandAll = ref(false)
+// 重新渲染表格状态
+const refreshTable = ref(true)
+// 查询参数
+const queryParams = ref({
+  menuName: undefined,
+  visible: undefined
+})
+// 表单参数
+const form = ref({
+})
+// 表单校验
+const rules = {
+  menuName: [
+    { required: true, message: '菜单名称不能为空', trigger: 'blur' }
+  ],
+  orderNum: [
+    { required: true, message: '菜单顺序不能为空', trigger: 'blur' }
+  ],
+  path: [
+    { required: true, message: '路由地址不能为空', trigger: 'blur' }
+  ],
+  platformType: [
+    { required: true, message: '平台类型不能为空', trigger: 'change' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'menuName', label: '菜单名称', placeholder: '请输入菜单名称' },
+  { prop: 'status', label: '状态', type: 'select', placeholder: '菜单状态', width: 200, options: dict.type.sys_normal_disable }
+])
+
+// 选择图标
+function selected(name) {
+  form.value.icon = name
+}
+
+/** 查询菜单列表 */
+function getList() {
+  loading.value = true
+  listMenu(queryParams.value).then(response => {
+    menuList.value = handleTree(response.data, 'menuId')
+    loading.value = false
+  })
+}
+
+/** 查询菜单下拉树结构 */
+function getTreeSelect() {
+  form.value.pageSize = 5000
+  listMenu(form.value).then(response => {
+    menuOptions.value = []
+    const menu = { menuId: 0, menuName: '主类目', children: [] }
+    menu.children = handleTree(response.data, 'menuId')
+    menuOptions.value.push(menu)
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    menuId: undefined,
+    parentId: 0,
+    menuName: undefined,
+    icon: undefined,
+    menuType: 'M',
+    orderNum: undefined,
+    isFrame: '1',
+    isCache: '0',
+    visible: '0',
+    status: '0',
+    platformType: '0',
+    iconBgColor: ''
   }
-};
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery()
+}
+
+/** 新增按钮操作 */
+function handleAdd(row) {
+  reset()
+  getTreeSelect()
+  if (row != null && row.menuId) {
+    form.value.parentId = row.menuId
+  } else {
+    form.value.parentId = 0
+  }
+  open.value = true
+  title.value = '添加菜单'
+}
+
+/** 展开/折叠操作 */
+function toggleExpandAll() {
+  refreshTable.value = false
+  isExpandAll.value = !isExpandAll.value
+  nextTick(() => {
+    refreshTable.value = true
+  })
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  getTreeSelect()
+  getMenu(row.menuId).then(response => {
+    form.value = response.data
+    open.value = true
+    title.value = '修改菜单'
+  })
+}
+
+/** 复制按钮操作 */
+function handleCopy(row) {
+  reset()
+  getTreeSelect()
+  getMenu(row.menuId).then(response => {
+    const data = response.data || {}
+    delete data.children
+    delete data.createBy
+    delete data.createTime
+    delete data.updateBy
+    delete data.updateTime
+    form.value = {
+      ...form.value,
+      ...data,
+      menuId: undefined,
+      menuName: data.menuName + '_副本'
+    }
+    open.value = true
+    title.value = '复制菜单'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.menuId != undefined) {
+        updateMenu(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        addMenu(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  modal.confirm('是否确认删除名称为"' + row.menuName + '"的数据项？').then(function() {
+    return delMenu(row.menuId)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+getList()
 </script>

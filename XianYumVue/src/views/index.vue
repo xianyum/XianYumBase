@@ -69,7 +69,9 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import PanelGroup from '@/views/dashboard/PanelGroup'
 import LineChart from '@/views/dashboard/LineChart'
 import PieChart from '@/views/dashboard/PieChart'
@@ -81,6 +83,8 @@ import { Refresh } from '@element-plus/icons-vue'
 import { resolve as resolvePath } from '@/utils/path'
 import { isExternal } from '@/utils/validate'
 
+defineOptions({ name: 'DashboardAdmin' })
+
 // 指标卡片点击后跳转的页面
 const PANEL_ROUTES = {
   operLog: '/monitor/operlog',
@@ -90,133 +94,129 @@ const PANEL_ROUTES = {
 
 const WEEK_DAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 
-export default {
-  name: 'DashboardAdmin',
-  components: {
-    PanelGroup,
-    LineChart,
-    PieChart
-  },
-  data() {
-    return {
-      Refresh,
-      refreshing: false,
-      updatedAt: '',
-      lineChartData: {
-        title: '接口访问量',
-        xData: [],
-        yData: []
-      },
-      messageTypeList: []
-    }
-  },
-  computed: {
-    nickname() {
-      const userStore = useUserStore()
-      return userStore.nickName || userStore.name || '朋友'
-    },
-    greeting() {
-      const hour = new Date().getHours()
-      if (hour < 6) return '凌晨好'
-      if (hour < 9) return '早上好'
-      if (hour < 12) return '上午好'
-      if (hour < 14) return '中午好'
-      if (hour < 18) return '下午好'
-      return '晚上好'
-    },
-    todayText() {
-      const now = new Date()
-      return `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEK_DAYS[now.getDay()]}`
-    },
-    messagePieData() {
-      return this.messageTypeList
-        .filter(item => item.echartsTag === 1)
-        .map(item => ({
-          name: item.description || '未命名类型',
-          value: Number(item.sendCount) || 0
-        }))
-        .filter(item => item.value > 0)
-    },
-    quickLinks() {
-      const routes = usePermissionStore().defaultRoutes || []
-      const links = []
-      const walk = (items, basePath = '') => {
-        (items || []).forEach(item => {
-          if (!item || item.hidden) {
-            return
-          }
-          const fullPath = resolvePath(basePath, item.path || '')
-          const children = (item.children || []).filter(child => child && !child.hidden)
-          if (children.length) {
-            walk(children, fullPath)
-          } else if (item.meta && item.meta.title && !/[:*]/.test(item.path || '')) {
-            links.push({
-              title: item.meta.title,
-              icon: item.meta.icon || 'dashboard',
-              path: fullPath.charAt(0) === '/' ? fullPath : '/' + fullPath
-            })
-          }
+const router = useRouter()
+const panelGroupRef = useTemplateRef('panelGroup')
+
+const refreshing = ref(false)
+const updatedAt = ref('')
+const lineChartData = ref({
+  title: '接口访问量',
+  xData: [],
+  yData: []
+})
+const messageTypeList = ref([])
+
+const nickname = computed(() => {
+  const userStore = useUserStore()
+  return userStore.nickName || userStore.name || '朋友'
+})
+
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 6) return '凌晨好'
+  if (hour < 9) return '早上好'
+  if (hour < 12) return '上午好'
+  if (hour < 14) return '中午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+
+const todayText = computed(() => {
+  const now = new Date()
+  return `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEK_DAYS[now.getDay()]}`
+})
+
+const messagePieData = computed(() => {
+  return messageTypeList.value
+    .filter(item => item.echartsTag === 1)
+    .map(item => ({
+      name: item.description || '未命名类型',
+      value: Number(item.sendCount) || 0
+    }))
+    .filter(item => item.value > 0)
+})
+
+const quickLinks = computed(() => {
+  const routes = usePermissionStore().defaultRoutes || []
+  const links = []
+  const walk = (items, basePath = '') => {
+    (items || []).forEach(item => {
+      if (!item || item.hidden) {
+        return
+      }
+      const fullPath = resolvePath(basePath, item.path || '')
+      const children = (item.children || []).filter(child => child && !child.hidden)
+      if (children.length) {
+        walk(children, fullPath)
+      } else if (item.meta && item.meta.title && !/[:*]/.test(item.path || '')) {
+        links.push({
+          title: item.meta.title,
+          icon: item.meta.icon || 'dashboard',
+          path: fullPath.charAt(0) === '/' ? fullPath : '/' + fullPath
         })
       }
-      walk(routes)
-      return links
-        .filter(link => link.path !== '/index' && !isExternal(link.path))
-        .slice(0, 8)
-    }
-  },
-  created() {
-    Promise.allSettled([this.loadTrend(), this.loadMessageTypes()]).then(() => {
-      this.updatedAt = this.currentTime()
     })
-  },
-  methods: {
-    loadTrend() {
-      return getLogVisitCountCharts()
-        .then(res => {
-          const list = Array.isArray(res.data) ? res.data.slice(-14) : []
-          this.lineChartData.xData = list.map(item => item.time)
-          this.lineChartData.yData = list.map(item => Number(item.visitCount) || 0)
-        })
-        .catch(() => {})
-    },
-    loadMessageTypes() {
-      return getMessageTypeList()
-        .then(res => {
-          this.messageTypeList = Array.isArray(res.data) ? res.data : []
-        })
-        .catch(() => {})
-    },
-    refreshAll() {
-      this.refreshing = true
-      const tasks = [this.loadTrend(), this.loadMessageTypes()]
-      if (this.$refs.panelGroup) {
-        tasks.push(this.$refs.panelGroup.refresh())
-      }
-      Promise.allSettled(tasks).then(() => {
-        this.updatedAt = this.currentTime()
-        this.refreshing = false
-      })
-    },
-    currentTime() {
-      const now = new Date()
-      const pad = value => String(value).padStart(2, '0')
-      return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-    },
-    go(path) {
-      if (!path) {
-        return
-      }
-      if (isExternal(path)) {
-        window.open(path, '_blank')
-        return
-      }
-      this.$router.push(path).catch(() => {})
-    },
-    handleSetLineChartData(type) {
-      this.go(PANEL_ROUTES[type])
-    }
   }
+  walk(routes)
+  return links
+    .filter(link => link.path !== '/index' && !isExternal(link.path))
+    .slice(0, 8)
+})
+
+function loadTrend() {
+  return getLogVisitCountCharts()
+    .then(res => {
+      const list = Array.isArray(res.data) ? res.data.slice(-14) : []
+      lineChartData.value.xData = list.map(item => item.time)
+      lineChartData.value.yData = list.map(item => Number(item.visitCount) || 0)
+    })
+    .catch(() => {})
 }
+
+function loadMessageTypes() {
+  return getMessageTypeList()
+    .then(res => {
+      messageTypeList.value = Array.isArray(res.data) ? res.data : []
+    })
+    .catch(() => {})
+}
+
+function refreshAll() {
+  refreshing.value = true
+  const tasks = [loadTrend(), loadMessageTypes()]
+  if (panelGroupRef.value) {
+    tasks.push(panelGroupRef.value.refresh())
+  }
+  Promise.allSettled(tasks).then(() => {
+    updatedAt.value = currentTime()
+    refreshing.value = false
+  })
+}
+
+function currentTime() {
+  const now = new Date()
+  const pad = value => String(value).padStart(2, '0')
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+}
+
+function go(path) {
+  if (!path) {
+    return
+  }
+  if (isExternal(path)) {
+    window.open(path, '_blank')
+    return
+  }
+  router.push(path).catch(() => {})
+}
+
+function handleSetLineChartData(type) {
+  go(PANEL_ROUTES[type])
+}
+
+Promise.allSettled([loadTrend(), loadMessageTypes()]).then(() => {
+  updatedAt.value = currentTime()
+})
 </script>
 
 <style lang="scss" scoped>

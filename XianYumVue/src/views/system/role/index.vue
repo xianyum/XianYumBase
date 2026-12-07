@@ -53,36 +53,36 @@
       <el-table-column label="角色编码" prop="roleCode"/>
       <el-table-column label="角色名称" prop="roleName"/>
       <el-table-column label="数据范围" prop="dataScope">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.sys_data_scope" :value="scope.row.dataScope"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.sys_data_scope" :value="row.dataScope"/>
         </template>
       </el-table-column>
       <el-table-column label="显示顺序" prop="roleSort"/>
       <el-table-column label="状态" align="center">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-switch
-            v-model="scope.row.status"
+            v-model="row.status"
             :active-value=0
             :inactive-value=1
-            @change="handleStatusChange(scope.row)"
+            @change="handleStatusChange(row)"
           ></el-switch>
         </template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" :show-overflow-tooltip="true"/>
       <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="250px">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="CirclePlus"
-            @click="authorizeRole(scope.row)"
-            v-if="scope.row.roleCode !== 'admin'"
+            @click="authorizeRole(row)"
+            v-if="row.roleCode !== 'admin'"
             v-hasPermi="['system:role:authorize']"
           >授权
           </el-button>
@@ -97,7 +97,7 @@
             <template #reference>
               <el-button style="margin-left: 6px" v-hasPermi="['system:role:user']" size="small"
                          type="primary"
-                         link :icon="User" @click="getUser(scope.row)">已分配用户</el-button>
+                         link :icon="User" @click="getUser(row)">已分配用户</el-button>
             </template>
           </el-popover>
           <el-button
@@ -106,9 +106,9 @@
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:role:update']"
-            v-if="scope.row.roleCode !== 'admin'"
+            v-if="row.roleCode !== 'admin'"
           >修改
           </el-button>
           <el-button
@@ -116,9 +116,9 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:role:delete']"
-            v-if="scope.row.roleCode !== 'admin'"
+            v-if="row.roleCode !== 'admin'"
           >删除
           </el-button>
         </template>
@@ -240,355 +240,359 @@
   </div>
 </template>
 
-<script>
-import {listRole, getRole, delRole, addRole, updateRole, changeRoleStatus ,changeDataScope,authorizationMenu,getUserByRoleId} from "@/api/system/role";
-import {treeselect as menuTreeselect, roleMenuTreeselect} from "@/api/system/menu";
+<script setup>
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { listRole, getRole, delRole, addRole, updateRole, changeRoleStatus, changeDataScope, authorizationMenu, getUserByRoleId } from '@/api/system/role'
+import { roleMenuTreeselect } from '@/api/system/menu'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import { parseTime, addDateRange } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, CirclePlus, User, QuestionFilled } from '@element-plus/icons-vue'
 
-export default {
-  name: "Role",
-  dicts: ['sys_normal_disable', 'sys_data_scope'],
-  components: { QuestionFilled },
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      CirclePlus,
-      User,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 角色表格数据
-      roleList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      authorizeRoleTag: false,
-      activeName: 'menuPermissionTab',
-      // 是否显示弹出层（数据权限）
-      openDataScope: false,
-      menuExpand: false,
-      menuNodeAll: false,
-      menuCheckStrictly: true,
-      deptExpand: true,
-      deptNodeAll: false,
-      // 日期范围
-      dateRange: [],
-      // 菜单列表
-      menuOptions: [],
-      // 部门列表
-      deptOptions: [],
-      // 已分配用户数据
-      userData: [],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        roleName: undefined,
-        roleCode: undefined,
-        status: undefined
-      },
-      dataPermissionForm:{
-        id: undefined,
-        dataScope: undefined
-      },
-      menuPermissionForm:{
-        menuIds: [],
-        id: undefined
-      },
-      // 表单参数
-      form: {},
-      defaultProps: {
-        children: "children",
-        label: "label"
-      },
-      // 表单校验
-      rules: {
-        roleName: [
-          {required: true, message: "角色名称不能为空", trigger: "blur"}
-        ],
-        roleCode: [
-          {required: true, message: "角色编码不能为空", trigger: "blur"}
-        ],
-        roleSort: [
-          {required: true, message: "角色顺序不能为空", trigger: "blur"}
-        ]
-      }
-    };
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'roleName', label: '角色名称', placeholder: '请输入角色名称', width: 200 },
-        { prop: 'roleCode', label: '角色编码', placeholder: '请输入角色编码', width: 200 },
-        { prop: 'status', label: '状态', type: 'select', placeholder: '角色状态', width: 200, options: this.dict.type.sys_normal_disable }
-      ]
-    }
-  },
-  created() {
-    this.getList();
-  },
-  methods: {
-    getUser(row){
-      getUserByRoleId(row.id).then(response => {
-        this.userData = response.data
-      });
-    },
-    // 树权限（父子联动）
-    handleCheckedTreeConnect(value, type) {
-      if (type == 'menu') {
-        this.menuCheckStrictly = value ? true: false;
-      }
-    },
-    saveMenuOrDataPermission(){
-      if(this.activeName === 'menuPermissionTab'){
-        // 提交菜单权限
-        this.submitMenuPermission();
-      }else if(this.activeName === 'dataPermissionTab'){
-        // 提交数据权限
-        this.submitDataPermission();
-      }else{
-        this.$modal.msgError("暂不支持此权限类型！");
-      }
-    },
-    submitMenuPermission(){
-      this.menuPermissionForm.menuIds = this.getMenuAllCheckedKeys();
-      authorizationMenu(this.menuPermissionForm).then(response => {
-        this.$modal.msgSuccess("授权菜单权限成功");
-        this.authorizeRoleTag = false;
-        this.menuCheckStrictly = true
-        this.getList();
-      });
-    },
-    submitDataPermission(){
-      changeDataScope(this.dataPermissionForm).then(response => {
-        this.$modal.msgSuccess("授权数据权限成功");
-        this.authorizeRoleTag = false;
-        this.menuCheckStrictly = true
-        this.getList();
-      });
-    },
-    cancelAuthorizeRoleTag(){
-      this.menuCheckStrictly = true
-      this.authorizeRoleTag = false
-      this.resetMenuPermissionForm()
-      this.resetDataPermissionForm()
-    },
-    handleMenuOrDataPermissionClick(tab, event) {
+defineOptions({ name: 'Role' })
 
-    },
-    authorizeRole(row) {
-      const roleMenu = this.getRoleMenuTreeselect(row.id);
-      getRole(row.id).then(response => {
-        this.dataPermissionForm.dataScope = response.data.dataScope;
-        this.dataPermissionForm.id = response.data.id
-        this.menuPermissionForm.id = response.data.id
-        this.authorizeRoleTag = true
-        this.$nextTick(() => {
-          roleMenu.then(res => {
-            let checkedKeys = res.data.checkedKeys
-            checkedKeys.forEach((v) => {
-              this.$nextTick(() => {
-                this.$refs.menu.setChecked(v, true, false);
-              })
-            })
-          });
-        });
+const dict = useDict('sys_normal_disable', 'sys_data_scope')
+const formRef = useTemplateRef('form')
+const menuRef = useTemplateRef('menu')
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 角色表格数据
+const roleList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+const authorizeRoleTag = ref(false)
+const activeName = ref('menuPermissionTab')
+const menuExpand = ref(false)
+const menuNodeAll = ref(false)
+const menuCheckStrictly = ref(true)
+const deptExpand = ref(true)
+const deptNodeAll = ref(false)
+// 日期范围
+const dateRange = ref([])
+// 菜单列表
+const menuOptions = ref([])
+// 已分配用户数据
+const userData = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  roleName: undefined,
+  roleCode: undefined,
+  status: undefined
+})
+const dataPermissionForm = ref({
+  id: undefined,
+  dataScope: undefined
+})
+const menuPermissionForm = ref({
+  menuIds: [],
+  id: undefined
+})
+// 表单参数
+const form = ref({})
+const defaultProps = {
+  children: 'children',
+  label: 'label'
+}
+// 表单校验
+const rules = {
+  roleName: [
+    { required: true, message: '角色名称不能为空', trigger: 'blur' }
+  ],
+  roleCode: [
+    { required: true, message: '角色编码不能为空', trigger: 'blur' }
+  ],
+  roleSort: [
+    { required: true, message: '角色顺序不能为空', trigger: 'blur' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'roleName', label: '角色名称', placeholder: '请输入角色名称', width: 200 },
+  { prop: 'roleCode', label: '角色编码', placeholder: '请输入角色编码', width: 200 },
+  { prop: 'status', label: '状态', type: 'select', placeholder: '角色状态', width: 200, options: dict.type.sys_normal_disable }
+])
+
+function getUser(row) {
+  getUserByRoleId(row.id).then(response => {
+    userData.value = response.data
+  })
+}
+
+// 树权限（父子联动）
+function handleCheckedTreeConnect(value, type) {
+  if (type == 'menu') {
+    menuCheckStrictly.value = value ? true : false
+  }
+}
+
+function saveMenuOrDataPermission() {
+  if (activeName.value === 'menuPermissionTab') {
+    // 提交菜单权限
+    submitMenuPermission()
+  } else if (activeName.value === 'dataPermissionTab') {
+    // 提交数据权限
+    submitDataPermission()
+  } else {
+    modal.msgError('暂不支持此权限类型！')
+  }
+}
+
+function submitMenuPermission() {
+  menuPermissionForm.value.menuIds = getMenuAllCheckedKeys()
+  authorizationMenu(menuPermissionForm.value).then(response => {
+    modal.msgSuccess('授权菜单权限成功')
+    authorizeRoleTag.value = false
+    menuCheckStrictly.value = true
+    getList()
+  })
+}
+
+function submitDataPermission() {
+  changeDataScope(dataPermissionForm.value).then(response => {
+    modal.msgSuccess('授权数据权限成功')
+    authorizeRoleTag.value = false
+    menuCheckStrictly.value = true
+    getList()
+  })
+}
+
+function cancelAuthorizeRoleTag() {
+  menuCheckStrictly.value = true
+  authorizeRoleTag.value = false
+  resetMenuPermissionForm()
+  resetDataPermissionForm()
+}
+
+function handleMenuOrDataPermissionClick(tab, event) {
+
+}
+
+function authorizeRole(row) {
+  const roleMenu = getRoleMenuTreeselect(row.id)
+  getRole(row.id).then(response => {
+    dataPermissionForm.value.dataScope = response.data.dataScope
+    dataPermissionForm.value.id = response.data.id
+    menuPermissionForm.value.id = response.data.id
+    authorizeRoleTag.value = true
+    nextTick(() => {
+      roleMenu.then(res => {
+        let checkedKeys = res.data.checkedKeys
+        checkedKeys.forEach((v) => {
+          nextTick(() => {
+            menuRef.value.setChecked(v, true, false)
+          })
+        })
       })
-    },
-    /** 查询角色列表 */
-    getList() {
-      this.loading = true;
-      listRole(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-          this.roleList = response.data;
-          this.total = response.total;
-          this.loading = false;
-        }
-      );
-    },
-    /** 查询菜单树结构 */
-    getMenuTreeselect() {
-      menuTreeselect().then(response => {
-        this.menuOptions = response.data;
-      });
-    },
-    // 所有菜单节点数据
-    getMenuAllCheckedKeys() {
-      // 目前被选中的菜单节点
-      let checkedKeys = this.$refs.menu.getCheckedKeys();
-      // 半选中的菜单节点
-      let halfCheckedKeys = this.$refs.menu.getHalfCheckedKeys();
-      checkedKeys.unshift.apply(checkedKeys, halfCheckedKeys);
-      return checkedKeys;
-    },
-    /** 根据角色ID查询菜单树结构 */
-    getRoleMenuTreeselect(roleId) {
-      return roleMenuTreeselect(roleId).then(response => {
-        this.menuOptions = response.data.menus;
-        return response;
-      });
-    },
-    resetDataPermissionForm(){
-      this.dataPermissionForm = {
-        id: undefined,
-        dataScope: undefined
-      }
-    },
-    resetMenuPermissionForm(){
-      if (this.$refs.menu != undefined) {
-        this.$refs.menu.setCheckedKeys([]);
-      }
-      this.menuPermissionForm = {
-        menuIds: [],
-        id: undefined
-      }
-    },
-    // 角色状态修改
-    handleStatusChange(row) {
-      let text = row.status === 0 ? "启用" : "停用";
-      this.$modal.confirm('确认要' + text + '【' + row.roleName + '】角色吗？').then(function () {
-        return changeRoleStatus(row.id, row.status);
-      }).then(() => {
-        this.$modal.msgSuccess(text + "成功");
-      }).catch(function () {
-        row.status = row.status === 0 ? 1 : 0;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      if (this.$refs.menu != undefined) {
-        this.$refs.menu.setCheckedKeys([]);
-      }
-      this.menuExpand = false,
-        this.menuNodeAll = false,
-        this.deptExpand = true,
-        this.deptNodeAll = false,
-        this.form = {
-          id: undefined,
-          roleName: undefined,
-          roleCode: undefined,
-          roleSort: 0,
-          status: "0",
-          menuIds: [],
-          deptIds: [],
-          menuCheckStrictly: true,
-          deptCheckStrictly: true,
-          remark: undefined
-        };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.dateRange = [];
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length != 1
-      this.multiple = !selection.length
-    },
-    // 树权限（展开/折叠）
-    handleCheckedTreeExpand(value, type) {
-      if (type == 'menu') {
-        let treeList = this.menuOptions;
-        for (let i = 0; i < treeList.length; i++) {
-          this.$refs.menu.store.nodesMap[treeList[i].id].expanded = value;
-        }
-      }
-    },
-    // 树权限（全选/全不选）
-    handleCheckedTreeNodeAll(value, type) {
-      if (type == 'menu') {
-        this.$refs.menu.setCheckedNodes(value ? this.menuOptions : []);
-      }
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加角色";
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const roleId = row.id || this.ids
-      // const roleMenu = this.getRoleMenuTreeselect(roleId);
-      getRole(roleId).then(response => {
-        if (response.data) {
-          response.data.status = response.data.status.toString()
-        }
-        this.form = response.data;
-        this.open = true;
-        // this.$nextTick(() => {
-        //   roleMenu.then(res => {
-        //     let checkedKeys = res.checkedKeys
-        //     checkedKeys.forEach((v) => {
-        //         this.$nextTick(()=>{
-        //             this.$refs.menu.setChecked(v, true ,false);
-        //         })
-        //     })
-        //   });
-        // });
-        this.title = "修改角色";
-      });
-    },
-    /** 提交按钮 */
-    submitForm: function () {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.id != undefined) {
-            // this.form.menuIds = this.getMenuAllCheckedKeys();
-            updateRole(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            // this.form.menuIds = this.getMenuAllCheckedKeys();
-            addRole(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const roleIds = row.id ? [row.id] : this.ids;
-      this.$modal.confirm('是否确认删除角色数据？').then(function () {
-        return delRole(roleIds);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {
-      });
+    })
+  })
+}
+
+/** 查询角色列表 */
+function getList() {
+  loading.value = true
+  listRole(addDateRange(queryParams.value, dateRange.value)).then(response => {
+    roleList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+// 所有菜单节点数据
+function getMenuAllCheckedKeys() {
+  // 目前被选中的菜单节点
+  let checkedKeys = menuRef.value.getCheckedKeys()
+  // 半选中的菜单节点
+  let halfCheckedKeys = menuRef.value.getHalfCheckedKeys()
+  checkedKeys.unshift.apply(checkedKeys, halfCheckedKeys)
+  return checkedKeys
+}
+
+/** 根据角色ID查询菜单树结构 */
+function getRoleMenuTreeselect(roleId) {
+  return roleMenuTreeselect(roleId).then(response => {
+    menuOptions.value = response.data.menus
+    return response
+  })
+}
+
+function resetDataPermissionForm() {
+  dataPermissionForm.value = {
+    id: undefined,
+    dataScope: undefined
+  }
+}
+
+function resetMenuPermissionForm() {
+  if (menuRef.value != undefined) {
+    menuRef.value.setCheckedKeys([])
+  }
+  menuPermissionForm.value = {
+    menuIds: [],
+    id: undefined
+  }
+}
+
+// 角色状态修改
+function handleStatusChange(row) {
+  let text = row.status === 0 ? '启用' : '停用'
+  modal.confirm('确认要' + text + '【' + row.roleName + '】角色吗？').then(function () {
+    return changeRoleStatus(row.id, row.status)
+  }).then(() => {
+    modal.msgSuccess(text + '成功')
+  }).catch(function () {
+    row.status = row.status === 0 ? 1 : 0
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  if (menuRef.value != undefined) {
+    menuRef.value.setCheckedKeys([])
+  }
+  menuExpand.value = false
+  menuNodeAll.value = false
+  deptExpand.value = true
+  deptNodeAll.value = false
+  form.value = {
+    id: undefined,
+    roleName: undefined,
+    roleCode: undefined,
+    roleSort: 0,
+    status: '0',
+    menuIds: [],
+    deptIds: [],
+    menuCheckStrictly: true,
+    deptCheckStrictly: true,
+    remark: undefined
+  }
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  dateRange.value = []
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length != 1
+  multiple.value = !selection.length
+}
+
+// 树权限（展开/折叠）
+function handleCheckedTreeExpand(value, type) {
+  if (type == 'menu') {
+    let treeList = menuOptions.value
+    for (let i = 0; i < treeList.length; i++) {
+      menuRef.value.store.nodesMap[treeList[i].id].expanded = value
     }
   }
-};
+}
+
+// 树权限（全选/全不选）
+function handleCheckedTreeNodeAll(value, type) {
+  if (type == 'menu') {
+    menuRef.value.setCheckedNodes(value ? menuOptions.value : [])
+  }
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '添加角色'
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const roleId = row.id || ids.value
+  // const roleMenu = this.getRoleMenuTreeselect(roleId);
+  getRole(roleId).then(response => {
+    if (response.data) {
+      response.data.status = response.data.status.toString()
+    }
+    form.value = response.data
+    open.value = true
+    // this.$nextTick(() => {
+    //   roleMenu.then(res => {
+    //     let checkedKeys = res.checkedKeys
+    //     checkedKeys.forEach((v) => {
+    //         this.$nextTick(()=>{
+    //             this.$refs.menu.setChecked(v, true ,false);
+    //         })
+    //     })
+    //   });
+    // });
+    title.value = '修改角色'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != undefined) {
+        // this.form.menuIds = this.getMenuAllCheckedKeys();
+        updateRole(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        // this.form.menuIds = this.getMenuAllCheckedKeys();
+        addRole(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const roleIds = row.id ? [row.id] : ids.value
+  modal.confirm('是否确认删除角色数据？').then(function () {
+    return delRole(roleIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {
+  })
+}
+
+getList()
 </script>
 
 <style scoped>

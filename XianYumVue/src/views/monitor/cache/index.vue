@@ -64,83 +64,81 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, shallowRef, useTemplateRef } from 'vue'
 import { getCache } from "@/api/monitor/cache";
 import * as echarts from "echarts";
+import modal from '@/plugins/modal';
 import { Monitor, PieChart, Odometer } from '@element-plus/icons-vue';
 
-export default {
-  name: "Cache",
-  components: { Monitor, PieChart, Odometer },
-  data() {
-    return {
-      // 统计命令信息
-      commandstats: null,
-      // 使用内存
-      usedmemory: null,
-      // cache信息
-      cache: []
-    }
-  },
-  created() {
-    this.getList();
-    this.openLoading();
-  },
-  methods: {
-    /** 查缓存询信息 */
-    getList() {
-      getCache().then((response) => {
-        this.cache = response.data;
-        this.$modal.closeLoading();
+defineOptions({ name: 'Cache' })
 
-        this.commandstats = echarts.init(this.$refs.commandstats, "macarons");
-        this.commandstats.setOption({
-          tooltip: {
-            trigger: "item",
-            formatter: "{a} <br/>{b} : {c} ({d}%)",
+const commandstatsRef = useTemplateRef('commandstats')
+const usedmemoryRef = useTemplateRef('usedmemory')
+
+// 统计命令信息
+const commandstats = shallowRef(null)
+// 使用内存
+const usedmemory = shallowRef(null)
+// cache信息
+const cache = ref([])
+
+/** 查缓存询信息 */
+function getList() {
+  getCache().then((response) => {
+    cache.value = response.data;
+    modal.closeLoading();
+
+    commandstats.value = echarts.init(commandstatsRef.value, "macarons");
+    commandstats.value.setOption({
+      tooltip: {
+        trigger: "item",
+        formatter: "{a} <br/>{b} : {c} ({d}%)",
+      },
+      series: [
+        {
+          name: "命令",
+          type: "pie",
+          roseType: "radius",
+          radius: [15, 95],
+          center: ["50%", "38%"],
+          data: response.data.commandStats,
+          animationEasing: "cubicInOut",
+          animationDuration: 1000,
+        }
+      ]
+    });
+    usedmemory.value = echarts.init(usedmemoryRef.value, "macarons");
+    usedmemory.value.setOption({
+      tooltip: {
+        formatter: "{b} <br/>{a} : " + cache.value.info.used_memory_human,
+      },
+      series: [
+        {
+          name: "峰值",
+          type: "gauge",
+          min: 0,
+          max: 1000,
+          detail: {
+            formatter: cache.value.info.used_memory_human,
           },
-          series: [
+          data: [
             {
-              name: "命令",
-              type: "pie",
-              roseType: "radius",
-              radius: [15, 95],
-              center: ["50%", "38%"],
-              data: response.data.commandStats,
-              animationEasing: "cubicInOut",
-              animationDuration: 1000,
+              value: parseFloat(cache.value.info.used_memory_human),
+              name: "内存消耗",
             }
           ]
-        });
-        this.usedmemory = echarts.init(this.$refs.usedmemory, "macarons");
-        this.usedmemory.setOption({
-          tooltip: {
-            formatter: "{b} <br/>{a} : " + this.cache.info.used_memory_human,
-          },
-          series: [
-            {
-              name: "峰值",
-              type: "gauge",
-              min: 0,
-              max: 1000,
-              detail: {
-                formatter: this.cache.info.used_memory_human,
-              },
-              data: [
-                {
-                  value: parseFloat(this.cache.info.used_memory_human),
-                  name: "内存消耗",
-                }
-              ]
-            }
-          ]
-        });
-      });
-    },
-    // 打开加载层
-    openLoading() {
-      this.$modal.loading("正在加载缓存监控数据，请稍候！");
-    }
-  }
-};
+        }
+      ]
+    });
+  });
+}
+
+// 打开加载层
+function openLoading() {
+  modal.loading("正在加载缓存监控数据，请稍候！");
+}
+
+getList();
+openLoading();
 </script>

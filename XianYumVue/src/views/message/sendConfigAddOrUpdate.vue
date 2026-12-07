@@ -120,10 +120,10 @@
             class-name="operation-col"
             label="操作"
           >
-            <template v-slot="scope">
-              <el-button :icon="View" type="primary" link size="small" @click="queryMessageConfig(scope.row)">查看账户</el-button>
-              <el-button :icon="Edit" type="primary" link size="small" @click="addOrUpdateMR(scope.row.id)">修改</el-button>
-              <el-button :icon="Delete" type="primary" link size="small" @click="deleteMessageRelation(scope.row.id)">删除</el-button>
+            <template #default="{ row }">
+              <el-button :icon="View" type="primary" link size="small" @click="queryMessageConfig(row)">查看账户</el-button>
+              <el-button :icon="Edit" type="primary" link size="small" @click="addOrUpdateMR(row.id)">修改</el-button>
+              <el-button :icon="Delete" type="primary" link size="small" @click="deleteMessageRelation(row.id)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -186,7 +186,7 @@
       :title="!messageRelationData.id ? '账户配置详情新增' : '账户配置详情修改'"
       v-model="open" width="500px" append-to-body>
       <el-form ref="messageRelationData" :model="messageRelationData" :rules="messageRelationDataRules" label-width="95px">
-        <el-form-item label="账户类型" prop="messageAccountType" v-show="!this.messageRelationData.id">
+        <el-form-item label="账户类型" prop="messageAccountType" v-show="!messageRelationData.id">
           <el-select @change="messageAccountChange(messageRelationData.messageAccountType)" v-model="messageRelationData.messageAccountType" placeholder="请选择账户类型" filterable clearable>
             <el-option
               v-for="item in messageAccountTypeList"
@@ -197,7 +197,7 @@
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="发送账户" prop="messageConfigId" v-show="!this.messageRelationData.id">
+        <el-form-item label="发送账户" prop="messageConfigId" v-show="!messageRelationData.id">
           <el-select v-model="messageRelationData.messageConfigId" placeholder="请选择发送账户" filterable clearable>
             <el-option
               v-for="item in messageConfigList"
@@ -223,254 +223,259 @@
   </div>
 </template>
 
-<script>
-
-import { getMessageTypeList } from '@/api/message/messageTypeConfig'
+<script setup>
+import { ref, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
+import { getMessageTypeList as getMessageTypeListApi } from '@/api/message/messageTypeConfig'
 import {
   addMessageSendRelationConfig,
   deleteMessageRelationById,
   getMessageConfigByAccountType, getMessageRelationById,
   getMessageSendConfigById,
   getMessageSendRelationPage,
-  saveOrUpdateSendConfig, updateMessageSendRelationConfig
+  saveOrUpdateSendConfig as saveOrUpdateSendConfigApi, updateMessageSendRelationConfig
 } from '@/api/message/messageSendConfig'
 import { Search, Plus, Edit, Delete, View, DocumentChecked } from '@element-plus/icons-vue'
+import { getPublicSystemConstant } from '@/api/common/systemConstant'
+import modal from '@/plugins/modal'
 
-export default {
-  name: 'sendConfigAddOrUpdate',
+defineOptions({ name: 'sendConfigAddOrUpdate' })
 
-  data() {
-    return {
-      Search,
-      Plus,
-      Edit,
-      Delete,
-      View,
-      DocumentChecked,
-      open: false,
-      messageRelationData: {},
-      messageConfigDialogForm: {
-        messageAccountType: ''
-      },
-      messageConfigVisible: false,
-      pageIndex: 1,
-      pageSize: 10,
-      totalPage: 0,
-      dataList: [],
-      messageConfigDialog: '',
-      dataListLoading: false,
-      messageAccountTypeList: [],
-      messageTypeList: [],
-      sendConfigTitle: '',
-      messageConfigTitle: '',
-      saveOrUpdateTitle: '',
-      messageRelationForm: {
-        messageAccountType: '',
-        messageSendId: '',
-        messageConfigId: '',
-        toUser: ''
-      },
-      messageConfigList: [],
-      dataForm: {
-        id: '',
-        status: 0,
-        messageCode: '',
-        messageTitle: '',
-        time: [],
-        limitSendStartTime: '',
-        limitSendEndTime: ''
-      },
-      messageRelationDataRules:{
-        messageConfigId: [
-          {required: true, message: '发送账户不能为空', trigger: 'blur'}
-        ],
-        messageAccountType: [
-          {required: true, message: '账户类型不能为空', trigger: 'blur'}
-        ]
-      },
-      dataFormRule: {
-        messageCode: [
-          { required: true, message: '消息编码不能为空', trigger: 'change' }
-        ],
-        messageTitle: [
-          { required: true, message: '消息标题不能为空', trigger: 'change' }
-        ],
-        status: [
-          { required: true, message: '启用状态不能为空', trigger: 'blur' }
-        ]
-      }
-    }
-  },
-  created() {
-    this.getMessageTypeList()
-    this.getMessageAccountTypeList()
-    this.dataForm.id = this.$route.query.id
-    if (this.dataForm.id) {
-      this.sendConfigTitle = '发送配置更新'
-      this.saveOrUpdateTitle = '更新数据'
-      this.getSendConfigDetail(this.dataForm.id)
-      this.getMessageRelationList()
-    } else {
-      this.sendConfigTitle = '发送配置保存'
-      this.saveOrUpdateTitle = '保存数据'
-    }
-  },
-  methods: {
-    messageAccountChange(messageAccountType){
-      let requestForm = {
-        'messageAccountType': messageAccountType
-      }
-      getMessageConfigByAccountType(requestForm).then(res => {
-        this.messageConfigList = res.data
-      });
-    },
-    submitMessageRelationData(){
-      this.$refs["messageRelationData"].validate(valid => {
-        if (valid) {
-          if (this.messageRelationData.id != null) {
-            updateMessageSendRelationConfig(this.messageRelationData).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getMessageRelationList();
-            });
-          } else {
-            addMessageSendRelationConfig(this.messageRelationData).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getMessageRelationList();
-            });
-          }
-        }
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.resetMessageRelation();
-    },
-    // 表单重置
-    resetMessageRelation() {
-      this.messageRelationData = {
-        id: undefined,
-        messageAccountType: undefined,
-        messageConfigId: undefined,
-        toUser: undefined,
-        messageSendId: undefined
-      };
-      this.resetForm("messageRelationData");
-    },
-    addOrUpdateMR(id) {
-      let messageSendId = this.dataForm.id
-      if (!messageSendId) {
-        this.$modal.msgError('需要先配置消息发送配置')
-        return
-      }
-      this.resetMessageRelation()
-      if(id){
-        getMessageRelationById(id).then(res => {
-          this.messageRelationData = res.data
+const route = useRoute()
+const dataFormRef = useTemplateRef('dataForm')
+const messageRelationDataRef = useTemplateRef('messageRelationData')
+
+const open = ref(false)
+const messageRelationData = ref({})
+const messageConfigDialogForm = ref({
+  messageAccountType: ''
+})
+const messageConfigVisible = ref(false)
+const pageIndex = ref(1)
+const pageSize = ref(10)
+const totalPage = ref(0)
+const dataList = ref([])
+const messageConfigDialog = ref('')
+const dataListLoading = ref(false)
+const messageAccountTypeList = ref([])
+const messageTypeList = ref([])
+const sendConfigTitle = ref('')
+const saveOrUpdateTitle = ref('')
+const messageRelationForm = ref({
+  messageAccountType: '',
+  messageSendId: '',
+  messageConfigId: '',
+  toUser: ''
+})
+const messageConfigList = ref([])
+const dataForm = ref({
+  id: '',
+  status: 0,
+  messageCode: '',
+  messageTitle: '',
+  time: [],
+  limitSendStartTime: '',
+  limitSendEndTime: ''
+})
+const messageRelationDataRules = {
+  messageConfigId: [
+    {required: true, message: '发送账户不能为空', trigger: 'blur'}
+  ],
+  messageAccountType: [
+    {required: true, message: '账户类型不能为空', trigger: 'blur'}
+  ]
+}
+const dataFormRule = {
+  messageCode: [
+    { required: true, message: '消息编码不能为空', trigger: 'change' }
+  ],
+  messageTitle: [
+    { required: true, message: '消息标题不能为空', trigger: 'change' }
+  ],
+  status: [
+    { required: true, message: '启用状态不能为空', trigger: 'blur' }
+  ]
+}
+
+function messageAccountChange(messageAccountType) {
+  let requestForm = {
+    'messageAccountType': messageAccountType
+  }
+  getMessageConfigByAccountType(requestForm).then(res => {
+    messageConfigList.value = res.data
+  });
+}
+
+function submitMessageRelationData() {
+  messageRelationDataRef.value.validate(valid => {
+    if (valid) {
+      if (messageRelationData.value.id != null) {
+        updateMessageSendRelationConfig(messageRelationData.value).then(response => {
+          modal.msgSuccess('修改成功');
+          open.value = false;
+          getMessageRelationList();
+        });
+      } else {
+        addMessageSendRelationConfig(messageRelationData.value).then(response => {
+          modal.msgSuccess('新增成功');
+          open.value = false;
+          getMessageRelationList();
         });
       }
-      this.messageRelationData.messageSendId = messageSendId
-      this.open = true
-    },
-    saveOrUpdateSendConfig() {
-      if (this.dataForm.time) {
-        this.dataForm.limitSendStartTime = this.dataForm.time[0]
-        this.dataForm.limitSendEndTime = this.dataForm.time[1]
-      } else {
-        this.dataForm.limitSendStartTime = null
-        this.dataForm.limitSendEndTime = null
-      }
-      this.$refs['dataForm'].validate(valid => {
-        if (valid) {
-          saveOrUpdateSendConfig(this.dataForm).then(res => {
-            this.dataForm = res.data
-            if (res.data.limitSendStartTime || res.data.limitSendEndTime) {
-              let bindTime = [new Date(res.data.limitSendStartTime), new Date(res.data.limitSendEndTime)]
-              this.dataForm.time = bindTime
-            } else {
-              this.dataForm.time = null
-            }
-            this.$modal.msgSuccess('操作成功')
-          })
+    }
+  });
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false;
+  resetMessageRelation();
+}
+
+// 表单重置
+function resetMessageRelation() {
+  messageRelationData.value = {
+    id: undefined,
+    messageAccountType: undefined,
+    messageConfigId: undefined,
+    toUser: undefined,
+    messageSendId: undefined
+  };
+  messageRelationDataRef.value?.resetFields();
+}
+
+function addOrUpdateMR(id) {
+  let messageSendId = dataForm.value.id
+  if (!messageSendId) {
+    modal.msgError('需要先配置消息发送配置')
+    return
+  }
+  resetMessageRelation()
+  if(id){
+    getMessageRelationById(id).then(res => {
+      messageRelationData.value = res.data
+    });
+  }
+  messageRelationData.value.messageSendId = messageSendId
+  open.value = true
+}
+
+function saveOrUpdateSendConfig() {
+  if (dataForm.value.time) {
+    dataForm.value.limitSendStartTime = dataForm.value.time[0]
+    dataForm.value.limitSendEndTime = dataForm.value.time[1]
+  } else {
+    dataForm.value.limitSendStartTime = null
+    dataForm.value.limitSendEndTime = null
+  }
+  dataFormRef.value.validate(valid => {
+    if (valid) {
+      saveOrUpdateSendConfigApi(dataForm.value).then(res => {
+        dataForm.value = res.data
+        if (res.data.limitSendStartTime || res.data.limitSendEndTime) {
+          let bindTime = [new Date(res.data.limitSendStartTime), new Date(res.data.limitSendEndTime)]
+          dataForm.value.time = bindTime
+        } else {
+          dataForm.value.time = null
         }
-      })
-    },
-    formatMessageAccountType(row, column, cell) {
-      if (!cell) {
-        return ''
-      }
-      let name = cell
-      this.messageAccountTypeList.filter(function(item) {
-        if (item.code === cell) {
-          name = item.name
-        }
-      })
-      return name
-    },
-    getMessageTypeList() {
-      getMessageTypeList().then(response => {
-        this.messageTypeList = response.data
-      })
-    },
-    getMessageAccountTypeList() {
-      this.getPublicSystemConstant('message_account_type').then(res => {
-        this.messageAccountTypeList = JSON.parse(res.data.constantValue)
-      })
-    },
-    getSendConfigDetail(id) {
-      getMessageSendConfigById(id).then(res => {
-        this.dataForm = res.data
-        if (this.dataForm.limitSendStartTime || this.dataForm.limitSendEndTime) {
-          let bindTime = [new Date(this.dataForm.limitSendStartTime), new Date(this.dataForm.limitSendEndTime)]
-          this.dataForm.time = bindTime
-        }
-      })
-    },
-    getMessageRelationList() {
-      this.dataListLoading = true
-      let requestForm = {
-        'messageSendId': this.dataForm.id,
-        'messageAccountType': this.messageRelationForm.messageAccountType,
-        'pageNum': this.pageIndex,
-        'pageSize': this.pageSize
-      }
-      getMessageSendRelationPage(requestForm).then(res => {
-        this.dataList = res.data
-        this.totalPage = res.data
-        this.dataListLoading = false
-      })
-    },
-    queryMessageConfig(row) {
-      let requestForm = {
-        'messageConfigId': row.messageConfigId,
-        'messageAccountType': row.messageAccountType
-      }
-      this.messageConfigDialog = row.messageConfigDescription
-      getMessageConfigByAccountType(requestForm).then(res => {
-        this.messageConfigDialogForm = res.data[0]
-        this.messageConfigDialogForm.messageAccountType = row.messageAccountType
-        this.messageConfigVisible = true
-      })
-    },
-    /** 点击行打开账户配置详情（忽略按钮、勾选等操作元素） */
-    handleRowClick(row, column, event) {
-      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
-        return;
-      }
-      this.queryMessageConfig(row)
-    },
-    deleteMessageRelation(id) {
-      this.$modal.confirm('是否确认删除账户配置关系数据？').then(function() {
-        return deleteMessageRelationById(id)
-      }).then(() => {
-        this.getMessageRelationList()
-        this.$modal.msgSuccess('删除成功')
-      }).catch(() => {
+        modal.msgSuccess('操作成功')
       })
     }
+  })
+}
+
+function formatMessageAccountType(row, column, cell) {
+  if (!cell) {
+    return ''
   }
+  let name = cell
+  messageAccountTypeList.value.filter(function(item) {
+    if (item.code === cell) {
+      name = item.name
+    }
+  })
+  return name
+}
+
+function getMessageTypeList() {
+  getMessageTypeListApi().then(response => {
+    messageTypeList.value = response.data
+  })
+}
+
+function getMessageAccountTypeList() {
+  getPublicSystemConstant('message_account_type').then(res => {
+    messageAccountTypeList.value = JSON.parse(res.data.constantValue)
+  })
+}
+
+function getSendConfigDetail(id) {
+  getMessageSendConfigById(id).then(res => {
+    dataForm.value = res.data
+    if (dataForm.value.limitSendStartTime || dataForm.value.limitSendEndTime) {
+      let bindTime = [new Date(dataForm.value.limitSendStartTime), new Date(dataForm.value.limitSendEndTime)]
+      dataForm.value.time = bindTime
+    }
+  })
+}
+
+function getMessageRelationList() {
+  dataListLoading.value = true
+  let requestForm = {
+    'messageSendId': dataForm.value.id,
+    'messageAccountType': messageRelationForm.value.messageAccountType,
+    'pageNum': pageIndex.value,
+    'pageSize': pageSize.value
+  }
+  getMessageSendRelationPage(requestForm).then(res => {
+    dataList.value = res.data
+    totalPage.value = res.data
+    dataListLoading.value = false
+  })
+}
+
+function queryMessageConfig(row) {
+  let requestForm = {
+    'messageConfigId': row.messageConfigId,
+    'messageAccountType': row.messageAccountType
+  }
+  messageConfigDialog.value = row.messageConfigDescription
+  getMessageConfigByAccountType(requestForm).then(res => {
+    messageConfigDialogForm.value = res.data[0]
+    messageConfigDialogForm.value.messageAccountType = row.messageAccountType
+    messageConfigVisible.value = true
+  })
+}
+
+/** 点击行打开账户配置详情（忽略按钮、勾选等操作元素） */
+function handleRowClick(row, column, event) {
+  if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+    return;
+  }
+  queryMessageConfig(row)
+}
+
+function deleteMessageRelation(id) {
+  modal.confirm('是否确认删除账户配置关系数据？').then(() => {
+    return deleteMessageRelationById(id)
+  }).then(() => {
+    getMessageRelationList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {
+  })
+}
+
+getMessageTypeList()
+getMessageAccountTypeList()
+dataForm.value.id = route.query.id
+if (dataForm.value.id) {
+  sendConfigTitle.value = '发送配置更新'
+  saveOrUpdateTitle.value = '更新数据'
+  getSendConfigDetail(dataForm.value.id)
+  getMessageRelationList()
+} else {
+  sendConfigTitle.value = '发送配置保存'
+  saveOrUpdateTitle.value = '保存数据'
 }
 </script>
 

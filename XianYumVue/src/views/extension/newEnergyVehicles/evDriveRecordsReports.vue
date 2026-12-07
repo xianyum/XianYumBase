@@ -59,9 +59,13 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, watch } from 'vue'
 import { getEvDriveRecordsReportLineData } from '@/api/extension/evDriveRecords'
 import EvDriveRecordsLine from '@/views/dashboard/EvDriveRecordsLine'
+import { parseTime } from '@/utils/ruoyi'
+
+defineOptions({ name: 'evDriveRecordsReports' })
 
 const DATE_PICKER_DAY = {
   dateType: 'daterange',
@@ -77,112 +81,103 @@ const DATE_PICKER_MONTH = {
   dateFormat: 'YYYY-MM'
 }
 
-export default {
-  name: 'evDriveRecordsReports',
-  components: { EvDriveRecordsLine },
-  data() {
-    return {
-      loading: false,
-      showSearch: true,
-      reportList: [],
-      evDriveLineData: [],
-      dateTypeOptions: [
-        { value: 0, label: '按日' },
-        { value: 1, label: '按月' }
-      ],
-      // 日期选择器配置
-      elDatePicker: { ...DATE_PICKER_DAY },
-      queryParams: {
-        timeRange: [
-          this.parseTime(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1, 0, 0, 0), '{y}-{m}-{d}'),
-          this.parseTime(new Date(), '{y}-{m}-{d}')
-        ],
-        dateType: 0
-      }
-    }
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'dateType', label: '日期类型', type: 'select', options: this.dateTypeOptions },
-        { prop: 'timeRange', label: '日期范围', type: 'daterange' }
-      ]
-    },
-    summary() {
-      const totalDistance = this.reportList.reduce((sum, item) => sum + (Number(item.totalDistanceKm) || 0), 0)
-      const totalElectricity = this.reportList.reduce((sum, item) => sum + (Number(item.totalElectricityConsumed) || 0), 0)
-      return {
-        totalDistance,
-        totalElectricity,
-        avgElectricity: totalDistance > 0 ? totalElectricity / totalDistance : 0
-      }
-    },
-    hasData() {
-      return (this.evDriveLineData[0] || []).length > 0
-    },
-    rangeText() {
-      const [start, end] = this.queryParams.timeRange || []
-      const granularity = this.queryParams.dateType === 1 ? '按月' : '按日'
-      if (!start || !end) {
-        return granularity
-      }
-      return `${start} 至 ${end} · ${granularity}`
-    }
-  },
-  watch: {
-    'queryParams.dateType'(value) {
-      this.applyDatePicker(value)
-    }
-  },
-  created() {
-    this.handleQuery()
-  },
-  methods: {
-    defaultTimeRange() {
-      return [
-        this.parseTime(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1, 0, 0, 0), '{y}-{m}-{d}'),
-        this.parseTime(new Date(), '{y}-{m}-{d}')
-      ]
-    },
-    applyDatePicker(dateType) {
-      if (dateType === 1) {
-        this.elDatePicker = { ...DATE_PICKER_MONTH }
-        this.queryParams.timeRange = undefined
-      } else {
-        this.elDatePicker = { ...DATE_PICKER_DAY }
-        this.queryParams.timeRange = this.defaultTimeRange()
-      }
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.elDatePicker = { ...DATE_PICKER_DAY }
-      this.handleQuery()
-    },
-    handleQuery() {
-      this.loading = true
-      getEvDriveRecordsReportLineData(this.queryParams)
-        .then(response => {
-          this.reportList = Array.isArray(response.data) ? response.data : []
-          this.evDriveLineData = [
-            this.reportList.map(item => item.driveDate),
-            this.reportList.map(item => item.totalDistanceKm),
-            this.reportList.map(item => item.totalElectricityConsumed),
-            this.reportList.map(item => item.electricityPerKm)
-          ]
-        })
-        .catch(() => {})
-        .finally(() => {
-          this.loading = false
-        })
-    },
-    formatNumber(value, digits) {
-      return (Number(value) || 0).toLocaleString('zh-CN', {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits
-      })
-    }
+const loading = ref(false)
+const showSearch = ref(true)
+const reportList = ref([])
+const evDriveLineData = ref([])
+const dateTypeOptions = [
+  { value: 0, label: '按日' },
+  { value: 1, label: '按月' }
+]
+// 日期选择器配置
+const elDatePicker = ref({ ...DATE_PICKER_DAY })
+const queryParams = ref({
+  timeRange: [
+    parseTime(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1, 0, 0, 0), '{y}-{m}-{d}'),
+    parseTime(new Date(), '{y}-{m}-{d}')
+  ],
+  dateType: 0
+})
+
+const queryFields = computed(() => [
+  { prop: 'dateType', label: '日期类型', type: 'select', options: dateTypeOptions },
+  { prop: 'timeRange', label: '日期范围', type: 'daterange' }
+])
+
+const summary = computed(() => {
+  const totalDistance = reportList.value.reduce((sum, item) => sum + (Number(item.totalDistanceKm) || 0), 0)
+  const totalElectricity = reportList.value.reduce((sum, item) => sum + (Number(item.totalElectricityConsumed) || 0), 0)
+  return {
+    totalDistance,
+    totalElectricity,
+    avgElectricity: totalDistance > 0 ? totalElectricity / totalDistance : 0
+  }
+})
+
+const hasData = computed(() => (evDriveLineData.value[0] || []).length > 0)
+
+const rangeText = computed(() => {
+  const [start, end] = queryParams.value.timeRange || []
+  const granularity = queryParams.value.dateType === 1 ? '按月' : '按日'
+  if (!start || !end) {
+    return granularity
+  }
+  return `${start} 至 ${end} · ${granularity}`
+})
+
+watch(() => queryParams.value.dateType, value => {
+  applyDatePicker(value)
+})
+
+function defaultTimeRange() {
+  return [
+    parseTime(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1, 0, 0, 0), '{y}-{m}-{d}'),
+    parseTime(new Date(), '{y}-{m}-{d}')
+  ]
+}
+
+function applyDatePicker(dateType) {
+  if (dateType === 1) {
+    elDatePicker.value = { ...DATE_PICKER_MONTH }
+    queryParams.value.timeRange = undefined
+  } else {
+    elDatePicker.value = { ...DATE_PICKER_DAY }
+    queryParams.value.timeRange = defaultTimeRange()
   }
 }
+
+/** 重置按钮操作 */
+function resetQuery() {
+  elDatePicker.value = { ...DATE_PICKER_DAY }
+  handleQuery()
+}
+
+function handleQuery() {
+  loading.value = true
+  getEvDriveRecordsReportLineData(queryParams.value)
+    .then(response => {
+      reportList.value = Array.isArray(response.data) ? response.data : []
+      evDriveLineData.value = [
+        reportList.value.map(item => item.driveDate),
+        reportList.value.map(item => item.totalDistanceKm),
+        reportList.value.map(item => item.totalElectricityConsumed),
+        reportList.value.map(item => item.electricityPerKm)
+      ]
+    })
+    .catch(() => {})
+    .finally(() => {
+      loading.value = false
+    })
+}
+
+function formatNumber(value, digits) {
+  return (Number(value) || 0).toLocaleString('zh-CN', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  })
+}
+
+handleQuery()
 </script>
 
 <style lang="scss" scoped>

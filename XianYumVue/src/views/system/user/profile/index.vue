@@ -71,56 +71,57 @@
   </div>
 </template>
 
-<script>
-import userAvatar from "./userAvatar";
-import userInfo from "./userInfo";
-import resetPwd from "./resetPwd";
-import thirdUser from "./thirdUser";
-import { getUserProfile } from "@/api/system/user";
+<script setup>
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
+import userAvatar from './userAvatar'
+import userInfo from './userInfo'
+import resetPwd from './resetPwd'
+import thirdUser from './thirdUser'
+import { getUserProfile } from '@/api/system/user'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 
-export default {
-  name: "Profile",
-  components: { userAvatar, userInfo, resetPwd,thirdUser },
-  data() {
-    return {
-      user: {},
-      activeTab: "userinfo"
-    };
-  },
-  created() {
-    this.getUser();
-  },
-  mounted() {
-    let activeTab = this.$route.params.activeTab
-    let successMsg = this.$route.params.successMsg
-    let errorMsg = this.$route.params.errorMsg
-    if(successMsg){
-      this.$modal.msgSuccess(successMsg);
-    }
-    if(errorMsg){
-      this.$modal.msgError(errorMsg);
-    }
-    if(activeTab){
-      this.activeTab = this.$route.params.activeTab;
-      // 使用 $nextTick 确保在 DOM 更新后调用方法
-      this.$nextTick(() => {
-        if(this.activeTab  === 'thirdUser'){
-          this.$refs.thirdUserRef.getCurrentUserThirdRelation();
-        }
-      });
-    }
-  },
-  methods: {
-    clickTabPane(tab,event){
-      if(tab.index == 2){
-        this.$refs.thirdUserRef.getCurrentUserThirdRelation();
-      }
-    },
-    getUser() {
-      getUserProfile().then(response => {
-        this.user = response.data;
-      });
-    }
+defineOptions({ name: 'Profile' })
+
+const route = useRoute()
+const thirdUserRef = useTemplateRef('thirdUserRef')
+
+const user = ref({})
+const activeTab = ref('userinfo')
+
+function clickTabPane(tab) {
+  if (tab.index == 2) {
+    thirdUserRef.value.getCurrentUserThirdRelation()
   }
-};
+}
+
+function getUser() {
+  getUserProfile().then(response => {
+    user.value = response.data
+  })
+}
+
+onMounted(() => {
+  const paramActiveTab = route.params.activeTab
+  const successMsg = route.params.successMsg
+  const errorMsg = route.params.errorMsg
+  if (successMsg) {
+    modal.msgSuccess(successMsg)
+  }
+  if (errorMsg) {
+    modal.msgError(errorMsg)
+  }
+  if (paramActiveTab) {
+    activeTab.value = route.params.activeTab
+    // 使用 nextTick 确保在 DOM 更新后调用方法
+    nextTick(() => {
+      if (activeTab.value === 'thirdUser') {
+        thirdUserRef.value.getCurrentUserThirdRelation()
+      }
+    })
+  }
+})
+
+getUser()
 </script>

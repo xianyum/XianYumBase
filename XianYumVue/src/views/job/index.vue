@@ -53,28 +53,28 @@
       <el-table-column label="JobHandler" width="400" align="center" prop="jobHandler" />
       <el-table-column label="cron执行表达式" align="center" prop="cronExpression" :show-overflow-tooltip="true" />
       <el-table-column label="状态" align="center">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-switch
-            v-model="scope.row.status"
+            v-model="row.status"
             active-value="0"
             inactive-value="1"
-            @change="handleStatusChange(scope.row)"
+            @change="handleStatusChange(row)"
           ></el-switch>
         </template>
       </el-table-column>
       <el-table-column label="创建日期" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['job:mange:update']"
           >修改</el-button>
           <el-button
@@ -82,10 +82,10 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['job:mange:delete']"
           >删除</el-button>
-          <el-dropdown size="small" style="margin-left: 12px; vertical-align: middle" @command="(command) => handleCommand(command, scope.row)">
+          <el-dropdown size="small" style="margin-left: 12px; vertical-align: middle" @command="(command) => handleCommand(command, row)">
             <el-button size="small" type="primary" link :icon="DArrowRight">更多</el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -295,250 +295,257 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } from "@/api/job/job";
 import Crontab from '@/components/Crontab'
-import { getMessageTypeList } from '@/api/message/messageTypeConfig'
+import { getMessageTypeList as fetchMessageTypeList } from '@/api/message/messageTypeConfig'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, DArrowRight, CaretRight, View, Operation, QuestionFilled, Timer } from '@element-plus/icons-vue'
 
-export default {
-  components: { Crontab, QuestionFilled, Timer },
-  name: "Job",
-  data() {
-    return {
-      Plus,
-      Edit,
-      Delete,
-      DArrowRight,
-      CaretRight,
-      View,
-      Operation,
-      messageTypeList: [],
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 定时任务表格数据
-      jobList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 是否显示详细弹出层
-      openView: false,
-      // 是否显示Cron表达式弹出层
-      openCron: false,
-      // 传入的表达式
-      expression: "",
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        jobName: undefined,
-        jobHandler: undefined
-      },
-      // 表单参数
-      form: {},
-      // 表单校验
-      rules: {
-        jobName: [
-          { required: true, message: "任务名称不能为空", trigger: "blur" }
-        ],
-        jobHandler: [
-          { required: true, message: "JobHandler不能为空", trigger: "blur" }
-        ],
-        cronExpression: [
-          { required: true, message: "cron执行表达式不能为空", trigger: "blur" }
-        ]
-      }
-    };
-  },
-  created() {
-    this.getList();
-    this.getMessageTypeList();
-  },
-  computed: {
-    // 查询字段配置
-    queryFields() {
-      return [
-        { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称' },
-        { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler' }
-      ]
-    }
-  },
-  methods: {
-    getMessageTypeList(){
-      getMessageTypeList().then(response => {
-        this.messageTypeList = response.data
-      });
-    },
-    /** 查询定时任务列表 */
-    getList() {
-      this.loading = true;
-      listJob(this.queryParams).then(response => {
-        this.jobList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        messageCode: undefined,
-        remark: '',
-        jobParams: '',
-        jobId: undefined,
-        jobName: undefined,
-        jobHandler: undefined,
-        invokeTarget: undefined,
-        cronExpression: undefined,
-        misfirePolicy: '0',
-        concurrent: 1,
-        status: '0'
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.jobId);
-      this.single = selection.length != 1;
-      this.multiple = !selection.length;
-    },
-    // 更多操作触发
-    handleCommand(command, row) {
-      switch (command) {
-        case "handleRun":
-          this.handleRun(row);
-          break;
-        case "handleView":
-          this.handleView(row);
-          break;
-        case "handleJobLog":
-          this.handleJobLog(row);
-          break;
-        default:
-          break;
-      }
-    },
-    // 任务状态修改
-    handleStatusChange(row) {
-      let text = row.status === "0" ? "启用" : "停用";
-      this.$modal.confirm('确认要"' + text + '""' + row.jobName + '"任务吗？').then(function() {
-        return changeJobStatus(row);
-      }).then(() => {
-        this.$modal.msgSuccess(text + "成功");
-      }).catch(function() {
-        row.status = row.status === "0" ? "1" : "0";
-      });
-    },
-    /* 立即执行一次 */
-    handleRun(row) {
-      this.$modal.confirm('确认要立即执行一次"' + row.jobName + '"任务吗？').then(function() {
-        return runJob(row.jobId);
-      }).then(() => {
-        this.$modal.msgSuccess("执行成功");
-      }).catch(() => {});
-    },
-    /** 任务详细信息 */
-    handleView(row) {
-      getJob(row.jobId).then(response => {
-        this.form = response.data;
-        this.openView = true;
-      });
-    },
-    /** 点击行打开任务详细（忽略按钮、勾选、开关等操作元素） */
-    handleRowClick(row, column, event) {
-      if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
-        return;
-      }
-      this.handleView(row);
-    },
-    /** cron表达式按钮操作 */
-    handleShowCron() {
-      this.expression = this.form.cronExpression;
-      this.openCron = true;
-    },
-    /** 确定后回传值 */
-    crontabFill(value) {
-      this.form.cronExpression = value;
-    },
-    /** 任务日志列表查询 */
-    handleJobLog(row) {
-      this.$router.push({
-        name: "Log",
-        params: { jobHandler: row.jobHandler }
-      });
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加调度任务";
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const jobId = row.jobId || this.ids;
-      getJob(jobId).then(response => {
-        this.form = response.data;
-        this.open = true;
-        this.title = "修改调度任务";
-      });
-    },
-    /** 提交按钮 */
-    submitForm: function() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.jobId != undefined) {
-            updateJob(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addJob(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const jobIds = row.jobId?[row.jobId]:this.ids;
-      this.$modal.confirm('请谨慎做删除操作，确定要删除定时任务数据吗?').then(function() {
-        return delJob(jobIds);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    }
+defineOptions({ name: "Job" })
+
+const router = useRouter()
+const formRef = useTemplateRef('form')
+
+const messageTypeList = ref([])
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 定时任务表格数据
+const jobList = ref([])
+// 弹出层标题
+const title = ref("")
+// 是否显示弹出层
+const open = ref(false)
+// 是否显示详细弹出层
+const openView = ref(false)
+// 是否显示Cron表达式弹出层
+const openCron = ref(false)
+// 传入的表达式
+const expression = ref("")
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  jobName: undefined,
+  jobHandler: undefined
+})
+// 表单参数
+const form = ref({})
+// 表单校验
+const rules = {
+  jobName: [
+    { required: true, message: "任务名称不能为空", trigger: "blur" }
+  ],
+  jobHandler: [
+    { required: true, message: "JobHandler不能为空", trigger: "blur" }
+  ],
+  cronExpression: [
+    { required: true, message: "cron执行表达式不能为空", trigger: "blur" }
+  ]
+}
+
+// 查询字段配置
+const queryFields = computed(() => [
+  { prop: 'jobName', label: '任务名称', placeholder: '请输入任务名称' },
+  { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler' }
+])
+
+function getMessageTypeList(){
+  fetchMessageTypeList().then(response => {
+    messageTypeList.value = response.data
+  });
+}
+
+/** 查询定时任务列表 */
+function getList() {
+  loading.value = true;
+  listJob(queryParams.value).then(response => {
+    jobList.value = response.data;
+    total.value = response.total;
+    loading.value = false;
+  });
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false;
+  reset();
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    messageCode: undefined,
+    remark: '',
+    jobParams: '',
+    jobId: undefined,
+    jobName: undefined,
+    jobHandler: undefined,
+    invokeTarget: undefined,
+    cronExpression: undefined,
+    misfirePolicy: '0',
+    concurrent: 1,
+    status: '0'
+  };
+  formRef.value?.resetFields();
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1;
+  getList();
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery();
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.jobId);
+  single.value = selection.length != 1;
+  multiple.value = !selection.length;
+}
+
+// 更多操作触发
+function handleCommand(command, row) {
+  switch (command) {
+    case "handleRun":
+      handleRun(row);
+      break;
+    case "handleView":
+      handleView(row);
+      break;
+    case "handleJobLog":
+      handleJobLog(row);
+      break;
+    default:
+      break;
   }
-};
+}
+
+// 任务状态修改
+function handleStatusChange(row) {
+  let text = row.status === "0" ? "启用" : "停用";
+  modal.confirm('确认要"' + text + '""' + row.jobName + '"任务吗？').then(function() {
+    return changeJobStatus(row);
+  }).then(() => {
+    modal.msgSuccess(text + "成功");
+  }).catch(function() {
+    row.status = row.status === "0" ? "1" : "0";
+  });
+}
+
+/* 立即执行一次 */
+function handleRun(row) {
+  modal.confirm('确认要立即执行一次"' + row.jobName + '"任务吗？').then(function() {
+    return runJob(row.jobId);
+  }).then(() => {
+    modal.msgSuccess("执行成功");
+  }).catch(() => {});
+}
+
+/** 任务详细信息 */
+function handleView(row) {
+  getJob(row.jobId).then(response => {
+    form.value = response.data;
+    openView.value = true;
+  });
+}
+
+/** 点击行打开任务详细（忽略按钮、勾选、开关等操作元素） */
+function handleRowClick(row, column, event) {
+  if (event?.target?.closest?.('.el-button, .el-checkbox, .el-switch, .el-dropdown, .el-input, .el-select, a')) {
+    return;
+  }
+  handleView(row);
+}
+
+/** cron表达式按钮操作 */
+function handleShowCron() {
+  expression.value = form.value.cronExpression;
+  openCron.value = true;
+}
+
+/** 确定后回传值 */
+function crontabFill(value) {
+  form.value.cronExpression = value;
+}
+
+/** 任务日志列表查询 */
+function handleJobLog(row) {
+  router.push({
+    name: "Log",
+    params: { jobHandler: row.jobHandler }
+  });
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset();
+  open.value = true;
+  title.value = "添加调度任务";
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset();
+  const jobId = row.jobId || ids.value;
+  getJob(jobId).then(response => {
+    form.value = response.data;
+    open.value = true;
+    title.value = "修改调度任务";
+  });
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.jobId != undefined) {
+        updateJob(form.value).then(response => {
+          modal.msgSuccess("修改成功");
+          open.value = false;
+          getList();
+        });
+      } else {
+        addJob(form.value).then(response => {
+          modal.msgSuccess("新增成功");
+          open.value = false;
+          getList();
+        });
+      }
+    }
+  });
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const jobIds = row.jobId?[row.jobId]:ids.value;
+  modal.confirm('请谨慎做删除操作，确定要删除定时任务数据吗?').then(function() {
+    return delJob(jobIds);
+  }).then(() => {
+    getList();
+    modal.msgSuccess("删除成功");
+  }).catch(() => {});
+}
+
+getList();
+getMessageTypeList();
 </script>
 
 <style scoped>

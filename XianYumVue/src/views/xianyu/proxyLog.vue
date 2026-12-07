@@ -33,14 +33,14 @@
       <el-table-column label="主机ip" align="center" prop="hostIp" width="130"/>
       <el-table-column label="操作系统" align="center" prop="osName" width="145"/>
       <el-table-column label="当前版本" align="center" prop="clientVersion" width="80">
-        <template v-slot="scope">
-          <span v-if="scope.row.clientVersion">V {{ scope.row.clientVersion }}</span>
+        <template #default="{ row }">
+          <span v-if="row.clientVersion">V {{ row.clientVersion }}</span>
         </template>
       </el-table-column>
       <el-table-column label="内存信息" align="center" prop="memoryInfo" :show-overflow-tooltip="true" :formatter='formatMemoryInfo'/>
       <el-table-column label="cpu" align="center" prop="cpuUseAge" width="80">
-        <template v-slot="scope">
-          <span v-if="scope.row.cpuUseAge">{{ scope.row.cpuUseAge }}%</span>
+        <template #default="{ row }">
+          <span v-if="row.cpuUseAge">{{ row.cpuUseAge }}%</span>
         </template>
       </el-table-column>
       <el-table-column label="运行路径" align="center" prop="userDir" :show-overflow-tooltip="true"/>
@@ -50,18 +50,18 @@
       <el-table-column label="使用时长" align="center" prop="onlineTime" :show-overflow-tooltip="true"/>
       <el-table-column label="cpu信息" align="center" prop="cpuModel" :show-overflow-tooltip="true"/>
       <el-table-column label="登录时间" align="center" prop="createTime" width="150">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['xianyu:proxy-log:delete']"
           >删除</el-button>
         </template>
@@ -78,125 +78,86 @@
   </div>
 </template>
 
-<script>
-import { getProxyLogList, delProxyLog } from "@/api/xianyu/proxyLog";
+<script setup>
+import { computed, ref } from 'vue'
+import { getProxyLogList, delProxyLog } from '@/api/xianyu/proxyLog'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
 import { Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: "Details",
-  data() {
-    return {
-      Delete,
-      proxyList: [],
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 客户端配置详细表格数据
-      detailsList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        proxyId: null
-      },
-      // 表单参数
-      form: {}
-    };
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'proxyId', label: '客户端ID', placeholder: '请输入客户端ID' }
-      ]
-    }
-  },
-  created() {
-    this.getList();
-  },
-  methods: {
-    /** 查询客户端配置详细列表 */
-    getList() {
-      this.loading = true;
-      getProxyLogList(this.queryParams).then(response => {
-        this.detailsList = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: null,
-        proxyId: null,
-        inetPort: null,
-        lan: null,
-        name: null
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.queryParams.proxyId = undefined
-      this.handleQuery();
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!==1
-      this.multiple = !selection.length
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加代理配置";
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-    },
-    /** 提交按钮 */
-    submitForm() {
-    },
-    formatMemoryInfo(row){
-      if(!row.memoryInfo || row.memoryInfo === 'null'){
-        return null;
-      }
-      let info = row.memoryInfo.replace("Available: ","")
-      return info;
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id ? [row.id] : this.ids;
-      this.$modal.confirm('删除审计数据会影响统计数据，请谨慎操作！！！').then(function() {
-        return delProxyLog(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    }
+defineOptions({ name: 'Details' })
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 客户端配置详细表格数据
+const detailsList = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  proxyId: null
+})
+const queryFields = computed(() => [
+  { prop: 'proxyId', label: '客户端ID', placeholder: '请输入客户端ID' }
+])
+
+/** 查询客户端配置详细列表 */
+function getList() {
+  loading.value = true
+  getProxyLogList(queryParams.value).then(response => {
+    detailsList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  queryParams.value.proxyId = undefined
+  handleQuery()
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length!==1
+  multiple.value = !selection.length
+}
+
+function formatMemoryInfo(row) {
+  if (!row.memoryInfo || row.memoryInfo === 'null') {
+    return null
   }
-};
+  const info = row.memoryInfo.replace('Available: ', '')
+  return info
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const deleteIds = row.id ? [row.id] : ids.value
+  modal.confirm('删除审计数据会影响统计数据，请谨慎操作！！！').then(function() {
+    return delProxyLog(deleteIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+getList()
 </script>

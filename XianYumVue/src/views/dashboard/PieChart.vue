@@ -19,125 +19,119 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import * as echarts from 'echarts'
-import resize from './mixins/resize'
+import useChartResize from './composables/useChartResize'
 
-export default {
-  mixins: [resize],
-  props: {
-    data: {
-      type: Array,
-      default: () => []
-    },
-    height: {
-      type: String,
-      default: '200px'
-    }
+const props = defineProps({
+  data: {
+    type: Array,
+    default: () => []
   },
-  data() {
-    return {
-      chart: null,
-      colors: ['#1890ff', '#13c2c2', '#52c41a', '#faad14', '#fa8c16', '#722ed1', '#eb2f96', '#2f54eb']
-    }
-  },
-  computed: {
-    list() {
-      return [...this.data].sort((a, b) => b.value - a.value)
-    },
-    total() {
-      return this.list.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
-    }
-  },
-  watch: {
-    data: {
-      deep: true,
-      handler() {
-        this.setOptions()
-      }
-    }
-  },
-  mounted() {
-    this.$nextTick(() => {
-      this.initChart()
-    })
-  },
-  beforeUnmount() {
-    if (!this.chart) {
-      return
-    }
-    this.chart.dispose()
-    this.chart = null
-  },
-  methods: {
-    colorOf(index) {
-      return this.colors[index % this.colors.length]
-    },
-    formatNumber(value) {
-      return (Number(value) || 0).toLocaleString()
-    },
-    percent(value) {
-      if (!this.total) {
-        return '0.0'
-      }
-      return ((Number(value) / this.total) * 100).toFixed(1)
-    },
-    initChart() {
-      this.chart = echarts.init(this.$refs.canvas)
-      this.setOptions()
-    },
-    setOptions() {
-      if (!this.chart) {
-        return
-      }
-      this.chart.setOption({
-        tooltip: {
-          trigger: 'item',
-          backgroundColor: 'rgba(255, 255, 255, 0.96)',
-          borderColor: '#e6ebf2',
-          borderWidth: 1,
-          padding: [8, 12],
-          textStyle: {
-            color: '#1f2329',
-            fontSize: 12
-          },
-          extraCssText: 'box-shadow: 0 4px 16px rgba(16, 24, 40, 0.08); border-radius: 6px;',
-          formatter: '{b}：{c} ({d}%)'
-        },
-        series: [
-          {
-            type: 'pie',
-            radius: ['62%', '82%'],
-            center: ['50%', '50%'],
-            avoidLabelOverlap: true,
-            label: {
-              show: false
-            },
-            labelLine: {
-              show: false
-            },
-            itemStyle: {
-              borderColor: '#fff',
-              borderWidth: 2,
-              borderRadius: 4
-            },
-            emphasis: {
-              scaleSize: 4
-            },
-            data: this.list.map((item, index) => ({
-              name: item.name,
-              value: item.value,
-              itemStyle: {
-                color: this.colorOf(index)
-              }
-            })),
-            animationDuration: 800,
-            animationEasing: 'cubicOut'
-          }
-        ]
-      })
-    }
+  height: {
+    type: String,
+    default: '200px'
   }
+})
+
+const canvas = useTemplateRef('canvas')
+const chart = shallowRef(null)
+const colors = ref(['#1890ff', '#13c2c2', '#52c41a', '#faad14', '#fa8c16', '#722ed1', '#eb2f96', '#2f54eb'])
+
+useChartResize(() => chart.value)
+
+const list = computed(() => [...props.data].sort((a, b) => b.value - a.value))
+const total = computed(() => list.value.reduce((sum, item) => sum + (Number(item.value) || 0), 0))
+
+watch(() => props.data, () => {
+  setOptions()
+}, { deep: true })
+
+onMounted(() => {
+  nextTick(() => {
+    initChart()
+  })
+})
+
+onBeforeUnmount(() => {
+  if (!chart.value) {
+    return
+  }
+  chart.value.dispose()
+  chart.value = null
+})
+
+function colorOf(index) {
+  return colors.value[index % colors.value.length]
+}
+
+function formatNumber(value) {
+  return (Number(value) || 0).toLocaleString()
+}
+
+function percent(value) {
+  if (!total.value) {
+    return '0.0'
+  }
+  return ((Number(value) / total.value) * 100).toFixed(1)
+}
+
+function initChart() {
+  chart.value = echarts.init(canvas.value)
+  setOptions()
+}
+
+function setOptions() {
+  if (!chart.value) {
+    return
+  }
+  chart.value.setOption({
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(255, 255, 255, 0.96)',
+      borderColor: '#e6ebf2',
+      borderWidth: 1,
+      padding: [8, 12],
+      textStyle: {
+        color: '#1f2329',
+        fontSize: 12
+      },
+      extraCssText: 'box-shadow: 0 4px 16px rgba(16, 24, 40, 0.08); border-radius: 6px;',
+      formatter: '{b}：{c} ({d}%)'
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ['62%', '82%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: true,
+        label: {
+          show: false
+        },
+        labelLine: {
+          show: false
+        },
+        itemStyle: {
+          borderColor: '#fff',
+          borderWidth: 2,
+          borderRadius: 4
+        },
+        emphasis: {
+          scaleSize: 4
+        },
+        data: list.value.map((item, index) => ({
+          name: item.name,
+          value: item.value,
+          itemStyle: {
+            color: colorOf(index)
+          }
+        })),
+        animationDuration: 800,
+        animationEasing: 'cubicOut'
+      }
+    ]
+  })
 }
 </script>
 

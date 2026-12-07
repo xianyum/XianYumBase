@@ -25,7 +25,8 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
 import { CountTo } from 'vue3-count-to'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { getMqttFishTotalCount } from '@/api/mqtt/mqttFish'
@@ -33,85 +34,80 @@ import { getMessageLogCount } from '@/api/message/monitor'
 import { getJobLogCount } from '@/api/job/jobLog'
 import { getOperLogCount } from '@/api/monitor/operlog'
 
-export default {
-  name: 'PanelGroup',
-  components: {
-    CountTo,
-    ArrowRight
+defineOptions({ name: 'PanelGroup' })
+
+const emit = defineEmits(['handleSetLineChartData'])
+
+const stats = ref({
+  operLogCount: 0,
+  messageLogCount: 0,
+  jobLogCount: 0,
+  iotReportCount: 0
+})
+
+const panels = ref([
+  {
+    key: 'operLog',
+    valueKey: 'operLogCount',
+    label: '接口访问量',
+    icon: 'api',
+    color: '#1890ff',
+    background: 'rgba(24, 144, 255, 0.1)'
   },
-  data() {
-    return {
-      stats: {
-        operLogCount: 0,
-        messageLogCount: 0,
-        jobLogCount: 0,
-        iotReportCount: 0
-      },
-      panels: [
-        {
-          key: 'operLog',
-          valueKey: 'operLogCount',
-          label: '接口访问量',
-          icon: 'api',
-          color: '#1890ff',
-          background: 'rgba(24, 144, 255, 0.1)'
-        },
-        {
-          key: 'messages',
-          valueKey: 'messageLogCount',
-          label: '消息发送量',
-          icon: 'message',
-          color: '#13c2c2',
-          background: 'rgba(19, 194, 194, 0.1)'
-        },
-        {
-          key: 'job',
-          valueKey: 'jobLogCount',
-          label: '任务调度量',
-          icon: 'job-home-index',
-          color: '#722ed1',
-          background: 'rgba(114, 46, 209, 0.08)'
-        },
-        {
-          key: 'iot',
-          valueKey: 'iotReportCount',
-          label: 'IOT上报量',
-          icon: 'chart',
-          color: '#fa8c16',
-          background: 'rgba(250, 140, 22, 0.1)',
-          clickable: false
-        }
-      ]
-    }
+  {
+    key: 'messages',
+    valueKey: 'messageLogCount',
+    label: '消息发送量',
+    icon: 'message',
+    color: '#13c2c2',
+    background: 'rgba(19, 194, 194, 0.1)'
   },
-  created() {
-    this.refresh()
+  {
+    key: 'job',
+    valueKey: 'jobLogCount',
+    label: '任务调度量',
+    icon: 'job-home-index',
+    color: '#722ed1',
+    background: 'rgba(114, 46, 209, 0.08)'
   },
-  methods: {
-    refresh() {
-      return Promise.allSettled([
-        getMqttFishTotalCount().then(res => {
-          this.stats.iotReportCount = Number(res.data) || 0
-        }),
-        getOperLogCount().then(res => {
-          this.stats.operLogCount = Number(res.data) || 0
-        }),
-        getMessageLogCount().then(res => {
-          this.stats.messageLogCount = Number(res.data) || 0
-        }),
-        getJobLogCount().then(res => {
-          this.stats.jobLogCount = Number(res.data) || 0
-        })
-      ])
-    },
-    handleClick(item) {
-      if (item.clickable === false) {
-        return
-      }
-      this.$emit('handleSetLineChartData', item.key)
-    }
+  {
+    key: 'iot',
+    valueKey: 'iotReportCount',
+    label: 'IOT上报量',
+    icon: 'chart',
+    color: '#fa8c16',
+    background: 'rgba(250, 140, 22, 0.1)',
+    clickable: false
   }
+])
+
+refresh()
+
+function refresh() {
+  return Promise.allSettled([
+    getMqttFishTotalCount().then(res => {
+      stats.value.iotReportCount = Number(res.data) || 0
+    }),
+    getOperLogCount().then(res => {
+      stats.value.operLogCount = Number(res.data) || 0
+    }),
+    getMessageLogCount().then(res => {
+      stats.value.messageLogCount = Number(res.data) || 0
+    }),
+    getJobLogCount().then(res => {
+      stats.value.jobLogCount = Number(res.data) || 0
+    })
+  ])
 }
+
+function handleClick(item) {
+  if (item.clickable === false) {
+    return
+  }
+  emit('handleSetLineChartData', item.key)
+}
+
+defineExpose({ refresh })
 </script>
 
 <style lang="scss" scoped>

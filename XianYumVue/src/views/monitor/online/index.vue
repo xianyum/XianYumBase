@@ -30,26 +30,26 @@
       <el-table-column label="登录ip" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
       <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true" />
       <el-table-column label="登录来源" align="center" prop="loginType" >
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.sys_user_login_type" :value="scope.row.loginType"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.sys_user_login_type" :value="row.loginType"/>
         </template>
       </el-table-column>
       <el-table-column label="浏览器" align="center" prop="browser" />
       <el-table-column label="操作系统" align="center" prop="os" />
       <el-table-column label="剩余时间" align="center" prop="expireStr" />
       <el-table-column label="登录时间" align="center" prop="loginTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.loginTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.loginTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Delete"
-            @click="handleForceLogout(scope.row)"
+            @click="handleForceLogout(row)"
             v-hasPermi="['monitor:online:exit']"
           >强退</el-button>
         </template>
@@ -60,79 +60,75 @@
   </div>
 </template>
 
-<script>
-import { list, forceLogout } from "@/api/monitor/online";
-import { Delete } from '@element-plus/icons-vue';
+<script setup>
+import { computed, ref } from 'vue'
+import { list as listOnline, forceLogout } from '@/api/monitor/online'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import { parseTime } from '@/utils/ruoyi'
+import { Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: "Online",
-  dicts: ['sys_user_login_type'],
-  data() {
-    return {
-      Delete,
-      // 非多个禁用
-      multiple: true,
-      // 选中数组
-      tokenList: [],
-      // 遮罩层
-      loading: true,
-      // 总条数
-      total: 0,
-      // 表格数据
-      list: [],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        username: undefined
-      }
-    };
-  },
-  created() {
-    this.getList();
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'username', label: '账号', placeholder: '请输入账号' }
-      ]
-    }
-  },
-  methods: {
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.tokenList = selection.map(item => item.token)
-      this.multiple = !selection.length
-    },
-    /** 查询登录日志列表 */
-    getList() {
-      this.loading = true;
-      list(this.queryParams).then(response => {
-        this.list = response.data;
-        this.total = response.total;
-        this.loading = false;
-      });
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.handleQuery();
-    },
-    /** 强退按钮操作 */
-    handleForceLogout(row) {
-      let tokenLists = row.token? [row.token]: this.tokenList;
-      this.$modal.confirm('确定要进行踢出操作吗?"').then(function() {
-        return forceLogout(tokenLists);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("强退成功");
-      }).catch(() => {});
-    }
-  }
-};
+defineOptions({ name: 'Online' })
+
+const dict = useDict('sys_user_login_type')
+
+// 非多个禁用
+const multiple = ref(true)
+// 选中数组
+const tokenList = ref([])
+// 遮罩层
+const loading = ref(true)
+// 总条数
+const total = ref(0)
+// 表格数据
+const list = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  username: undefined
+})
+
+const queryFields = computed(() => [
+  { prop: 'username', label: '账号', placeholder: '请输入账号' }
+])
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  tokenList.value = selection.map(item => item.token)
+  multiple.value = !selection.length
+}
+
+/** 查询登录日志列表 */
+function getList() {
+  loading.value = true
+  listOnline(queryParams.value).then(response => {
+    list.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  handleQuery()
+}
+
+/** 强退按钮操作 */
+function handleForceLogout(row) {
+  let tokenLists = row.token ? [row.token] : tokenList.value
+  modal.confirm('确定要进行踢出操作吗?"').then(function() {
+    return forceLogout(tokenLists)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('强退成功')
+  }).catch(() => {})
+}
+
+getList()
 </script>
-

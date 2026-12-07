@@ -4,20 +4,6 @@
   </div>
 </template>
 
-<script>
-
-
-export default {
-  name: "XianYu_Release",
-
-  data() {
-    return {
-
-    };
-  },
-  created() {
-  },
-  methods: {
-  }
-};
+<script setup>
+defineOptions({ name: 'XianYu_Release' })
 </script>

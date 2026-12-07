@@ -52,23 +52,23 @@
       <el-table-column label="系统常量值" align="center" prop="constantValue" :show-overflow-tooltip="true" />
       <el-table-column label="系统常量描述" align="center" prop="constantDescribe" :show-overflow-tooltip="true" />
       <el-table-column label="可见性" align="center" prop="constantVisible">
-        <template v-slot="scope">
-          <dict-tag :options="dict.type.sys_constant_visable" :value="scope.row.constantVisible"/>
+        <template #default="{ row }">
+          <dict-tag :options="dict.type.sys_constant_visable" :value="row.constantVisible"/>
         </template>
       </el-table-column>
       <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.createTime) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-        <template v-slot="scope">
+        <template #default="{ row }">
           <el-button
             size="small"
             type="primary"
             link
             :icon="Search"
-            @click="getValueByKey(scope.row.constantKey)"
+            @click="getValueByKey(row.constantKey)"
             v-hasPermi="['system:config:cache']"
           >查看缓存</el-button>
           <el-button
@@ -76,7 +76,7 @@
             type="primary"
             link
             :icon="Edit"
-            @click="handleUpdate(scope.row)"
+            @click="handleUpdate(row)"
             v-hasPermi="['system:config:update']"
           >修改</el-button>
           <el-button
@@ -84,7 +84,7 @@
             type="primary"
             link
             :icon="Delete"
-            @click="handleDelete(scope.row)"
+            @click="handleDelete(row)"
             v-hasPermi="['system:config:save']"
           >删除</el-button>
         </template>
@@ -164,7 +164,8 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, useTemplateRef } from 'vue'
 import {
   listConfig,
   getConfig,
@@ -175,200 +176,202 @@ import {
   getConfigByCache,
   deleteConfigByCache
 } from '@/api/system/config'
-import { JsonViewer } from 'vue3-json-viewer';
-import 'vue3-json-viewer/dist/vue3-json-viewer.css';
+import { JsonViewer } from 'vue3-json-viewer'
+import 'vue3-json-viewer/dist/vue3-json-viewer.css'
+import useDict from '@/utils/dict/useDict'
+import modal from '@/plugins/modal'
+import { parseTime, addDateRange } from '@/utils/ruoyi'
 import { Search, Refresh, Plus, Edit, Delete } from '@element-plus/icons-vue'
 
-export default {
-  name: "Config",
-  dicts: ['sys_constant_visable'],
-  data() {
-    return {
-      Search,
-      Refresh,
-      Plus,
-      Edit,
-      Delete,
-      redisData: {},
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非单个禁用
-      single: true,
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      redisVisible: false,
-      // 总条数
-      total: 0,
-      // 参数表格数据
-      configList: [],
-      // 弹出层标题
-      title: "",
-      // 是否显示弹出层
-      open: false,
-      // 日期范围
-      dateRange: [],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        constantKey: undefined,
-        constantDescribe: undefined
-      },
-      // 表单参数
-      form: {
-        constantVisible: "0"
-      },
-      // 表单校验
-      rules: {
-        configName: [
-          { required: true, message: "参数名称不能为空", trigger: "blur" }
-        ],
-        configKey: [
-          { required: true, message: "参数键名不能为空", trigger: "blur" }
-        ],
-        configValue: [
-          { required: true, message: "参数键值不能为空", trigger: "blur" }
-        ]
-      }
-    };
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'constantKey', label: '系统常量键', placeholder: '请输入系统常量键', width: 200 },
-        { prop: 'constantDescribe', label: '系统常量描述', placeholder: '请输入系统常量描述', width: 200 }
-      ]
+defineOptions({ name: 'Config' })
+
+const dict = useDict('sys_constant_visable')
+const formRef = useTemplateRef('form')
+
+const redisData = ref({})
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+const redisVisible = ref(false)
+// 总条数
+const total = ref(0)
+// 参数表格数据
+const configList = ref([])
+// 弹出层标题
+const title = ref('')
+// 是否显示弹出层
+const open = ref(false)
+// 日期范围
+const dateRange = ref([])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  constantKey: undefined,
+  constantDescribe: undefined
+})
+// 表单参数
+const form = ref({
+  constantVisible: '0'
+})
+// 表单校验
+const rules = {
+  configName: [
+    { required: true, message: '参数名称不能为空', trigger: 'blur' }
+  ],
+  configKey: [
+    { required: true, message: '参数键名不能为空', trigger: 'blur' }
+  ],
+  configValue: [
+    { required: true, message: '参数键值不能为空', trigger: 'blur' }
+  ]
+}
+
+const queryFields = computed(() => [
+  { prop: 'constantKey', label: '系统常量键', placeholder: '请输入系统常量键', width: 200 },
+  { prop: 'constantDescribe', label: '系统常量描述', placeholder: '请输入系统常量描述', width: 200 }
+])
+
+function dataFormRedisByKey(key) {
+  deleteConfigByCache({ 'key': key }).then(res => {
+    modal.msgSuccess('删除缓存成功')
+    cancelRedisForm()
+  })
+}
+
+function getValueByKey(key) {
+  getConfigByCache({ 'key': key }).then(res => {
+    if (!res.data) {
+      modal.msgWarning('暂时没有缓存数据')
+    } else {
+      showRedisData(res.data)
     }
-  },
-  components: { JsonViewer },
-  created() {
-    this.getList();
-  },
-  methods: {
-    dataFormRedisByKey(key){
-      deleteConfigByCache({"key":key}).then(res=>{
-        this.$modal.msgSuccess("删除缓存成功");
-        this.cancelRedisForm();
-      })
-    },
-    getValueByKey(key){
-      getConfigByCache({"key":key}).then(res=>{
-        if(!res.data){
-          this.$modal.msgWarning('暂时没有缓存数据')
-        }else{
-          this.showRedisData(res.data)
-        }
-      })
-    },
-    cancelRedisForm() {
-      this.redisData = {}
-      this.redisVisible = false
-    },
-    showRedisData(data) {
-      this.redisVisible = true
-      this.redisData = data
-    },
-    /** 查询参数列表 */
-    getList() {
-      this.loading = true;
-      listConfig(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-          this.configList = response.data
-          this.total = response.total
-          this.loading = false;
-        }
-      );
-    },
-    // 取消按钮
-    cancel() {
-      this.open = false;
-      this.reset();
-    },
-    // 表单重置
-    reset() {
-      this.form = {
-        id: undefined,
-        constantKey: undefined,
-        constantValue: undefined,
-        constantDescribe: undefined,
-        constantVisible: "0"
-      };
-      this.resetForm("form");
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.dateRange = [];
-      this.handleQuery();
-    },
-    /** 新增按钮操作 */
-    handleAdd() {
-      this.reset();
-      this.open = true;
-      this.title = "添加系统常量";
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length!=1
-      this.multiple = !selection.length
-    },
-    /** 修改按钮操作 */
-    handleUpdate(row) {
-      this.reset();
-      const configId = row.id || this.ids
-      getConfig(configId).then(response => {
-        this.form = response.data;
-        this.form.constantVisible = this.form.constantVisible.toString()
-        this.open = true;
-        this.title = "修改系统常量";
-      });
-    },
-    /** 提交按钮 */
-    submitForm: function() {
-      this.$refs["form"].validate(valid => {
-        if (valid) {
-          if (this.form.id != undefined) {
-            updateConfig(this.form).then(response => {
-              this.$modal.msgSuccess("修改成功");
-              this.open = false;
-              this.getList();
-            });
-          } else {
-            addConfig(this.form).then(response => {
-              this.$modal.msgSuccess("新增成功");
-              this.open = false;
-              this.getList();
-            });
-          }
-        }
-      });
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const configIds = row.constantKey;
-      this.$modal.confirm('是否确认删除系统常量键为"' + row.constantKey + '"的数据项？').then(function() {
-          return delConfig(configIds);
-        }).then(() => {
-          this.getList();
-          this.$modal.msgSuccess("删除成功");
-        }).catch(() => {});
-    },
-    /** 刷新缓存按钮操作 */
-    handleRefreshCache() {
-      refreshCache().then(() => {
-        this.$modal.msgSuccess("刷新成功");
-      });
-    }
+  })
+}
+
+function cancelRedisForm() {
+  redisData.value = {}
+  redisVisible.value = false
+}
+
+function showRedisData(data) {
+  redisVisible.value = true
+  redisData.value = data
+}
+
+/** 查询参数列表 */
+function getList() {
+  loading.value = true
+  listConfig(addDateRange(queryParams.value, dateRange.value)).then(response => {
+    configList.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+// 取消按钮
+function cancel() {
+  open.value = false
+  reset()
+}
+
+// 表单重置
+function reset() {
+  form.value = {
+    id: undefined,
+    constantKey: undefined,
+    constantValue: undefined,
+    constantDescribe: undefined,
+    constantVisible: '0'
   }
-};
+  formRef.value?.resetFields()
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  dateRange.value = []
+  handleQuery()
+}
+
+/** 新增按钮操作 */
+function handleAdd() {
+  reset()
+  open.value = true
+  title.value = '添加系统常量'
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length != 1
+  multiple.value = !selection.length
+}
+
+/** 修改按钮操作 */
+function handleUpdate(row) {
+  reset()
+  const configId = row.id || ids.value
+  getConfig(configId).then(response => {
+    form.value = response.data
+    form.value.constantVisible = form.value.constantVisible.toString()
+    open.value = true
+    title.value = '修改系统常量'
+  })
+}
+
+/** 提交按钮 */
+function submitForm() {
+  formRef.value.validate(valid => {
+    if (valid) {
+      if (form.value.id != undefined) {
+        updateConfig(form.value).then(response => {
+          modal.msgSuccess('修改成功')
+          open.value = false
+          getList()
+        })
+      } else {
+        addConfig(form.value).then(response => {
+          modal.msgSuccess('新增成功')
+          open.value = false
+          getList()
+        })
+      }
+    }
+  })
+}
+
+/** 删除按钮操作 */
+function handleDelete(row) {
+  const configIds = row.constantKey
+  modal.confirm('是否确认删除系统常量键为"' + row.constantKey + '"的数据项？').then(function() {
+    return delConfig(configIds)
+  }).then(() => {
+    getList()
+    modal.msgSuccess('删除成功')
+  }).catch(() => {})
+}
+
+/** 刷新缓存按钮操作 */
+function handleRefreshCache() {
+  refreshCache().then(() => {
+    modal.msgSuccess('刷新成功')
+  })
+}
+
+getList()
 </script>
 
 <style scoped>

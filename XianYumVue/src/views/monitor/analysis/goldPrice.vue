@@ -45,8 +45,8 @@
       <el-table-column label="昨收价" align="center" prop="yesPrice"/>
       <el-table-column label="总成交量" align="center" prop="totalVol"/>
       <el-table-column label="统计日期" align="center" prop="time">
-        <template v-slot="scope">
-          <span>{{ parseTime(scope.row.time) }}</span>
+        <template #default="{ row }">
+          <span>{{ parseTime(row.time) }}</span>
         </template>
       </el-table-column>
     </el-table>
@@ -61,80 +61,78 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { getGoldPricePage } from '@/api/monitor/goldPrice'
+import { parseTime, addDateRange } from '@/utils/ruoyi'
 import { Share } from '@element-plus/icons-vue'
 
-export default {
-  name: "GoldPrice",
-  data() {
-    return {
-      Share,
-      // 遮罩层
-      loading: true,
-      // 选中数组
-      ids: [],
-      // 非多个禁用
-      multiple: true,
-      // 显示搜索条件
-      showSearch: true,
-      // 总条数
-      total: 0,
-      // 表格数据
-      list: [],
-      // 日期范围
-      dateRange: [this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),0,0,0)),this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),23,59,59))],
-      // 查询参数
-      queryParams: {
-        pageNum: 1,
-        pageSize: 10,
-        username: undefined
-      },
-      requestParam: {}
-    };
-  },
-  created() {
-    this.getList();
-  },
-  computed: {
-    queryFields() {
-      return [
-        { prop: 'dateRange', label: '金价时间' }
-      ]
-    }
-  },
-  methods: {
-    viewGoldPriceReport(){
-      this.$router.push({ path: "/gold" });
-    },
-    /** 查询登录日志 */
-    getList() {
-      this.loading = true;
-      getGoldPricePage(this.addDateRange(this.queryParams, this.dateRange)).then( response => {
-          this.list = response.data;
-          this.total = response.total;
-          this.loading = false;
-        }
-      );
-    },
-    /** 搜索按钮操作 */
-    handleQuery() {
-      this.queryParams.pageNum = 1;
-      this.getList();
-    },
-    /** 重置按钮操作 */
-    resetQuery() {
-      this.dateRange = [this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),0,0,0))
-        ,this.parseTime(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate(),23,59,59))];
-      this.queryParams.pageNum = 1;
-    },
-    // 多选框选中数据
-    handleSelectionChange(selection) {
-      this.ids = selection.map(item => item.id)
-      this.single = selection.length !== 1
-      this.multiple = !selection.length
-    }
-  }
-};
+defineOptions({ name: 'GoldPrice' })
+
+const router = useRouter()
+
+// 遮罩层
+const loading = ref(true)
+// 选中数组
+const ids = ref([])
+// 非单个禁用
+const single = ref(true)
+// 非多个禁用
+const multiple = ref(true)
+// 显示搜索条件
+const showSearch = ref(true)
+// 总条数
+const total = ref(0)
+// 表格数据
+const list = ref([])
+// 日期范围
+const dateRange = ref([parseTime(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0)), parseTime(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 23, 59, 59))])
+// 查询参数
+const queryParams = ref({
+  pageNum: 1,
+  pageSize: 10,
+  username: undefined
+})
+
+const queryFields = computed(() => [
+  { prop: 'dateRange', label: '金价时间' }
+])
+
+function viewGoldPriceReport() {
+  router.push({ path: '/gold' })
+}
+
+/** 查询登录日志 */
+function getList() {
+  loading.value = true
+  getGoldPricePage(addDateRange(queryParams.value, dateRange.value)).then(response => {
+    list.value = response.data
+    total.value = response.total
+    loading.value = false
+  })
+}
+
+/** 搜索按钮操作 */
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+/** 重置按钮操作 */
+function resetQuery() {
+  dateRange.value = [parseTime(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0))
+    , parseTime(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 23, 59, 59))]
+  queryParams.value.pageNum = 1
+}
+
+// 多选框选中数据
+function handleSelectionChange(selection) {
+  ids.value = selection.map(item => item.id)
+  single.value = selection.length !== 1
+  multiple.value = !selection.length
+}
+
+getList()
 </script>
 
