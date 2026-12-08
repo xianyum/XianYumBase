@@ -18,6 +18,9 @@
             @click="clearKeyword"
         />
       </view>
+      <view class="circle-btn log" @tap="openJobLog()">
+        <wd-icon name="history" size="18px" color="#667eea" />
+      </view>
       <view v-if="checkPermi(['job:mange:save'])" class="circle-btn add" @tap="handleAdd">
         <wd-icon name="plus" size="18px" color="#5aa832" />
       </view>
@@ -418,11 +421,16 @@ const handleEditFromMenu = () => {
   handleEdit(item)
 }
 
+// 打开调度日志：不传 jobHandler 时查看全部任务日志
+const openJobLog = (jobHandler) => {
+  const handler = jobHandler ? encodeURIComponent(jobHandler) : ''
+  tab.navigateTo('/pages/job/log?pageTitle=' + encodeURIComponent('调度日志') + (handler ? '&jobHandler=' + handler : ''))
+}
+
 const handleJobLog = () => {
   const item = actionData.value
   showActionMenu.value = false
-  const jobHandler = item.jobHandler ? encodeURIComponent(item.jobHandler) : ''
-  tab.navigateTo('/pages/job/log?pageTitle=' + encodeURIComponent('调度日志') + (jobHandler ? '&jobHandler=' + jobHandler : ''))
+  openJobLog(item.jobHandler)
 }
 
 const handleRun = (item) => {
@@ -586,6 +594,10 @@ $color-card: #fff;
         background-color: rgba($color-success, 0.1);
       }
 
+      &.log {
+        background-color: rgba($color-main, 0.1);
+      }
+
       &.filter {
         background-color: #f5f7fa;
         position: relative;
@@ -698,9 +710,9 @@ $color-card: #fff;
             word-break: break-all;
 
             &.mono {
-              font-family: Consolas, "Courier New", monospace;
-              font-size: 23rpx;
-              color: #4f5b7d;
+              font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+              font-size: 24rpx;
+              color: #5a6472;
             }
 
             &.next-time {
@@ -771,8 +783,8 @@ $color-card: #fff;
   display: inline-block;
   max-width: 100%;
   padding: 6rpx 16rpx;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 23rpx;
+  font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 24rpx;
   color: #4f5b7d;
   background-color: #f5f7fa;
   border: 1rpx solid #eef0f5;
@@ -963,8 +975,8 @@ $color-card: #fff;
       line-height: 1.6;
 
       &.mono {
-        font-family: Consolas, "Courier New", monospace;
-        font-size: 25rpx;
+        font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 26rpx;
       }
 
       &.next-time {
@@ -975,7 +987,7 @@ $color-card: #fff;
     .code-block {
       display: block;
       padding: 14rpx 18rpx;
-      font-family: Consolas, "Courier New", monospace;
+      font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
       font-size: 23rpx;
       color: #4f5b7d;
       line-height: 1.6;

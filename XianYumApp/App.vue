@@ -1,33 +1,25 @@
 <script>
   import config from './config'
-  import { getToken } from '@/utils/auth'
 
+  // globalData 是 uni-app 应用实例的约定字段，getApp().globalData 依赖它；
+  // <script setup> 内无法声明组件选项，故只在此普通 <script> 块中保留 globalData
   export default {
-    // Vue3 需显式声明 globalData，供 getApp().globalData 读取
     globalData: {
-      config: null
-    },
-    onLaunch: function() {
-      this.initApp()
-    },
-    methods: {
-      // 初始化应用
-      initApp() {
-        // 初始化应用配置
-        this.initConfig()
-        // 检查用户登录状态
-        this.checkLogin()
-      },
-      initConfig() {
-        this.globalData.config = config
-      },
-      checkLogin() {
-        if (!getToken()) {
-          this.$tab.reLaunch('/pages/login') 
-        }
-      }
+      config
     }
   }
+</script>
+
+<script setup>
+  import { onLaunch } from '@dcloudio/uni-app'
+  import { getToken } from '@/utils/auth'
+
+  onLaunch(() => {
+    // 检查用户登录状态
+    if (!getToken()) {
+      uni.reLaunch({ url: '/pages/login' })
+    }
+  })
 </script>
 
 <style lang="scss">

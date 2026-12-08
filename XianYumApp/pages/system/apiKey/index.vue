@@ -156,7 +156,7 @@
         round
         :z-index="1000"
         :safe-area-inset-bottom="true"
-        custom-style="height: 65vh; display: flex; flex-direction: column; overflow: hidden;"
+        custom-style="max-height: 65vh; display: flex; flex-direction: column; overflow: hidden;"
     >
       <view class="detail-content">
         <view class="detail-header">
@@ -176,12 +176,13 @@
                 <view class="key-btn" @tap="detailKeyRevealed = !detailKeyRevealed">
                   <wd-icon
                       :name="detailKeyRevealed ? 'eye' : 'eye-invisible'"
-                      size="28rpx"
+                      size="30rpx"
                       color="#606266"
                   />
-                  <text>{{ detailKeyRevealed ? '隐藏' : '显示' }}</text>
                 </view>
-                <view class="key-btn primary" @tap="handleCopy(detailData)">复制</view>
+                <view class="key-btn primary" @tap="handleCopy(detailData)">
+                  <wd-icon name="copy" size="30rpx" color="#409eff" />
+                </view>
               </view>
             </view>
           </view>
@@ -214,12 +215,17 @@
             </text>
           </view>
           <view class="detail-row">
-            <text class="row-label">今日请求</text>
-            <text class="row-value">{{ formatCount(detailData.todayRequestCount) }}</text>
-          </view>
-          <view class="detail-row">
-            <text class="row-label">总请求</text>
-            <text class="row-value">{{ formatCount(detailData.totalRequestCount) }}</text>
+            <text class="row-label">请求量</text>
+            <view class="row-value req-stats">
+              <view class="req-item">
+                <text class="req-label">今日</text>
+                <text class="req-value">{{ formatCount(detailData.todayRequestCount) }}</text>
+              </view>
+              <view class="req-item">
+                <text class="req-label">总</text>
+                <text class="req-value">{{ formatCount(detailData.totalRequestCount) }}</text>
+              </view>
+            </view>
           </view>
           <view class="detail-row">
             <text class="row-label">创建时间</text>
@@ -396,12 +402,33 @@ const handleDeleteFromMenu = () => {
 
 const handleCopy = (item) => {
   if (!item.apiKey) return
-  uni.setClipboardData({
-    data: item.apiKey,
-    success: () => {
-      toast.success('复制成功')
+  // #ifdef H5
+  // H5端自行写入剪贴板，避免 uni.setClipboardData 的默认提示与自定义提示重复
+  const showCopied = () => toast.success({ msg: '复制成功', zIndex: 3000 })
+  const fallbackCopy = () => {
+    const textarea = document.createElement('textarea')
+    textarea.value = item.apiKey
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      showCopied()
+    } catch (e) {
+      toast.error({ msg: '复制失败', zIndex: 3000 })
     }
-  })
+    document.body.removeChild(textarea)
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(item.apiKey).then(showCopied).catch(fallbackCopy)
+  } else {
+    fallbackCopy()
+  }
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({ data: item.apiKey })
+  // #endif
 }
 
 const handleAdd = () => {
@@ -940,7 +967,7 @@ $color-card: #fff;
 .detail-content {
   display: flex;
   flex-direction: column;
-  height: 65vh;
+  max-height: 65vh;
   background-color: $color-card;
   overflow: hidden;
 
@@ -960,8 +987,9 @@ $color-card: #fff;
   }
 
   .detail-body {
-    flex: 1;
-    height: 0;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: calc(65vh - 120rpx);
     padding: 8rpx 32rpx 32rpx;
     box-sizing: border-box;
   }
@@ -1001,9 +1029,13 @@ $color-card: #fff;
     .key-block {
       flex: 1;
       min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 12rpx;
 
       .key-text {
-        display: block;
+        flex: 1;
+        min-width: 0;
         padding: 16rpx 20rpx;
         font-size: 24rpx;
         color: $color-text-light;
@@ -1016,28 +1048,49 @@ $color-card: #fff;
 
       .key-actions {
         display: flex;
-        justify-content: flex-end;
-        gap: 16rpx;
-        margin-top: 16rpx;
+        align-items: center;
+        gap: 12rpx;
+        flex-shrink: 0;
 
         .key-btn {
+          width: 56rpx;
+          height: 56rpx;
           display: flex;
           align-items: center;
-          gap: 6rpx;
-          padding: 8rpx 24rpx;
-          font-size: 24rpx;
-          color: $color-text-light;
+          justify-content: center;
           background-color: #f5f7fa;
-          border-radius: 8rpx;
+          border-radius: 10rpx;
 
           &.primary {
-            color: $color-main;
             background-color: #ecf5ff;
           }
 
           &:active {
             opacity: 0.7;
           }
+        }
+      }
+    }
+
+    .req-stats {
+      display: flex;
+      align-items: center;
+      gap: 40rpx;
+
+      .req-item {
+        display: flex;
+        align-items: baseline;
+        gap: 8rpx;
+
+        .req-label {
+          font-size: 24rpx;
+          color: $color-gray;
+        }
+
+        .req-value {
+          font-size: 26rpx;
+          font-weight: 600;
+          color: $color-text;
         }
       }
     }

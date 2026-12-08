@@ -30,16 +30,28 @@
       </view>
     </view>
 
-    <view v-if="logList.length > 0" class="summary-bar">
-      <view class="summary-item">
+    <view v-if="hasCount" class="summary-bar">
+      <view
+          class="summary-item total"
+          :class="{ active: queryParams.status === undefined }"
+          @tap="selectStatus(undefined)"
+      >
         <text class="num blue">{{ statusCount.successCount + statusCount.failCount }}</text>
         <text class="label">总记录</text>
       </view>
-      <view class="summary-item">
+      <view
+          class="summary-item success"
+          :class="{ active: queryParams.status === '0' }"
+          @tap="selectStatus('0')"
+      >
         <text class="num green">{{ statusCount.successCount }}</text>
         <text class="label">执行成功</text>
       </view>
-      <view class="summary-item">
+      <view
+          class="summary-item fail"
+          :class="{ active: queryParams.status === '1' }"
+          @tap="selectStatus('1')"
+      >
         <text class="num red">{{ statusCount.failCount }}</text>
         <text class="label">执行失败</text>
       </view>
@@ -85,7 +97,7 @@
       <view v-else class="load-more-tip">上拉显示更多</view>
     </view>
 
-    <wd-empty v-else custom-class="page-empty" tip="暂无调度日志" />
+    <wd-empty v-else custom-class="page-empty" :tip="queryParams.status === undefined ? '暂无调度日志' : '暂无该状态的调度日志'" />
 
     <!-- 筛选抽屉 -->
     <wd-popup
@@ -133,8 +145,8 @@
         position="bottom"
         round
         :z-index="2100"
-        :safe-area-inset-bottom="true"
-        custom-style="height: 80vh; display: flex; flex-direction: column; overflow: hidden;"
+        :safe-area-inset-bottom="false"
+        custom-style="max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;"
     >
       <view class="detail-content">
         <view class="detail-header">
@@ -248,6 +260,7 @@ const loadmoreState = computed(() => {
   return ''
 })
 const statusCount = ref({ successCount: 0, failCount: 0 })
+const hasCount = computed(() => statusCount.value.successCount + statusCount.value.failCount > 0)
 
 const isFail = (item) => String(item.status) === '1'
 
@@ -332,6 +345,13 @@ const handleQuery = () => {
 
 const clearKeyword = () => {
   queryParams.jobName = undefined
+  handleQuery()
+}
+
+// 点击统计卡片按状态筛选，再次点击同一项取消筛选
+const selectStatus = (status) => {
+  if (loading.value) return
+  queryParams.status = queryParams.status === status ? undefined : status
   handleQuery()
 }
 
@@ -550,8 +570,15 @@ $color-card: #fff;
       gap: 4rpx;
       padding: 18rpx 0;
       background-color: $color-card;
+      border: 1rpx solid transparent;
       border-radius: 16rpx;
       box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+      box-sizing: border-box;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+
+      &:active {
+        opacity: 0.75;
+      }
 
       .num {
         font-size: 34rpx;
@@ -574,6 +601,37 @@ $color-card: #fff;
       .label {
         font-size: 22rpx;
         color: $color-gray;
+        transition: color 0.2s ease;
+      }
+
+      &.total.active {
+        background-color: rgba($color-main, 0.05);
+        border-color: rgba($color-main, 0.35);
+
+        .label {
+          color: $color-main;
+          font-weight: 600;
+        }
+      }
+
+      &.success.active {
+        background-color: rgba($color-success, 0.06);
+        border-color: rgba($color-success, 0.4);
+
+        .label {
+          color: $color-success;
+          font-weight: 600;
+        }
+      }
+
+      &.fail.active {
+        background-color: rgba($color-danger, 0.05);
+        border-color: rgba($color-danger, 0.35);
+
+        .label {
+          color: $color-danger;
+          font-weight: 600;
+        }
       }
     }
   }
@@ -842,7 +900,7 @@ $color-card: #fff;
 .detail-content {
   display: flex;
   flex-direction: column;
-  height: 80vh;
+  max-height: 80vh;
   background-color: $color-card;
   overflow: hidden;
 
@@ -862,8 +920,9 @@ $color-card: #fff;
   }
 
   .detail-body {
-    flex: 1;
-    height: 0;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: calc(80vh - 320rpx);
     padding: 20rpx 32rpx 16rpx;
     box-sizing: border-box;
   }
