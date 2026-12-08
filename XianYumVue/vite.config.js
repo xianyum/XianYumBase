@@ -6,7 +6,8 @@ import path from 'node:path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const baseApi = env.VITE_APP_BASE_API || '/dev'
+  const baseApi = env.VITE_APP_BASE_API || '/api'
+  const proxyTarget = env.VITE_APP_PROXY_TARGET || 'http://localhost:9190'
   const port = Number(env.port || process.env.port || process.env.npm_config_port || 80)
 
   return {
@@ -32,9 +33,20 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port,
       open: true,
+      // 启动后预先编译首屏相关模块，减少首次打开页面的等待
+      warmup: {
+        clientFiles: [
+          './src/main.js',
+          './src/App.vue',
+          './src/permission.js',
+          './src/router/index.js',
+          './src/layout/index.vue',
+          './src/views/index.vue'
+        ]
+      },
       proxy: {
         [baseApi]: {
-          target: 'http://localhost:9190',
+          target: proxyTarget,
           changeOrigin: true,
           rewrite: (p) => p.replace(new RegExp('^' + baseApi), '')
         }
@@ -59,6 +71,12 @@ export default defineConfig(({ mode }) => {
               if (id.includes('element-plus') || id.includes('@element-plus')) {
                 return 'chunk-element-plus'
               }
+              if (id.includes('echarts') || id.includes('zrender')) {
+                return 'chunk-echarts'
+              }
+              if (id.includes('quill')) {
+                return 'chunk-quill'
+              }
               return 'chunk-libs'
             }
           }
@@ -67,7 +85,7 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: {
       entries: ['index.html'],
-      include: ['quill', 'echarts/theme/macarons']
+      include: ['echarts', 'echarts/theme/macarons', 'vue3-count-to', 'fuse.js', 'file-saver']
     }
   }
 })

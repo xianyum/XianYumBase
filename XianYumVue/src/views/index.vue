@@ -70,11 +70,12 @@
 </template>
 
 <script setup>
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import PanelGroup from '@/views/dashboard/PanelGroup'
-import LineChart from '@/views/dashboard/LineChart'
-import PieChart from '@/views/dashboard/PieChart'
+// 图表组件按需异步加载，避免 echarts 阻塞首页首屏渲染
+const LineChart = defineAsyncComponent(() => import('@/views/dashboard/LineChart'))
+const PieChart = defineAsyncComponent(() => import('@/views/dashboard/PieChart'))
 import { getLogVisitCountCharts } from '@/api/monitor/operlog'
 import { getMessageTypeList } from '@/api/message/messageTypeConfig'
 import { useUserStore } from '@/store/modules/user'

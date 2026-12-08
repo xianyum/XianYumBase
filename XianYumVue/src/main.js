@@ -28,10 +28,7 @@ import Pagination from "@/components/Pagination";
 import QueryForm from "@/components/QueryForm";
 // 自定义表格工具组件
 import RightToolbar from "@/components/RightToolbar"
-// 富文本组件
-import Editor from "@/components/Editor"
-// 文件上传组件
-import FileUpload from "@/components/FileUpload"
+// 富文本组件不再全局注册：项目内未使用，避免 quill 进入首屏依赖
 // 图片上传组件
 import ImageUpload from "@/components/ImageUpload"
 // 图片预览组件
@@ -57,8 +54,6 @@ app.component('DictTag', DictTag)
 app.component('Pagination', Pagination)
 app.component('QueryForm', QueryForm)
 app.component('RightToolbar', RightToolbar)
-app.component('Editor', Editor)
-app.component('FileUpload', FileUpload)
 app.component('ImageUpload', ImageUpload)
 app.component('ImagePreview', ImagePreview)
 app.component('SvgIcon', SvgIcon)
