@@ -1,8 +1,8 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      <b>自由编辑</b>走 <code>ADMIN_MANUAL_NOTIFY</code> 事件（标题、正文直接传）；<b>按事件模板</b>直接透传变量，由服务端渲染。
-      广播需事件 <code>allowBroadcast=1</code>，走读扩散、只存一份、不写收件箱；定向写扩散，每人一份 inbox。
+      人工发送支持两种方式：<b>按事件模板</b>发送时只需填写变量，由系统套用模板；<b>自由编辑</b>则直接填写标题和正文。
+      <b>广播</b>会发送给全部用户，只有事件允许广播时才能开启；<b>定向发送</b>会为每位收件人生成一条消息。
     </div>
 
     <div v-loading="loading" class="mc-send-layout">
@@ -12,7 +12,7 @@
             <template #header>
               <div class="mc-card-header">
                 <span>发送内容</span>
-                <small>变量仅做 {var} 替换，不执行表达式</small>
+                <small>变量会按填写内容替换模板占位符</small>
               </div>
             </template>
             <div class="mc-card-body">
@@ -94,13 +94,13 @@
             <template #header>
               <div class="mc-card-header">
                 <span>收件人与策略</span>
-                <small>广播不产投递记录；定向写收件箱</small>
+                <small>广播不统计逐人投递；定向发送写入收件人消息列表</small>
               </div>
             </template>
             <div class="mc-card-body">
               <el-form-item>
                 <template #label>
-                  <span>广播<help-tip :content="allowBroadcast ? '当前事件允许广播；关闭后按定向发送' : '当前事件未开启 allowBroadcast，只能定向发送'" /></span>
+                  <span>广播<help-tip :content="allowBroadcast ? '当前事件允许广播；关闭后按定向发送' : '当前事件未开启广播，只能定向发送'" /></span>
                 </template>
                 <el-switch
                   v-model="form.broadcast"
@@ -179,7 +179,7 @@
           <template #header>
             <div class="mc-card-header">
               <span>发送摘要</span>
-              <small>前端预览，以服务端结果为准</small>
+              <small>预览仅供参考，实际以发送结果为准</small>
             </div>
           </template>
           <div class="mc-card-body">
@@ -198,8 +198,8 @@
             <div class="mc-summary-item">
               <span class="label">发送方式</span>
               <span class="value">
-                <el-tag v-if="form.broadcast" size="small" type="warning">广播（全员，读扩散）</el-tag>
-                <el-tag v-else size="small" type="primary">定向（写扩散）</el-tag>
+                <el-tag v-if="form.broadcast" size="small" type="warning">广播（全员）</el-tag>
+                <el-tag v-else size="small" type="primary">定向发送</el-tag>
               </span>
             </div>
             <div class="mc-summary-item">
@@ -291,7 +291,7 @@
       </div>
       <el-descriptions :column="1" border size="small" class="mc-kv">
         <el-descriptions-item label="发送方式">
-          {{ form.broadcast ? '广播（全员，读扩散，不写收件箱）' : '定向（写收件箱）' }}
+          {{ form.broadcast ? '广播（全员）' : '定向发送' }}
         </el-descriptions-item>
         <el-descriptions-item label="收件人">{{ recipientSummary }}</el-descriptions-item>
         <el-descriptions-item label="事件">{{ activeEvent?.eventCode || '-' }}</el-descriptions-item>
@@ -420,9 +420,9 @@ const jumpPreview = computed(() => {
 })
 
 const recipientSummary = computed(() => {
-  if (form.broadcast) return '全员广播（读扩散，不写收件箱）'
+  if (form.broadcast) return '全员广播'
   if (form.recipientMode === 'USERS') {
-    return `${parsedUserIds.value.length} 人（显式指定用户，写扩散）`
+    return `${parsedUserIds.value.length} 人（指定用户）`
   }
   if (!currentGroup.value) return '未选择通知组'
   const userCount = groupMembers.value.filter(member => member.memberType === 'USER').length
@@ -584,7 +584,7 @@ async function handleSend() {
   }
   if (!validateBeforeSend()) return
 
-  const way = form.broadcast ? '广播（全员，读扩散，不写收件箱）' : '定向（写收件箱）'
+  const way = form.broadcast ? '广播（全员）' : '定向发送'
   try {
     await ElMessageBox.confirm(
       `是否广播：${form.broadcast ? '是' : '否'}；发送方式：${way}；收件人数：${recipientCountText.value}。确认立即发送？`,

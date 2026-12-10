@@ -1,6 +1,7 @@
 package cn.xianyum.message.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.exception.SoException;
@@ -8,9 +9,11 @@ import cn.xianyum.common.utils.IdGeneratorUtil;
 import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgEventGroupMapper;
 import cn.xianyum.message.dao.MsgEventMapper;
+import cn.xianyum.message.dao.MsgNotifyGroupMapper;
 import cn.xianyum.message.dao.MsgTemplateMapper;
 import cn.xianyum.message.entity.po.MsgEventEntity;
 import cn.xianyum.message.entity.po.MsgEventGroupEntity;
+import cn.xianyum.message.entity.po.MsgNotifyGroupEntity;
 import cn.xianyum.message.entity.po.MsgTemplateEntity;
 import cn.xianyum.message.entity.request.MsgEventRequest;
 import cn.xianyum.message.entity.response.MsgEventResponse;
@@ -33,7 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -49,6 +57,9 @@ public class MsgEventServiceImpl implements MsgEventService {
     private MsgEventGroupMapper msgEventGroupMapper;
 
     @Autowired
+    private MsgNotifyGroupMapper msgNotifyGroupMapper;
+
+    @Autowired
     private MsgConfigCache msgConfigCache;
 
     @Override
@@ -62,7 +73,9 @@ public class MsgEventServiceImpl implements MsgEventService {
                 .eq(request.getStatus() != null, MsgEventEntity::getStatus, request.getStatus())
                 .orderByDesc(MsgEventEntity::getId);
         IPage<MsgEventEntity> pageResult = msgEventMapper.selectPage(page, queryWrapper);
-        return PageResponse.of(pageResult, MsgEventResponse.class);
+        PageResponse<MsgEventResponse> response = PageResponse.of(pageResult, MsgEventResponse.class);
+        fillEventGroups(response.getDataList());
+        return response;
     }
 
     @Override
@@ -71,7 +84,59 @@ public class MsgEventServiceImpl implements MsgEventService {
             throw new SoException("id不能为空");
         }
         MsgEventEntity entity = msgEventMapper.selectById(id);
-        return BeanUtil.toBean(entity, MsgEventResponse.class);
+        MsgEventResponse response = BeanUtil.toBean(entity, MsgEventResponse.class);
+        fillEventGroups(Collections.singletonList(response));
+        return response;
+    }
+
+    /**
+     * 为事件响应填充关联的通知组ID与名称
+     *
+     * @param responses 事件响应列表
+     */
+    private void fillEventGroups(List<MsgEventResponse> responses) {
+        if (CollUtil.isEmpty(responses)) {
+            return;
+        }
+        List<String> eventCodes = responses.stream()
+                .map(MsgEventResponse::getEventCode)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollUtil.isEmpty(eventCodes)) {
+            responses.forEach(item -> {
+                item.setGroupIds(Collections.emptyList());
+                item.setGroupNames(Collections.emptyList());
+            });
+            return;
+        }
+        List<MsgEventGroupEntity> bindings = msgEventGroupMapper.selectList(
+                Wrappers.<MsgEventGroupEntity>lambdaQuery()
+                        .in(MsgEventGroupEntity::getEventCode, eventCodes)
+                        .eq(MsgEventGroupEntity::getStatus, MsgStatusEnum.ENABLED.getCode()));
+        Map<String, List<String>> eventGroupMap = bindings.stream()
+                .filter(item -> StrUtil.isNotBlank(item.getGroupId()))
+                .collect(Collectors.groupingBy(MsgEventGroupEntity::getEventCode,
+                        Collectors.mapping(MsgEventGroupEntity::getGroupId, Collectors.toList())));
+        Set<String> groupIds = bindings.stream()
+                .map(MsgEventGroupEntity::getGroupId)
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.toSet());
+        Map<String, String> groupNameMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(groupIds)) {
+            groupNameMap = msgNotifyGroupMapper.selectBatchIds(groupIds).stream()
+                    .filter(item -> StrUtil.isNotBlank(item.getGroupName()))
+                    .collect(Collectors.toMap(MsgNotifyGroupEntity::getId, MsgNotifyGroupEntity::getGroupName,
+                            (existing, replacement) -> existing));
+        }
+        for (MsgEventResponse response : responses) {
+            List<String> ids = eventGroupMap.getOrDefault(response.getEventCode(), Collections.emptyList());
+            response.setGroupIds(ids);
+            response.setGroupNames(ids.stream()
+                    .map(groupNameMap::get)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList()));
+        }
     }
 
     @Override

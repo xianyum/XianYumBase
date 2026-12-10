@@ -1,9 +1,9 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      <b>定义数据化</b>：新增事件只插 <code>msg_event</code> 数据，不改代码。标题/正文/跳转路径都是模板，占位符
-      <code>{var}</code>，渲染结果固化到 <code>msg_message</code>，模板变更不影响历史消息。
-      <b>跳转</b>：绝对地址（http/https）填「通用跳转」两端共用；相对路由必须按 uniapp / PC 分别配置。
+      <b>事件定义</b>用于配置一类业务通知的规则和内容模板。业务方按<b>模板代码</b>触发通知，系统自动套用模板并生成消息；
+      修改模板不会影响已发送的历史消息。跳转地址支持统一配置，也可按 App / PC 分别配置；开启广播后消息将发送给全部用户，
+      不能同时指定用户或角色。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -152,7 +152,10 @@
               <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
-          <el-form-item label="允许广播">
+          <el-form-item>
+            <template #label>
+              <span>允许广播<help-tip :content="['允许广播等于所有用户通知', '不允许等于指定用户/角色通知']" /></span>
+            </template>
             <el-switch v-model="eventForm.allowBroadcast" :active-value="1" :inactive-value="0" />
           </el-form-item>
         </div>
@@ -193,14 +196,14 @@
           </el-form-item>
         </div>
 
-        <el-form-item>
+        <el-form-item required>
           <template #label>
             <span>变量定义<help-tip content="变量名用于模板占位符 {var}，发送时按名称替换" /></span>
           </template>
           <div style="width: 100%">
             <div class="mc-var-editor">
               <div class="mc-var-head">
-                <span>变量名</span>
+                <span><span class="mc-required">*</span>变量名</span>
                 <span>类型</span>
                 <span>必填</span>
                 <span>说明</span>
@@ -241,14 +244,13 @@
       destroy-on-close
     >
       <div class="mc-note">
-        模板缺失时回退 <code>msg_event</code> 默认模板。邮件需要 HTML、短信有字数限制、push 标题要短，所以按
-        <code>(event_code, channel_type)</code> 覆盖。<b>外发链接只允许绝对地址</b>，为空回退事件通用跳转。
+        不同渠道的展示要求不同，可按渠道单独设置模板；未单独设置时使用事件默认模板。邮件支持 HTML、短信有字数限制、
+        push 标题要短，建议按渠道调整。<b>外发链接只支持完整地址</b>，未填写时使用事件通用跳转。
       </div>
       <el-table v-loading="templateLoading" :data="templateRows" size="small">
-        <el-table-column label="渠道" width="150">
+        <el-table-column label="渠道" width="160">
           <template #default="{ row }">
             <el-tag size="small" :type="channelType(row.channel)" effect="plain">{{ channelLabel(row.channel) }}</el-tag>
-            <span class="mc-mono" style="margin-left: 6px">{{ row.channel }}</span>
           </template>
         </el-table-column>
         <el-table-column label="格式" width="100">
@@ -633,7 +635,22 @@ function buildVariableSchema() {
     ElMessage.error('变量名不能重复')
     return null
   }
-  return variables.length ? JSON.stringify(variables) : ''
+  return JSON.stringify(variables)
+}
+
+function validateVariables() {
+  const variables = eventForm.value.variables
+  if (!variables.length) {
+    ElMessage.error('请至少添加一个变量')
+    return false
+  }
+  for (let index = 0; index < variables.length; index += 1) {
+    if (!variables[index].name || !variables[index].name.trim()) {
+      ElMessage.error(`第 ${index + 1} 个变量的变量名不能为空`)
+      return false
+    }
+  }
+  return true
 }
 
 async function submitEvent() {
@@ -642,6 +659,7 @@ async function submitEvent() {
   } catch {
     return
   }
+  if (!validateVariables()) return
   const variableSchema = buildVariableSchema()
   if (variableSchema === null) return
 

@@ -1,8 +1,8 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      <b>配置模型是「事件 → 通知组」</b>，不是「事件 × 渠道」路由。组 = 成员（兜底收件人）+ 渠道集合 + 静默时段 + 限流；
-      人员变动只改组，不动事件。代码显式指定收件人时<b>成员被覆盖</b>，但渠道/静默/限流<b>始终由组决定</b>。
+      <b>通知组</b>用于管理一类通知的收件人和发送策略。组内可维护成员、渠道、静默时段和发送频率；人员调整只需修改通知组，
+      无需改动事件。业务方明确指定收件人时，以指定人员为准，但渠道、静默和限流仍按通知组配置执行。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -163,8 +163,8 @@
       <el-tabs v-model="activeTab" v-loading="detailLoading" class="mc-drawer-tabs">
         <el-tab-pane label="成员（人员 / 渠道目标）" name="members">
           <div class="mc-note">
-            <b>人员成员</b>（USER/ROLE/ALL）能解析出用户 → <b>产站内信</b>，外发按用户档案/绑定表解析地址；
-            <b>渠道目标</b>（TARGET）自带渠道+账号 → <b>只外发、不产站内信</b>。代码显式指定收件人时本表被忽略。
+            <b>人员成员</b>（USER/ROLE/ALL）会生成站内消息，并按用户资料解析外发地址；
+            <b>渠道目标</b>（TARGET）自带渠道和账号，只做外部渠道发送，不生成站内消息。业务方明确指定收件人时，本组成员不再生效。
           </div>
           <el-table :data="members" size="small" row-key="id">
             <el-table-column label="类型" width="110">
@@ -269,8 +269,7 @@
 
         <el-tab-pane label="渠道与账号" name="channels">
           <div class="mc-note">
-            渠道与账号多对多，同渠道可配多账号（<code>priority</code> 小者优先）。
-            <b>投递失败不自动切换账号</b>，人工重试时可显式指定账号。
+            同一渠道可以配置多个账号，优先级数字越小越优先。发送失败不会自动切换账号；需要更换账号时，可在人工重试时指定。
           </div>
           <el-table :data="channels" size="small" row-key="id">
             <el-table-column label="渠道" width="150">
@@ -366,7 +365,7 @@
               />
             </el-form-item>
             <div class="mc-note">
-              静默期内的投递<b>直接取消</b>（<code>FAILED + SILENT_PERIOD</code>），不延迟、不自动重试；静默结束后由人工重试。
+              静默时段内不发送消息，也不会延迟到静默结束后自动补发；静默结束后可在投递记录中人工重试。
             </div>
             <el-row :gutter="12">
               <el-col :span="12">
@@ -395,7 +394,7 @@
               </el-col>
             </el-row>
             <div class="mc-note">
-              限流按 <code>组 × 事件 × 窗口</code> 用 Redis 固定窗口计数；超限记 <code>FAILED + RATE_LIMITED</code>。
+              限流按通知组、事件和时间窗口统计；超过上限的消息将不再发送，可在投递记录中查看并人工处理。
             </div>
             <el-form-item label="状态">
               <el-select v-model="policyForm.status" style="width: 220px">
@@ -413,7 +412,7 @@
 
         <el-tab-pane label="关联事件" name="events">
           <div class="mc-note">
-            事件与组<b>多对多</b>（<code>msg_event_group</code>）。删除组前需解除绑定。
+            一个事件可以关联多个通知组，一个通知组也可以服务多个事件；删除通知组前需先解除与事件的关联。
           </div>
           <el-table :data="bindings" size="small" row-key="id">
             <el-table-column label="事件编码" width="240">

@@ -3,6 +3,8 @@ package cn.xianyum.message.entity.response;
 import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 消息事件定义(msg_event)
  */
@@ -50,4 +52,10 @@ public class MsgEventResponse extends BaseResponse {
 
     /** 备注 */
     private String remark;
+
+    /** 关联的通知组ID集合 */
+    private List<String> groupIds;
+
+    /** 关联的通知组名称集合，与 groupIds 顺序一致 */
+    private List<String> groupNames;
 }

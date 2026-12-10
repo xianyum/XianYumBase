@@ -57,10 +57,10 @@
   padding: 0;
 }
 
-// 列表页分页区域收紧，避免数据少时页面也出现右侧滚动条
+// 列表页分页区域收紧；高度要容纳绝对定位的分页组件，避免被卡片裁切
 .mc-page :deep(.pagination-container) {
-  height: auto;
-  padding: 12px 16px !important;
+  height: 52px !important;
+  padding: 10px 16px !important;
   margin-top: 10px;
   margin-bottom: 0;
 }
@@ -123,6 +123,11 @@
 
 .mc-muted {
   color: var(--mc-muted);
+}
+
+.mc-required {
+  margin-right: 2px;
+  color: #f56c6c;
 }
 
 .mc-sub {

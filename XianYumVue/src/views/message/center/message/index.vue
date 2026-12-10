@@ -1,15 +1,15 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      消息是<b>固化快照</b>：标题、正文、跳转地址在发送时渲染并写入 <code>msg_message</code>，之后改事件或模板都不影响历史消息。
-      撤回不物理删除，只置 <code>recall_flag=1</code> 并从收件箱消失。<b>投递记录依赖 B4，本页暂不展示投递明细</b>。
+      消息管理展示已发送的消息。标题、正文和跳转地址在发送时已经固定，修改事件或模板不会影响已发送内容。
+      撤回后消息会从收件人的消息列表中移除，但不会删除历史记录。<b>投递明细功能建设中，本页暂不展示</b>。
     </div>
 
     <el-card class="mc-card" shadow="never">
       <template #header>
         <div class="mc-card-header">
           <span>消息管理</span>
-          <small>广播不记录逐人已读；定向展示收件/已读/未读</small>
+          <small>广播不统计逐人已读；定向发送可查看收件、已读和未读情况</small>
         </div>
       </template>
 

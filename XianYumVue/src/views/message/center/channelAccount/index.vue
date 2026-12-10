@@ -1,8 +1,8 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      账号配置以密文入库、列表只展示 <code>config_mask</code>。<b>编辑时配置项全部留空表示不修改</b>；
-      填写任意配置项将<b>整体替换</b>原配置，请一次性填完整。密文永不回填前端。
+      渠道账号用于配置各通知渠道的发送账号。账号密钥加密保存，列表只展示脱敏信息；<b>编辑时配置项留空表示不修改</b>，
+      填写任意一项将<b>整体替换</b>原配置，请一次填写完整。密钥不会回填到页面。
     </div>
 
     <el-card class="mc-card" shadow="never">

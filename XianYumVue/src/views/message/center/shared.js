@@ -56,8 +56,8 @@ export const SOURCE_OPTIONS = [
 ]
 
 export const MSG_TYPE_OPTIONS = [
-  { value: 'DIRECT', label: '定向（写扩散）' },
-  { value: 'BROADCAST', label: '广播（读扩散）' }
+  { value: 'DIRECT', label: '定向发送' },
+  { value: 'BROADCAST', label: '广播发送' }
 ]
 
 /** 渠道账号配置字段定义，secret 字段编辑时留空表示不修改 */
