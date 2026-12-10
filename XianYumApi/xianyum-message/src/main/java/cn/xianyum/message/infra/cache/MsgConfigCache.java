@@ -2,6 +2,7 @@ package cn.xianyum.message.infra.cache;
 
 import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.utils.RedisUtils;
+import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgChannelAccountMapper;
 import cn.xianyum.message.dao.MsgEventMapper;
 import cn.xianyum.message.dao.MsgNotifyGroupMapper;
@@ -19,14 +20,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class MsgConfigCache {
 
-    private static final long TTL_SECONDS = 600L;
-
-    private static final String EVENT_PREFIX = "event:";
-
-    private static final String GROUP_PREFIX = "group:";
-
-    private static final String ACCOUNT_PREFIX = "account:";
-
     @Autowired
     private RedisUtils redisUtils;
 
@@ -40,7 +33,7 @@ public class MsgConfigCache {
     private MsgChannelAccountMapper msgChannelAccountMapper;
 
     public MsgEventEntity getEvent(String eventCode) {
-        String key = buildKey(EVENT_PREFIX, eventCode);
+        String key = buildKey(MsgConstants.CACHE_TYPE_EVENT, eventCode);
         if (redisUtils.hasKey(key)) {
             String cached = redisUtils.getString(key);
             if (cached != null) {
@@ -50,19 +43,19 @@ public class MsgConfigCache {
         MsgEventEntity entity = msgEventMapper.selectOne(Wrappers.<MsgEventEntity>lambdaQuery()
                 .eq(MsgEventEntity::getEventCode, eventCode));
         if (entity != null) {
-            redisUtils.set(key, JSON.toJSONString(entity), TTL_SECONDS);
+            redisUtils.set(key, JSON.toJSONString(entity), MsgConstants.CONFIG_CACHE_TTL_SECONDS);
         }
         return entity;
     }
 
     public void evictEvent(String eventCode) {
         if (eventCode != null) {
-            redisUtils.del(buildKey(EVENT_PREFIX, eventCode));
+            redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_EVENT, eventCode));
         }
     }
 
     public MsgNotifyGroupEntity getGroup(String groupId) {
-        String key = buildKey(GROUP_PREFIX, groupId);
+        String key = buildKey(MsgConstants.CACHE_TYPE_GROUP, groupId);
         if (redisUtils.hasKey(key)) {
             String cached = redisUtils.getString(key);
             if (cached != null) {
@@ -71,19 +64,19 @@ public class MsgConfigCache {
         }
         MsgNotifyGroupEntity entity = msgNotifyGroupMapper.selectById(groupId);
         if (entity != null) {
-            redisUtils.set(key, JSON.toJSONString(entity), TTL_SECONDS);
+            redisUtils.set(key, JSON.toJSONString(entity), MsgConstants.CONFIG_CACHE_TTL_SECONDS);
         }
         return entity;
     }
 
     public void evictGroup(String groupId) {
         if (groupId != null) {
-            redisUtils.del(buildKey(GROUP_PREFIX, groupId));
+            redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_GROUP, groupId));
         }
     }
 
     public MsgChannelAccountEntity getAccount(String accountId) {
-        String key = buildKey(ACCOUNT_PREFIX, accountId);
+        String key = buildKey(MsgConstants.CACHE_TYPE_ACCOUNT, accountId);
         if (redisUtils.hasKey(key)) {
             String cached = redisUtils.getString(key);
             if (cached != null) {
@@ -92,18 +85,25 @@ public class MsgConfigCache {
         }
         MsgChannelAccountEntity entity = msgChannelAccountMapper.selectById(accountId);
         if (entity != null) {
-            redisUtils.set(key, JSON.toJSONString(entity), TTL_SECONDS);
+            redisUtils.set(key, JSON.toJSONString(entity), MsgConstants.CONFIG_CACHE_TTL_SECONDS);
         }
         return entity;
     }
 
     public void evictAccount(String accountId) {
         if (accountId != null) {
-            redisUtils.del(buildKey(ACCOUNT_PREFIX, accountId));
+            redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_ACCOUNT, accountId));
         }
     }
 
-    private String buildKey(String typePrefix, String value) {
-        return RedisKeyEnum.MESSAGE_CONFIG_PREFIX.getKey() + typePrefix + value;
+    /**
+     * 拼接配置缓存 key，统一走枚举模板，保证 get 与 evict 完全一致
+     *
+     * @param type  配置类型：event/group/account
+     * @param value 业务主键
+     * @return 缓存 key
+     */
+    private String buildKey(String type, String value) {
+        return String.format(RedisKeyEnum.MESSAGE_CONFIG.getKey(), type, value);
     }
 }

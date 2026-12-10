@@ -69,6 +69,18 @@ public final class MsgConstants {
     /** 广播收件概况说明：读扩散不记录逐人已读 */
     public static final String BROADCAST_READ_NOTE = "广播采用读扩散，不记录逐人已读";
 
+    /** 配置缓存有效期（秒） */
+    public static final long CONFIG_CACHE_TTL_SECONDS = 600L;
+
+    /** 配置缓存类型：事件 */
+    public static final String CACHE_TYPE_EVENT = "event";
+
+    /** 配置缓存类型：通知组 */
+    public static final String CACHE_TYPE_GROUP = "group";
+
+    /** 配置缓存类型：渠道账号 */
+    public static final String CACHE_TYPE_ACCOUNT = "account";
+
     private MsgConstants() {
     }
 }
