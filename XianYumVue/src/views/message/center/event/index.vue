@@ -302,20 +302,20 @@
         <el-form-item label="渠道类型">
           <el-input :model-value="templateForm.channelType" disabled />
         </el-form-item>
-        <el-form-item label="内容格式">
-          <el-select v-model="templateForm.contentFormat" style="width: 100%">
+        <el-form-item label="内容格式" prop="contentFormat">
+          <el-select v-model="templateForm.contentFormat" placeholder="请选择内容格式" style="width: 100%">
             <el-option v-for="format in CONTENT_FORMAT_OPTIONS" :key="format" :label="format" :value="format" />
           </el-select>
         </el-form-item>
-        <el-form-item label="标题模板">
-          <el-input v-model="templateForm.titleTemplate" maxlength="255" placeholder="留空回退默认标题" />
+        <el-form-item label="标题模板" prop="titleTemplate">
+          <el-input v-model="templateForm.titleTemplate" maxlength="255" placeholder="请输入标题模板" />
         </el-form-item>
-        <el-form-item label="正文模板">
+        <el-form-item label="正文模板" prop="contentTemplate">
           <el-input
             v-model="templateForm.contentTemplate"
             type="textarea"
             :rows="6"
-            placeholder="留空回退默认正文；只做 {var} 变量替换"
+            placeholder="请输入正文模板，支持 {var} 变量替换"
           />
         </el-form-item>
         <el-form-item label="摘要模板">
@@ -511,6 +511,9 @@ const eventRules = {
 }
 
 const templateRules = {
+  contentFormat: [{ required: true, message: '内容格式不能为空', trigger: 'change' }],
+  titleTemplate: [{ required: true, message: '标题模板不能为空', trigger: 'blur' }],
+  contentTemplate: [{ required: true, message: '正文模板不能为空', trigger: 'blur' }],
   jumpPathTemplate: [
     {
       validator: (rule, value, callback) => {
