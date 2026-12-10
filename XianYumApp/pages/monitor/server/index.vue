@@ -86,40 +86,6 @@
         </view>
       </view>
 
-      <!-- 磁盘状态 -->
-      <view class="section-card">
-        <view class="section-head">
-          <view class="section-dot"></view>
-          <text class="section-title">磁盘状态</text>
-          <text v-if="diskRows.length" class="section-extra">{{ diskRows.length }} 块磁盘</text>
-        </view>
-
-        <view v-if="diskRows.length">
-          <view
-              v-for="(disk, index) in diskRows"
-              :key="index"
-              class="disk-item"
-              :class="{ 'is-last': index === diskRows.length - 1 }"
-          >
-            <view class="disk-head">
-              <text class="disk-path">{{ disk.dirName || '-' }}</text>
-              <text class="disk-percent" :style="{ color: levelColor(disk.percent) }">
-                {{ formatPercent(disk.percent) }}
-              </text>
-            </view>
-            <wd-progress
-                :percentage="disk.bar"
-                :color="levelColor(disk.percent)"
-                :duration="12"
-                hide-text
-                custom-class="res-progress"
-            />
-            <view class="disk-detail">已用 {{ disk.used || '-' }} / 共 {{ disk.total || '-' }}</view>
-          </view>
-        </view>
-        <view v-else class="empty-tip">暂无磁盘数据</view>
-      </view>
-
       <!-- 运行环境 -->
       <view class="section-card">
         <view class="section-head">
@@ -148,6 +114,64 @@
           </view>
           <text class="path-value">{{ row.value }}</text>
         </view>
+      </view>
+
+      <!-- 磁盘状态 -->
+      <view class="section-card">
+        <view class="section-head">
+          <view class="section-dot"></view>
+          <text class="section-title">磁盘状态</text>
+          <text v-if="diskRows.length" class="section-extra">{{ diskRows.length }} 块磁盘</text>
+        </view>
+
+        <view v-if="diskRows.length" class="disk-list">
+          <view v-for="(disk, index) in diskRows" :key="index" class="disk-item">
+            <view class="disk-head">
+              <view class="disk-name">
+                <view class="disk-icon-box">
+                  <wd-icon
+                      class-prefix="icon"
+                      name="cipanzhuangtai"
+                      size="28rpx"
+                      color="#667eea"
+                      custom-class="disk-icon"
+                  />
+                </view>
+                <text class="disk-path">{{ disk.dirName || '-' }}</text>
+              </view>
+              <text
+                  class="disk-percent"
+                  :style="{ color: levelColor(disk.percent), background: levelBg(disk.percent) }"
+              >
+                {{ formatPercent(disk.percent) }}
+              </text>
+            </view>
+            <wd-progress
+                :percentage="disk.bar"
+                :color="levelColor(disk.percent)"
+                :duration="12"
+                hide-text
+                custom-class="res-progress"
+            />
+            <view class="disk-stats">
+              <view class="disk-stat">
+                <text class="disk-stat-label">总容量</text>
+                <text class="disk-stat-value">{{ disk.total || '-' }}</text>
+              </view>
+              <view class="disk-stat-divider"></view>
+              <view class="disk-stat">
+                <text class="disk-stat-label">已用</text>
+                <text class="disk-stat-value">{{ disk.used || '-' }}</text>
+              </view>
+              <view class="disk-stat-divider"></view>
+              <view class="disk-stat">
+                <text class="disk-stat-label">可用</text>
+                <text class="disk-stat-value">{{ disk.free || '-' }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view v-else class="empty-tip">暂无磁盘数据</view>
       </view>
     </template>
 
@@ -228,6 +252,13 @@ const levelColor = (percent) => {
   if (percent >= 85) return '#f56c6c'
   if (percent >= 70) return '#e6a23c'
   return '#67c23a'
+}
+
+const levelBg = (percent) => {
+  if (percent < 0) return 'rgba(194, 200, 212, 0.16)'
+  if (percent >= 85) return 'rgba(245, 108, 108, 0.12)'
+  if (percent >= 70) return 'rgba(230, 162, 60, 0.14)'
+  return 'rgba(103, 194, 58, 0.12)'
 }
 
 // CPU 空闲率反推总占用，缺失时用用户 + 系统使用率兜底
@@ -355,7 +386,8 @@ $line: #f1f3f8;
   box-sizing: border-box;
   background: $page-bg;
 
-  :deep(.res-icon) {
+  :deep(.res-icon),
+  :deep(.disk-icon) {
     font-family: 'iconfont' !important;
   }
 }
@@ -603,44 +635,103 @@ $line: #f1f3f8;
 }
 
 /* 磁盘 */
-.disk-item {
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid $line;
+.disk-list {
+  padding-top: 20rpx;
 
-  &.is-last {
-    padding-bottom: 6rpx;
-    border-bottom: none;
+  .disk-item + .disk-item {
+    margin-top: 16rpx;
   }
+}
+
+.disk-item {
+  padding: 22rpx 24rpx 24rpx;
+  border-radius: 20rpx;
+  background: #fafbfe;
+  border: 1rpx solid #f1f3f9;
 }
 
 .disk-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14rpx;
+  margin-bottom: 16rpx;
+}
+
+.disk-name {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.disk-icon-box {
+  flex-shrink: 0;
+  width: 44rpx;
+  height: 44rpx;
+  margin-right: 12rpx;
+  border-radius: 12rpx;
+  background: $brand-light;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .disk-path {
   flex: 1;
   min-width: 0;
-  font-size: 26rpx;
-  font-weight: 500;
+  font-size: 25rpx;
+  font-weight: 600;
   color: $text-main;
+  line-height: 1.35;
   word-break: break-all;
 }
 
 .disk-percent {
-  margin-left: 20rpx;
-  font-size: 26rpx;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 3rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.5;
 }
 
-.disk-detail {
-  margin-top: 12rpx;
-  font-size: 22rpx;
+.disk-stats {
+  display: flex;
+  align-items: center;
+  margin-top: 18rpx;
+}
+
+.disk-stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.disk-stat-label {
+  font-size: 21rpx;
   color: $text-muted;
-  line-height: 1.45;
+  line-height: 1.3;
+}
+
+.disk-stat-value {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: $text-sub;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.disk-stat-divider {
+  flex-shrink: 0;
+  width: 1rpx;
+  height: 28rpx;
+  margin: 0 18rpx;
+  background: $line;
 }
 
 .empty-tip {

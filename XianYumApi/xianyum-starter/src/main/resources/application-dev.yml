@@ -235,3 +235,9 @@ cosid:
   snowflake:
     # 开启雪花ID生成器（趋势递增，ID内置时间戳、机器号、序列号，可解析）
     enabled: true
+
+# 消息中心配置
+xianyum:
+  message:
+    crypto:
+      key: ${MESSAGE_CRYPTO_KEY:}

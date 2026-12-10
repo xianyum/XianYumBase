@@ -35,6 +35,14 @@ public enum RedisKeyEnum {
     // ======================== xianyum-message模块 ========================
     MESSAGE_WECHAT_TOKEN("xianyum-message:wechat:"),
     MESSAGE_CONFIG_PREFIX("xianyum-message:config:"),
+    /** 未读汇总缓存：hash {direct,broadcast}，TTL 300s */
+    MESSAGE_UNREAD("xianyum-message:unread:%s"),
+    /** 广播序号分配：string INCR，永不过期（丢失时按 max(seq_no) 恢复） */
+    MESSAGE_BROADCAST_SEQ("xianyum-message:broadcast:seq"),
+    /** 未读汇总缓存版本：广播未读变化时 INCR，旧版本 hash 自然过期 */
+    MESSAGE_UNREAD_VERSION("xianyum-message:unread:version"),
+    /** 组限流计数：groupId × eventCode × 窗口起点，TTL = 限流窗口 */
+    MESSAGE_RATE_LIMIT("xianyum-message:rate:%s:%s:%s"),
 
     // ======================== xianyum-proxy模块 ========================
     PROXY_PROXY_LOG_IGNORE_SAVE("xianyum-proxy:proxy_log:ignore_save:flag"),

@@ -1,0 +1,32 @@
+package cn.xianyum.message.entity.response;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.Data;
+
+/**
+ * 管理端消息详情
+ *
+ * <p>在列表项基础上补充正文、变量原文与跳转字段。</p>
+ */
+@Data
+@JsonIgnoreProperties({"createBy", "createByName", "updateBy", "updateByName", "updateTime", "signature"})
+public class MsgMessageDetailResponse extends MsgMessageSummaryResponse {
+
+    /** 渲染后的正文 */
+    private String content;
+
+    /** 渲染入参原文，JSON 字符串 */
+    private String variables;
+
+    /** 通用跳转地址 */
+    private String jumpPath;
+
+    /** uniapp 端跳转地址 */
+    private String jumpPathApp;
+
+    /** PC 端跳转地址 */
+    private String jumpPathPc;
+
+    /** 幂等键 */
+    private String idemKey;
+}

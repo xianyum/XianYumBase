@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.xianyum.message.dao.MsgInboxMapper">
+
+    <insert id="insertBatch">
+        INSERT IGNORE INTO msg_inbox(
+            id, message_id, user_id, read_flag,
+            create_time, create_by, create_by_name,
+            update_time, update_by, update_by_name
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.messageId}, #{item.userId}, #{item.readFlag},
+             NOW(), '-1', 'system', NOW(), '-1', 'system')
+        </foreach>
+    </insert>
+</mapper>

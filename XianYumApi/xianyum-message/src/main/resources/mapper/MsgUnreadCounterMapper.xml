@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.xianyum.message.dao.MsgUnreadCounterMapper">
+
+    <insert id="increaseDirect">
+        INSERT INTO msg_unread_counter(
+            user_id, direct_unread, broadcast_unread,
+            create_time, create_by, create_by_name,
+            update_time, update_by, update_by_name
+        ) VALUES
+        <foreach collection="userIds" item="userId" separator=",">
+            (#{userId}, #{delta}, 0, NOW(), '-1', 'system', NOW(), '-1', 'system')
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            direct_unread = direct_unread + VALUES(direct_unread),
+            update_time = NOW()
+    </insert>
+
+    <update id="decreaseDirect">
+        UPDATE msg_unread_counter
+        SET direct_unread = GREATEST(direct_unread - #{delta}, 0),
+            update_time = NOW()
+        WHERE user_id = #{userId}
+    </update>
+</mapper>

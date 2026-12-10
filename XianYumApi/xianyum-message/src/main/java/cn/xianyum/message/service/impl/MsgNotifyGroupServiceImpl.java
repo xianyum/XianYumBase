@@ -1,0 +1,441 @@
+package cn.xianyum.message.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.common.entity.base.PageResponse;
+import cn.xianyum.common.exception.SoException;
+import cn.xianyum.common.utils.IdGeneratorUtil;
+import cn.xianyum.message.constant.MsgConstants;
+import cn.xianyum.message.dao.MsgChannelAccountMapper;
+import cn.xianyum.message.dao.MsgEventGroupMapper;
+import cn.xianyum.message.dao.MsgEventMapper;
+import cn.xianyum.message.dao.MsgGroupChannelMapper;
+import cn.xianyum.message.dao.MsgGroupMemberMapper;
+import cn.xianyum.message.dao.MsgNotifyGroupMapper;
+import cn.xianyum.message.entity.po.MsgChannelAccountEntity;
+import cn.xianyum.message.entity.po.MsgEventEntity;
+import cn.xianyum.message.entity.po.MsgEventGroupEntity;
+import cn.xianyum.message.entity.po.MsgGroupChannelEntity;
+import cn.xianyum.message.entity.po.MsgGroupMemberEntity;
+import cn.xianyum.message.entity.po.MsgNotifyGroupEntity;
+import cn.xianyum.message.entity.request.MsgEventGroupRequest;
+import cn.xianyum.message.entity.request.MsgGroupChannelRequest;
+import cn.xianyum.message.entity.request.MsgGroupMemberRequest;
+import cn.xianyum.message.entity.request.MsgNotifyGroupRequest;
+import cn.xianyum.message.entity.response.MsgEventGroupResponse;
+import cn.xianyum.message.entity.response.MsgGroupChannelResponse;
+import cn.xianyum.message.entity.response.MsgGroupMemberResponse;
+import cn.xianyum.message.entity.response.MsgNotifyGroupResponse;
+import cn.xianyum.message.enums.MsgChannelTypeEnum;
+import cn.xianyum.message.enums.MsgMemberTypeEnum;
+import cn.xianyum.message.infra.cache.MsgConfigCache;
+import cn.xianyum.message.service.MsgNotifyGroupService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+@Service
+@Slf4j
+public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
+
+    /** 需要指定账号的渠道（webhook 类与企微/公众号） */
+    private static final Set<String> ACCOUNT_REQUIRED_CHANNELS = Set.of(
+            MsgChannelTypeEnum.WECHAT.getCode(),
+            MsgChannelTypeEnum.WECHAT_MP.getCode(),
+            MsgChannelTypeEnum.DD_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.FS_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.WECHAT_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.CUSTOM_WEBHOOK.getCode());
+
+    @Autowired
+    private MsgNotifyGroupMapper msgNotifyGroupMapper;
+
+    @Autowired
+    private MsgGroupMemberMapper msgGroupMemberMapper;
+
+    @Autowired
+    private MsgGroupChannelMapper msgGroupChannelMapper;
+
+    @Autowired
+    private MsgEventGroupMapper msgEventGroupMapper;
+
+    @Autowired
+    private MsgEventMapper msgEventMapper;
+
+    @Autowired
+    private MsgChannelAccountMapper msgChannelAccountMapper;
+
+    @Autowired
+    private MsgConfigCache msgConfigCache;
+
+    @Override
+    public PageResponse<MsgNotifyGroupResponse> getPage(MsgNotifyGroupRequest request) {
+        Page<MsgNotifyGroupEntity> page = new Page<>(request.getPageNum(), request.getPageSize());
+        LambdaQueryWrapper<MsgNotifyGroupEntity> queryWrapper = Wrappers.<MsgNotifyGroupEntity>lambdaQuery()
+                .like(StrUtil.isNotBlank(request.getGroupCode()), MsgNotifyGroupEntity::getGroupCode, request.getGroupCode())
+                .like(StrUtil.isNotBlank(request.getGroupName()), MsgNotifyGroupEntity::getGroupName, request.getGroupName())
+                .eq(request.getStatus() != null, MsgNotifyGroupEntity::getStatus, request.getStatus())
+                .orderByDesc(MsgNotifyGroupEntity::getId);
+        IPage<MsgNotifyGroupEntity> pageResult = msgNotifyGroupMapper.selectPage(page, queryWrapper);
+        return PageResponse.of(pageResult, MsgNotifyGroupResponse.class);
+    }
+
+    @Override
+    public MsgNotifyGroupResponse getById(String id) {
+        if (StrUtil.isBlank(id)) {
+            throw new SoException("id不能为空");
+        }
+        MsgNotifyGroupEntity entity = msgNotifyGroupMapper.selectById(id);
+        return BeanUtil.toBean(entity, MsgNotifyGroupResponse.class);
+    }
+
+    @Override
+    public Integer save(MsgNotifyGroupRequest request) {
+        validateGroup(request);
+        MsgNotifyGroupEntity bean = BeanUtil.toBean(request, MsgNotifyGroupEntity.class);
+        bean.setId(IdGeneratorUtil.nextIdStr());
+        int count;
+        try {
+            count = msgNotifyGroupMapper.insert(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("通知组编码已存在");
+        }
+        msgConfigCache.evictGroup(bean.getId());
+        return count;
+    }
+
+    @Override
+    public Integer update(MsgNotifyGroupRequest request) {
+        if (StrUtil.isBlank(request.getId())) {
+            throw new SoException("id不能为空");
+        }
+        validateGroup(request);
+        if (msgNotifyGroupMapper.selectById(request.getId()) == null) {
+            throw new SoException("通知组不存在");
+        }
+        MsgNotifyGroupEntity bean = BeanUtil.toBean(request, MsgNotifyGroupEntity.class);
+        int count;
+        try {
+            count = msgNotifyGroupMapper.updateById(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("通知组编码已存在");
+        }
+        msgConfigCache.evictGroup(request.getId());
+        return count;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteById(String[] ids) {
+        if (ids == null || ids.length == 0) {
+            throw new SoException("id不能为空");
+        }
+        for (String id : ids) {
+            Long eventCount = msgEventGroupMapper.selectCount(Wrappers.<MsgEventGroupEntity>lambdaQuery()
+                    .eq(MsgEventGroupEntity::getGroupId, id));
+            if (eventCount != null && eventCount > 0) {
+                throw new SoException("通知组已被事件绑定，禁止删除");
+            }
+        }
+        for (String id : ids) {
+            msgGroupMemberMapper.delete(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
+                    .eq(MsgGroupMemberEntity::getGroupId, id));
+            msgGroupChannelMapper.delete(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                    .eq(MsgGroupChannelEntity::getGroupId, id));
+        }
+        msgNotifyGroupMapper.deleteByIds(Arrays.asList(ids));
+        Arrays.stream(ids).forEach(msgConfigCache::evictGroup);
+    }
+
+    @Override
+    public List<MsgGroupMemberResponse> getMemberList(String groupId) {
+        if (StrUtil.isBlank(groupId)) {
+            throw new SoException("groupId不能为空");
+        }
+        List<MsgGroupMemberEntity> list = msgGroupMemberMapper.selectList(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
+                .eq(MsgGroupMemberEntity::getGroupId, groupId)
+                .orderByDesc(MsgGroupMemberEntity::getId));
+        return BeanUtil.copyToList(list, MsgGroupMemberResponse.class);
+    }
+
+    @Override
+    public Integer saveMember(MsgGroupMemberRequest request) {
+        validateMember(request);
+        MsgGroupMemberEntity bean = BeanUtil.toBean(request, MsgGroupMemberEntity.class);
+        bean.setId(IdGeneratorUtil.nextIdStr());
+        int count;
+        try {
+            count = msgGroupMemberMapper.insert(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("通知组成员已存在");
+        }
+        msgConfigCache.evictGroup(request.getGroupId());
+        return count;
+    }
+
+    @Override
+    public Integer updateMember(MsgGroupMemberRequest request) {
+        if (StrUtil.isBlank(request.getId())) {
+            throw new SoException("id不能为空");
+        }
+        validateMember(request);
+        MsgGroupMemberEntity old = msgGroupMemberMapper.selectById(request.getId());
+        MsgGroupMemberEntity bean = BeanUtil.toBean(request, MsgGroupMemberEntity.class);
+        int count = msgGroupMemberMapper.updateById(bean);
+        if (old != null) {
+            msgConfigCache.evictGroup(old.getGroupId());
+        }
+        if (!request.getGroupId().equals(old == null ? null : old.getGroupId())) {
+            msgConfigCache.evictGroup(request.getGroupId());
+        }
+        return count;
+    }
+
+    @Override
+    public void deleteMember(String[] ids) {
+        if (ids == null || ids.length == 0) {
+            throw new SoException("id不能为空");
+        }
+        List<MsgGroupMemberEntity> list = msgGroupMemberMapper.selectBatchIds(Arrays.asList(ids));
+        msgGroupMemberMapper.deleteByIds(Arrays.asList(ids));
+        list.stream().map(MsgGroupMemberEntity::getGroupId).distinct().forEach(msgConfigCache::evictGroup);
+    }
+
+    @Override
+    public List<MsgGroupChannelResponse> getChannelList(String groupId) {
+        if (StrUtil.isBlank(groupId)) {
+            throw new SoException("groupId不能为空");
+        }
+        List<MsgGroupChannelEntity> list = msgGroupChannelMapper.selectList(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                .eq(MsgGroupChannelEntity::getGroupId, groupId)
+                .orderByDesc(MsgGroupChannelEntity::getId));
+        return BeanUtil.copyToList(list, MsgGroupChannelResponse.class);
+    }
+
+    @Override
+    public Integer saveChannel(MsgGroupChannelRequest request) {
+        validateGroupChannel(request);
+        if (request.getPriority() == null) {
+            request.setPriority(MsgConstants.DEFAULT_PRIORITY);
+        }
+        MsgGroupChannelEntity bean = BeanUtil.toBean(request, MsgGroupChannelEntity.class);
+        bean.setId(IdGeneratorUtil.nextIdStr());
+        int count;
+        try {
+            count = msgGroupChannelMapper.insert(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("该通知组已配置该渠道账号");
+        }
+        msgConfigCache.evictGroup(request.getGroupId());
+        return count;
+    }
+
+    @Override
+    public Integer updateChannel(MsgGroupChannelRequest request) {
+        if (StrUtil.isBlank(request.getId())) {
+            throw new SoException("id不能为空");
+        }
+        validateGroupChannel(request);
+        if (request.getPriority() == null) {
+            request.setPriority(MsgConstants.DEFAULT_PRIORITY);
+        }
+        MsgGroupChannelEntity old = msgGroupChannelMapper.selectById(request.getId());
+        MsgGroupChannelEntity bean = BeanUtil.toBean(request, MsgGroupChannelEntity.class);
+        int count;
+        try {
+            count = msgGroupChannelMapper.updateById(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("该通知组已配置该渠道账号");
+        }
+        if (old != null) {
+            msgConfigCache.evictGroup(old.getGroupId());
+        }
+        if (!request.getGroupId().equals(old == null ? null : old.getGroupId())) {
+            msgConfigCache.evictGroup(request.getGroupId());
+        }
+        return count;
+    }
+
+    @Override
+    public void deleteChannel(String[] ids) {
+        if (ids == null || ids.length == 0) {
+            throw new SoException("id不能为空");
+        }
+        List<MsgGroupChannelEntity> list = msgGroupChannelMapper.selectBatchIds(Arrays.asList(ids));
+        msgGroupChannelMapper.deleteByIds(Arrays.asList(ids));
+        list.stream().map(MsgGroupChannelEntity::getGroupId).distinct().forEach(msgConfigCache::evictGroup);
+    }
+
+    @Override
+    public List<MsgEventGroupResponse> getEventList(String groupId) {
+        if (StrUtil.isBlank(groupId)) {
+            throw new SoException("groupId不能为空");
+        }
+        List<MsgEventGroupEntity> list = msgEventGroupMapper.selectList(Wrappers.<MsgEventGroupEntity>lambdaQuery()
+                .eq(MsgEventGroupEntity::getGroupId, groupId)
+                .orderByDesc(MsgEventGroupEntity::getId));
+        return BeanUtil.copyToList(list, MsgEventGroupResponse.class);
+    }
+
+    @Override
+    public Integer saveEvent(MsgEventGroupRequest request) {
+        validateEventGroup(request);
+        MsgEventGroupEntity bean = BeanUtil.toBean(request, MsgEventGroupEntity.class);
+        bean.setId(IdGeneratorUtil.nextIdStr());
+        int count;
+        try {
+            count = msgEventGroupMapper.insert(bean);
+        } catch (DuplicateKeyException e) {
+            throw new SoException("该事件已绑定该通知组");
+        }
+        msgConfigCache.evictGroup(request.getGroupId());
+        return count;
+    }
+
+    @Override
+    public void deleteEvent(String[] ids) {
+        if (ids == null || ids.length == 0) {
+            throw new SoException("id不能为空");
+        }
+        List<MsgEventGroupEntity> list = msgEventGroupMapper.selectBatchIds(Arrays.asList(ids));
+        msgEventGroupMapper.deleteByIds(Arrays.asList(ids));
+        list.stream().map(MsgEventGroupEntity::getGroupId).distinct().forEach(msgConfigCache::evictGroup);
+    }
+
+    private void validateGroup(MsgNotifyGroupRequest request) {
+        if (StrUtil.isBlank(request.getGroupCode())) {
+            throw new SoException("通知组编码不能为空");
+        }
+        if (!MsgConstants.UPPER_CODE_PATTERN.matcher(request.getGroupCode()).matches()) {
+            throw new SoException("通知组编码必须为2-64位大写字母、数字或下划线");
+        }
+        if (StrUtil.isBlank(request.getGroupName())) {
+            throw new SoException("通知组名称不能为空");
+        }
+        boolean hasSilentStart = request.getSilentStartTime() != null;
+        boolean hasSilentEnd = request.getSilentEndTime() != null;
+        if (hasSilentStart != hasSilentEnd) {
+            throw new SoException("静默开始时间与结束时间必须同时填写或同时为空");
+        }
+        if (hasSilentStart && request.getSilentStartTime().equals(request.getSilentEndTime())) {
+            throw new SoException("静默开始时间与结束时间不能相等");
+        }
+        boolean hasLimitCount = request.getRateLimitCount() != null;
+        boolean hasLimitWindow = request.getRateLimitWindow() != null;
+        if (hasLimitCount != hasLimitWindow) {
+            throw new SoException("限流条数与限流窗口必须同时填写或同时为空");
+        }
+        if (hasLimitCount && (request.getRateLimitCount() <= 0 || request.getRateLimitWindow() <= 0)) {
+            throw new SoException("限流条数与限流窗口必须大于0");
+        }
+    }
+
+    private void validateMember(MsgGroupMemberRequest request) {
+        requireGroup(request.getGroupId());
+        MsgMemberTypeEnum memberType = requireMemberType(request.getMemberType());
+        if (memberType == MsgMemberTypeEnum.USER || memberType == MsgMemberTypeEnum.ROLE) {
+            if (StrUtil.isBlank(request.getMemberValue())) {
+                throw new SoException("成员值不能为空");
+            }
+            if (StrUtil.isNotBlank(request.getChannelType()) || StrUtil.isNotBlank(request.getAccountId())) {
+                throw new SoException("用户/角色成员无需配置渠道与账号");
+            }
+        } else if (memberType == MsgMemberTypeEnum.ALL) {
+            if (StrUtil.isNotBlank(request.getChannelType()) || StrUtil.isNotBlank(request.getAccountId())) {
+                throw new SoException("全员成员无需配置渠道与账号");
+            }
+            request.setMemberValue(MsgMemberTypeEnum.ALL.getCode());
+        } else if (memberType == MsgMemberTypeEnum.DEPT) {
+            throw new SoException("部门成员暂未支持");
+        } else if (memberType == MsgMemberTypeEnum.TARGET) {
+            if (StrUtil.isBlank(request.getMemberValue())) {
+                throw new SoException("目标地址不能为空");
+            }
+            MsgChannelTypeEnum channelType = requireChannelType(request.getChannelType());
+            if (ACCOUNT_REQUIRED_CHANNELS.contains(channelType.getCode())) {
+                if (StrUtil.isBlank(request.getAccountId())) {
+                    throw new SoException("目标渠道账号不能为空");
+                }
+                MsgChannelAccountEntity account = msgChannelAccountMapper.selectById(request.getAccountId());
+                if (account == null) {
+                    throw new SoException("渠道账号不存在");
+                }
+                if (!channelType.getCode().equals(account.getChannelType())) {
+                    throw new SoException("渠道类型与账号不一致");
+                }
+            }
+        }
+    }
+
+    private void validateGroupChannel(MsgGroupChannelRequest request) {
+        requireGroup(request.getGroupId());
+        MsgChannelTypeEnum channelType = requireChannelType(request.getChannelType());
+        if (StrUtil.isBlank(request.getAccountId())) {
+            throw new SoException("渠道账号不能为空");
+        }
+        MsgChannelAccountEntity account = msgChannelAccountMapper.selectById(request.getAccountId());
+        if (account == null) {
+            throw new SoException("渠道账号不存在");
+        }
+        if (!channelType.getCode().equals(account.getChannelType())) {
+            throw new SoException("渠道类型与账号不一致");
+        }
+    }
+
+    private void validateEventGroup(MsgEventGroupRequest request) {
+        if (StrUtil.isBlank(request.getEventCode())) {
+            throw new SoException("事件编码不能为空");
+        }
+        Long eventCount = msgEventMapper.selectCount(Wrappers.<MsgEventEntity>lambdaQuery()
+                .eq(MsgEventEntity::getEventCode, request.getEventCode()));
+        if (eventCount == null || eventCount == 0) {
+            throw new SoException("事件不存在");
+        }
+        requireGroup(request.getGroupId());
+    }
+
+    private MsgNotifyGroupEntity requireGroup(String groupId) {
+        if (StrUtil.isBlank(groupId)) {
+            throw new SoException("groupId不能为空");
+        }
+        MsgNotifyGroupEntity group = msgNotifyGroupMapper.selectById(groupId);
+        if (group == null) {
+            throw new SoException("通知组不存在");
+        }
+        return group;
+    }
+
+    private MsgMemberTypeEnum requireMemberType(String code) {
+        if (StrUtil.isBlank(code)) {
+            throw new SoException("成员类型不能为空");
+        }
+        for (MsgMemberTypeEnum memberType : MsgMemberTypeEnum.values()) {
+            if (memberType.getCode().equals(code)) {
+                return memberType;
+            }
+        }
+        throw new SoException("成员类型不合法");
+    }
+
+    private MsgChannelTypeEnum requireChannelType(String code) {
+        if (StrUtil.isBlank(code)) {
+            throw new SoException("渠道类型不能为空");
+        }
+        for (MsgChannelTypeEnum channelType : MsgChannelTypeEnum.values()) {
+            if (channelType.getCode().equals(code) && channelType != MsgChannelTypeEnum.NONE) {
+                return channelType;
+            }
+        }
+        throw new SoException("渠道类型不合法");
+    }
+}

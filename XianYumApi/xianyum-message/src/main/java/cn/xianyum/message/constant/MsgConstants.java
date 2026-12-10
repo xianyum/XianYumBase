@@ -1,0 +1,74 @@
+package cn.xianyum.message.constant;
+
+import java.util.regex.Pattern;
+
+/**
+ * 消息中心常量
+ *
+ * @author xianyum
+ */
+public final class MsgConstants {
+
+    /** 编码格式：2-64 位大写字母、数字或下划线（事件编码、通知组编码共用） */
+    public static final Pattern UPPER_CODE_PATTERN = Pattern.compile("^[A-Z0-9_]{2,64}$");
+
+    /** HTTP 协议前缀 */
+    public static final String HTTP_PREFIX = "http://";
+
+    /** HTTPS 协议前缀 */
+    public static final String HTTPS_PREFIX = "https://";
+
+    /** 默认优先级 */
+    public static final int DEFAULT_PRIORITY = 0;
+
+    /** 摘要最大长度（字符） */
+    public static final int SUMMARY_MAX_LENGTH = 100;
+
+    /** 单次收件人上限 */
+    public static final int MAX_RECIPIENTS = 1000;
+
+    /** 游标分页单页上限 */
+    public static final int MAX_PAGE_SIZE = 100;
+
+    /** 系统操作人ID */
+    public static final String SYSTEM_OPERATOR_ID = "-1";
+
+    /** 系统操作人名称 */
+    public static final String SYSTEM_OPERATOR_NAME = "system";
+
+    /** 消息未撤回 */
+    public static final int RECALL_FLAG_NO = 0;
+
+    /** 消息已撤回 */
+    public static final int RECALL_FLAG_YES = 1;
+
+    /** 收件记录未读 */
+    public static final int READ_FLAG_UNREAD = 0;
+
+    /** 收件记录已读 */
+    public static final int READ_FLAG_READ = 1;
+
+    /** 客户端类型请求头 */
+    public static final String HEADER_CLIENT_TYPE = "X-Client-Type";
+
+    /** 客户端类型：APP */
+    public static final String CLIENT_APP = "APP";
+
+    /** 客户端类型：PC */
+    public static final String CLIENT_PC = "PC";
+
+    /** 管理端人工自由编辑消息的事件编码 */
+    public static final String ADMIN_MANUAL_NOTIFY_EVENT = "ADMIN_MANUAL_NOTIFY";
+
+    /** 消息标题最大长度（字符） */
+    public static final int MAX_TITLE_LENGTH = 255;
+
+    /** 消息正文最大长度（字符） */
+    public static final int MAX_CONTENT_LENGTH = 5000;
+
+    /** 广播收件概况说明：读扩散不记录逐人已读 */
+    public static final String BROADCAST_READ_NOTE = "广播采用读扩散，不记录逐人已读";
+
+    private MsgConstants() {
+    }
+}

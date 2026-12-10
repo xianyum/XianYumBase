@@ -22,6 +22,8 @@ const service = axios.create({
 
 // request拦截器
 service.interceptors.request.use(config => {
+  // 管理端统一标识客户端类型，服务端据此解析 PC 端跳转地址
+  config.headers['X-Client-Type'] = 'PC'
   // 是否需要设置 token
   const isToken = (config.headers || {}).isToken === false
   // 是否需要防止数据重复提交
