@@ -51,14 +51,14 @@
           </el-table-column>
           <el-table-column label="关联通知组" min-width="180" align="center">
             <template #default="{ row }">
-              <div v-if="canViewGroups && (eventGroupMap[row.eventCode] || []).length" class="mc-member-tags">
+              <div v-if="canViewGroups && rowGroupNames(row).length" class="mc-member-tags mc-member-tags--center">
                 <el-tag
-                  v-for="group in eventGroupMap[row.eventCode]"
-                  :key="group.id"
+                  v-for="(name, index) in rowGroupNames(row)"
+                  :key="`${row.eventCode}-${index}`"
                   size="small"
                   type="info"
                   class="mc-tag-gap"
-                >{{ group.name }}</el-tag>
+                >{{ name }}</el-tag>
               </div>
               <el-tag v-else-if="canViewGroups" size="small" type="warning">未绑定</el-tag>
               <span v-else class="mc-muted">-</span>
@@ -248,21 +248,21 @@
         push 标题要短，建议按渠道调整。<b>外发链接只支持完整地址</b>，未填写时使用事件通用跳转。
       </div>
       <el-table v-loading="templateLoading" :data="templateRows" size="small">
-        <el-table-column label="渠道" width="160">
+        <el-table-column label="渠道" width="160" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="channelType(row.channel)" effect="plain">{{ channelLabel(row.channel) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="格式" width="100">
+        <el-table-column label="格式" width="100" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.template" size="small" type="info">{{ row.template.contentFormat }}</el-tag>
             <el-tag v-else size="small" type="info">回退默认</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="标题模板" min-width="160" show-overflow-tooltip>
+        <el-table-column label="标题模板" min-width="160" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ row.template?.titleTemplate || '-' }}</template>
         </el-table-column>
-        <el-table-column label="正文模板（截断）" min-width="200" show-overflow-tooltip>
+        <el-table-column label="正文模板（截断）" min-width="200" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ stripHtml(row.template?.contentTemplate) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right" align="center">
@@ -351,7 +351,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, Document, Edit, Plus } from '@element-plus/icons-vue'
 import { checkPermi } from '@/utils/permission'
@@ -374,8 +374,6 @@ import {
   channelType,
   isAbsoluteUrl,
   loadAllEvents,
-  loadAllGroups,
-  loadEventGroupBindings,
   parseVariableSchema,
   toUpperCode
 } from '../shared'
@@ -396,7 +394,6 @@ const queryParams = ref({
 })
 
 const bizOptions = ref([])
-const eventGroupMap = ref({})
 const canViewGroups = ref(
   checkPermi(['message:notify-group:page']) && checkPermi(['message:notify-group:query'])
 )
@@ -555,12 +552,13 @@ async function loadMeta() {
   try {
     const allEvents = await loadAllEvents()
     bizOptions.value = [...new Set(allEvents.map(item => item.bizType).filter(Boolean))]
-    if (!canViewGroups.value) return
-    const groups = await loadAllGroups()
-    eventGroupMap.value = await loadEventGroupBindings(groups)
   } catch {
     // 元数据加载失败不阻塞列表
   }
+}
+
+function rowGroupNames(row) {
+  return Array.isArray(row.groupNames) ? row.groupNames : []
 }
 
 function handleQuery() {
@@ -814,9 +812,20 @@ function stripHtml(value) {
   return String(value || '').replace(/<[^>]+>/g, '').slice(0, 60)
 }
 
+let activated = false
+
 onMounted(() => {
   getList()
   loadMeta()
+})
+
+onActivated(() => {
+  if (activated) {
+    getList()
+    loadMeta()
+  } else {
+    activated = true
+  }
 })
 </script>
 

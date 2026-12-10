@@ -144,6 +144,7 @@
 .mc-channel-tags {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
 }
 
@@ -151,6 +152,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.mc-member-tags--center {
+  justify-content: center;
 }
 
 .mc-tag-gap {

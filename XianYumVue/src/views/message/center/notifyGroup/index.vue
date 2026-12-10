@@ -167,15 +167,15 @@
             <b>渠道目标</b>（TARGET）自带渠道和账号，只做外部渠道发送，不生成站内消息。业务方明确指定收件人时，本组成员不再生效。
           </div>
           <el-table :data="members" size="small" row-key="id">
-            <el-table-column label="类型" width="110">
+            <el-table-column label="类型" width="110" align="center">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.memberType === 'TARGET' ? 'warning' : 'primary'">{{ row.memberType }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="成员 / 地址" min-width="160" show-overflow-tooltip>
+            <el-table-column label="成员 / 地址" min-width="160" align="center" show-overflow-tooltip>
               <template #default="{ row }">{{ memberDisplay(row) }}</template>
             </el-table-column>
-            <el-table-column label="渠道 · 账号" min-width="150">
+            <el-table-column label="渠道 · 账号" min-width="150" align="center">
               <template #default="{ row }">
                 <span v-if="row.memberType === 'TARGET'" class="mc-mono">{{ targetChannelText(row) }}</span>
                 <span v-else class="mc-muted">-</span>
@@ -272,12 +272,12 @@
             同一渠道可以配置多个账号，优先级数字越小越优先。发送失败不会自动切换账号；需要更换账号时，可在人工重试时指定。
           </div>
           <el-table :data="channels" size="small" row-key="id">
-            <el-table-column label="渠道" width="150">
+            <el-table-column label="渠道" width="150" align="center">
               <template #default="{ row }">
                 <el-tag size="small" :type="channelType(row.channelType)" effect="plain">{{ row.channelType }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="账号" min-width="160">
+            <el-table-column label="账号" min-width="160" align="center">
               <template #default="{ row }">{{ accountName(row.accountId) }}</template>
             </el-table-column>
             <el-table-column label="优先级" prop="priority" width="90" align="center" />
@@ -415,12 +415,12 @@
             一个事件可以关联多个通知组，一个通知组也可以服务多个事件；删除通知组前需先解除与事件的关联。
           </div>
           <el-table :data="bindings" size="small" row-key="id">
-            <el-table-column label="事件编码" width="240">
+            <el-table-column label="事件编码" width="240" align="center">
               <template #default="{ row }">
                 <span class="mc-mono">{{ row.eventCode }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="事件名称" min-width="160">
+            <el-table-column label="事件名称" min-width="160" align="center">
               <template #default="{ row }">{{ eventName(row.eventCode) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="90" align="center">
