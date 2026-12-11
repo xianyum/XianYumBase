@@ -2,6 +2,7 @@ package cn.xianyum.message.constant;
 
 import cn.xianyum.message.enums.MsgChannelTypeEnum;
 
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -85,6 +86,61 @@ public final class MsgConstants {
             MsgChannelTypeEnum.FS_WEBHOOK.getCode(),
             MsgChannelTypeEnum.WECHAT_WEBHOOK.getCode(),
             MsgChannelTypeEnum.CUSTOM_WEBHOOK.getCode());
+
+    /** 邮件渠道默认 SMTP 端口 */
+    public static final int DEFAULT_SMTP_PORT = 465;
+
+    /** 邮件渠道默认开启 SSL */
+    public static final boolean DEFAULT_SMTP_SSL = true;
+
+    /** 渠道返回错误摘要最大长度（字符），超出截断 */
+    public static final int MAX_ERROR_MSG_LENGTH = 500;
+
+    /** 投递目标哈希分隔符 */
+    public static final String TARGET_HASH_SEPARATOR = "|";
+
+    /** 目标地址缺失时的哈希前缀，拼接组ID保证稳定且非空 */
+    public static final String MISSING_TARGET_HASH_PREFIX = "MISSING:";
+
+    /** 企业微信获取 access_token 接口地址 */
+    public static final String WECHAT_TOKEN_URL = "https://qyapi.weixin.qq.com/cgi-bin/gettoken";
+
+    /** 企业微信应用消息发送接口地址 */
+    public static final String WECHAT_MESSAGE_SEND_URL = "https://qyapi.weixin.qq.com/cgi-bin/message/send";
+
+    /** 企业微信 access_token 缓存提前量（秒），避免临界过期 */
+    public static final long WECHAT_TOKEN_CACHE_SAFE_SECONDS = 300L;
+
+    /** 企业微信 access_token 最小缓存时长（秒） */
+    public static final long WECHAT_TOKEN_MIN_CACHE_SECONDS = 60L;
+
+    /** 企业微信默认收件人（部门/成员/标签，全部成员） */
+    public static final String WECHAT_DEFAULT_TO_USER = "@all";
+
+    /** 企业微信文本卡片跳转按钮文字 */
+    public static final String WECHAT_TEXT_CARD_BUTTON = "详情";
+
+    /** 企业微信接口成功错误码 */
+    public static final int WECHAT_SUCCESS_ERR_CODE = 0;
+
+    /** 企业微信失效错误码，命中后清缓存重试一次 */
+    public static final Set<String> WECHAT_INVALID_TOKEN_ERROR_CODES = Set.of("40014", "41001", "42001");
+
+    /** 换行标签（<br> / <br/> / <br style="...">），纯文本渠道发送前转为真实换行 */
+    public static final Pattern BR_TAG_PATTERN = Pattern.compile("(?i)<br\\s*/?[^>]*>");
+
+    /** 块级结束标签（</p>、</div>、</li> 等），纯文本渠道发送前转为真实换行 */
+    public static final Pattern BLOCK_END_TAG_PATTERN = Pattern.compile(
+            "(?i)</(p|div|li|tr|h[1-6]|blockquote|pre|section|article|table|ul|ol|dd|dt)>");
+
+    /** 水平线标签（<hr> / <hr/>），纯文本渠道发送前转为真实换行 */
+    public static final Pattern HR_TAG_PATTERN = Pattern.compile("(?i)<hr\\s*/?[^>]*>");
+
+    /** 连续空行折叠：两个及以上换行（可带空白）压缩为两个换行 */
+    public static final Pattern MULTI_LINE_BREAK_PATTERN = Pattern.compile("(?:\\n[\\t ]*){2,}");
+
+    /** 纯文本渠道的换行符 */
+    public static final String LINE_BREAK = "\n";
 
     private MsgConstants() {
     }

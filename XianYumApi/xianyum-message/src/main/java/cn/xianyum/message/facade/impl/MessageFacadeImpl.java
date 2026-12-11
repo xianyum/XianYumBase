@@ -17,6 +17,7 @@ import cn.xianyum.message.entity.command.NotifyUsersCommand;
 import cn.xianyum.message.entity.po.MsgEventEntity;
 import cn.xianyum.message.entity.po.MsgInboxEntity;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
+import cn.xianyum.message.entity.vo.MsgDeliveryTarget;
 import cn.xianyum.message.entity.vo.MsgRecipientResult;
 import cn.xianyum.message.entity.vo.MsgRenderResult;
 import cn.xianyum.message.enums.MsgAllowBroadcastEnum;
@@ -25,6 +26,8 @@ import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.infra.cache.MsgConfigCache;
+import cn.xianyum.message.service.MsgDeliveryService;
+import cn.xianyum.message.service.MsgDeliveryTargetBuilder;
 import cn.xianyum.message.service.MsgIdempotencyService;
 import cn.xianyum.message.service.MsgRecipientResolver;
 import cn.xianyum.message.service.MsgRenderService;
@@ -72,6 +75,12 @@ public class MessageFacadeImpl implements MessageFacade {
     private MsgUnreadService msgUnreadService;
 
     @Autowired
+    private MsgDeliveryTargetBuilder msgDeliveryTargetBuilder;
+
+    @Autowired
+    private MsgDeliveryService msgDeliveryService;
+
+    @Autowired
     private MsgMessageMapper msgMessageMapper;
 
     @Autowired
@@ -88,9 +97,6 @@ public class MessageFacadeImpl implements MessageFacade {
         MsgEventEntity event = requireEnabledEvent(command.getEventCode());
         MsgRecipientResult recipients = msgRecipientResolver.resolve(event.getEventCode(), command.getUserIds());
         List<String> userIds = recipients.getUserIds();
-        if (CollUtil.isEmpty(userIds)) {
-            throw new SoException("未解析到收件人");
-        }
         String idemKey = msgIdempotencyService.buildIdemKey(event.getEventCode(), command.getBizType(),
                 command.getBizId(), buildReceiverScope(command.getUserIds()), command.getIdemKey());
         String existingId = findExistingMessageId(idemKey);
@@ -108,6 +114,7 @@ public class MessageFacadeImpl implements MessageFacade {
         }
         writeInbox(message.getId(), userIds);
         msgUnreadService.increaseDirect(userIds, userIds.size());
+        createDeliveries(message, event);
         return message.getId();
     }
 
@@ -116,17 +123,11 @@ public class MessageFacadeImpl implements MessageFacade {
     public List<String> notifyUsers(NotifyUsersCommand command) {
         validateCommand(command, command == null ? null : command.getEventCode(),
                 command == null ? null : command.getVariables());
-        if (command.getUserIds() == null || command.getUserIds().isEmpty()) {
-            throw new SoException("userIds不能为空");
-        }
         MsgEventEntity event = requireEnabledEvent(command.getEventCode());
-        List<String> userIds = command.getUserIds().stream()
+        List<String> userIds = command.getUserIds() == null ? new ArrayList<>() : command.getUserIds().stream()
                 .filter(StrUtil::isNotBlank)
                 .distinct()
                 .collect(Collectors.toList());
-        if (userIds.isEmpty()) {
-            throw new SoException("未解析到收件人[NO_RECIPIENT]");
-        }
         if (userIds.size() > MsgConstants.MAX_RECIPIENTS) {
             throw new SoException("单次收件人超过1000，请改用广播");
         }
@@ -147,6 +148,7 @@ public class MessageFacadeImpl implements MessageFacade {
         }
         writeInbox(message.getId(), userIds);
         msgUnreadService.increaseDirect(userIds, userIds.size());
+        createDeliveries(message, event);
         return List.of(message.getId());
     }
 
@@ -175,6 +177,7 @@ public class MessageFacadeImpl implements MessageFacade {
         if (existingId != null) {
             return existingId;
         }
+        createDeliveries(message, event);
         return message.getId();
     }
 
@@ -319,6 +322,9 @@ public class MessageFacadeImpl implements MessageFacade {
     }
 
     private void writeInbox(String messageId, List<String> userIds) {
+        if (CollUtil.isEmpty(userIds)) {
+            return;
+        }
         List<MsgInboxEntity> inboxList = new ArrayList<>(userIds.size());
         for (String userId : userIds) {
             MsgInboxEntity inbox = new MsgInboxEntity();
@@ -338,5 +344,16 @@ public class MessageFacadeImpl implements MessageFacade {
             redisUtils.set(key, maxSeqNo == null ? 0L : maxSeqNo);
         }
         return redisUtils.incr(key, 1);
+    }
+
+    /**
+     * 为通知组中的渠道目标落库投递记录，事务提交后异步外发；无渠道目标时不产生投递记录
+     *
+     * @param message 消息实体
+     * @param event   事件定义
+     */
+    private void createDeliveries(MsgMessageEntity message, MsgEventEntity event) {
+        List<MsgDeliveryTarget> targets = msgDeliveryTargetBuilder.build(event.getEventCode());
+        msgDeliveryService.createDeliveries(message, event, targets);
     }
 }

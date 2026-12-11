@@ -34,6 +34,8 @@ public enum RedisKeyEnum {
 
     // ======================== xianyum-message模块 ========================
     MESSAGE_WECHAT_TOKEN("xianyum-message:wechat:"),
+    /** 新版投递：企业微信应用消息 access_token 缓存，参数为渠道账号ID */
+    MESSAGE_WECHAT_APP_TOKEN("xianyum-message:wechat:app:%s"),
     /** 旧版渠道配置缓存前缀（MessageConfig*ServiceImpl 使用） */
     MESSAGE_CONFIG_PREFIX("xianyum-message:config:"),
     /** 新版配置缓存：类型（event/group/account）+ 业务主键 */

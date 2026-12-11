@@ -676,7 +676,8 @@ async function handleSend() {
   sending.value = true
   try {
     const res = await sendManualMessage(await buildPayload())
-    lastMessageId.value = res.data || ''
+    // 后端返回 { messageId }，直接取字符串，避免整对象被拼进提示
+    lastMessageId.value = res.data?.messageId || ''
     ElMessage.success(`发送成功${lastMessageId.value ? '，消息ID：' + lastMessageId.value : ''}`)
   } finally {
     sending.value = false
