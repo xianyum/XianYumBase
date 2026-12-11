@@ -19,7 +19,8 @@ public enum SystemConstantKeyEnum {
     FN_OS_MESSAGE_CODE("fn_os_message_code","飞牛消息推送编码"),
     GRAFANA_MESSAGE_CODE("grafana_message_code","grafana消息推送编码"),
     VEHICLE_CHARGING_UNIT_PRICE("vehicle_charging_unit_price","车辆充电单价"),
-    FISH_TANK_CONFIG("fish_tank_config","鱼缸配置");
+    FISH_TANK_CONFIG("fish_tank_config","鱼缸配置"),
+    MESSAGE_ACCOUNT_REQUIRED_CHANNELS("message_account_required_channels","消息中心需绑定渠道账号的渠道类型（逗号分隔）");
 
     private String key;
     private String desc;

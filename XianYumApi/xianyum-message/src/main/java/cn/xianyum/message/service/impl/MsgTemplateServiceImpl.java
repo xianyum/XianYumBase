@@ -101,13 +101,7 @@ public class MsgTemplateServiceImpl implements MsgTemplateService {
         if (eventCount == null || eventCount == 0) {
             throw new SoException("事件不存在");
         }
-        if (StrUtil.isBlank(request.getChannelType())) {
-            throw new SoException("渠道类型不能为空");
-        }
-        MsgChannelTypeEnum channelType = findChannelType(request.getChannelType());
-        if (channelType == null || channelType == MsgChannelTypeEnum.NONE) {
-            throw new SoException("渠道类型不合法");
-        }
+        MsgChannelTypeEnum.require(request.getChannelType());
         if (StrUtil.isNotBlank(request.getContentFormat()) && MsgContentFormatEnum.getByCode(request.getContentFormat()) == null) {
             throw new SoException("内容格式只允许 TEXT/HTML/MARKDOWN/JSON");
         }
@@ -116,14 +110,5 @@ public class MsgTemplateServiceImpl implements MsgTemplateService {
                 && !request.getJumpPathTemplate().startsWith(MsgConstants.HTTPS_PREFIX)) {
             throw new SoException("外发链接只允许绝对地址");
         }
-    }
-
-    private MsgChannelTypeEnum findChannelType(String code) {
-        for (MsgChannelTypeEnum channelType : MsgChannelTypeEnum.values()) {
-            if (channelType.getCode().equals(code)) {
-                return channelType;
-            }
-        }
-        return null;
     }
 }

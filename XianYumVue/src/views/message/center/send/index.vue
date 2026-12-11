@@ -64,8 +64,7 @@
                 </div>
 
                 <el-form-item label="事件状态">
-                  <el-tag v-if="activeEvent && activeEvent.status === 0" size="small" type="success">启用</el-tag>
-                  <el-tag v-else-if="activeEvent" size="small" type="info">禁用</el-tag>
+                  <dict-tag v-if="activeEvent" :options="dict.type.msg_status" :value="activeEvent.status" style="display: inline-block" />
                   <span v-if="activeEvent" class="mc-muted" style="margin-left: 8px">
                     {{ activeEvent.eventCode }} · {{ activeEvent.eventName }}
                   </span>
@@ -123,7 +122,7 @@
 
                 <el-form-item v-if="form.recipientMode === 'GROUP'">
                   <template #label>
-                    <span>通知组<help-tip content="成员用于兜底收件人；渠道、静默与限流由该组决定。不选组时外发会被跳过。" /></span>
+                    <span>通知组<help-tip content="不指定用户时发送给组成员；渠道、静默和限流按该组配置执行。不选通知组时不会外发。" /></span>
                   </template>
                   <el-select
                     v-model="form.groupId"
@@ -251,9 +250,8 @@
                   v-for="channel in channelRows"
                   :key="channel.id"
                   size="small"
-                  :type="channelType(channel.channelType)"
                   class="mc-tag-gap"
-                >{{ channel.channelType }} · {{ channel.accountName }}</el-tag>
+                >{{ dict.label.msg_channel_type[channel.channelType] || channel.channelType }} · {{ channel.accountName }}</el-tag>
               </div>
               <div v-else class="mc-recipient-preview">
                 当前未选择通知组或该组未配置渠道；外发渠道由通知组决定（B4 渠道外发能力就绪后生效）。
@@ -296,7 +294,7 @@
         <el-descriptions-item label="收件人">{{ recipientSummary }}</el-descriptions-item>
         <el-descriptions-item label="事件">{{ activeEvent?.eventCode || '-' }}</el-descriptions-item>
         <el-descriptions-item label="外发渠道">
-          {{ channelRows.length ? channelRows.map(item => item.channelType + ' · ' + item.accountName).join('；') : '由通知组决定 / 未配置' }}
+          {{ channelRows.length ? channelRows.map(item => (dict.label.msg_channel_type[item.channelType] || item.channelType) + ' · ' + item.accountName).join('；') : '由通知组决定 / 未配置' }}
         </el-descriptions-item>
       </el-descriptions>
       <template #footer>
@@ -312,8 +310,8 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
 import { getGroupChannels, getGroupMembers, sendManualMessage } from '@/api/message/center'
+import useDict from '@/utils/dict/useDict'
 import {
-  channelType,
   loadAllAccounts,
   loadAllEvents,
   loadAllGroups,
@@ -321,10 +319,12 @@ import {
   parseIdList,
   parseVariableSchema,
   renderTemplate
-} from '../shared'
+} from '@/utils/messageCenter'
 import HelpTip from '../components/HelpTip.vue'
 
 defineOptions({ name: 'MessageCenterSend' })
+
+const dict = useDict('msg_channel_type', 'msg_status')
 
 const loading = ref(false)
 const sending = ref(false)
@@ -513,7 +513,7 @@ function validateBeforeSend() {
     return false
   }
   if (event.status === 1) {
-    ElMessage.error('事件已禁用，无法发送')
+    ElMessage.error('该事件已停用，请先启用后再发送')
     return false
   }
   if (sendMode.value === 'FREE') {
@@ -530,12 +530,12 @@ function validateBeforeSend() {
       .filter(variable => variable.required && !String(form.variables[variable.name] ?? '').trim())
       .map(variable => variable.name)
     if (missing.length) {
-      ElMessage.error(`必填变量不能为空：${missing.join('、')}`)
+      ElMessage.error(`请填写必填变量：${missing.join('、')}`)
       return false
     }
   }
   if (form.broadcast && !allowBroadcast.value) {
-    ElMessage.error('当前事件不允许广播')
+    ElMessage.error('该事件未开启广播，只能按指定用户发送')
     return false
   }
   if (!form.broadcast && form.recipientMode === 'USERS') {
@@ -585,9 +585,10 @@ async function handleSend() {
   if (!validateBeforeSend()) return
 
   const way = form.broadcast ? '广播（全员）' : '定向发送'
+  const recipientText = form.broadcast ? '全体用户' : recipientCountText.value
   try {
     await ElMessageBox.confirm(
-      `是否广播：${form.broadcast ? '是' : '否'}；发送方式：${way}；收件人数：${recipientCountText.value}。确认立即发送？`,
+      `本次为${way}，收件人：${recipientText}。发送后将立即推送，确认发送？`,
       '发送确认',
       { type: 'warning', confirmButtonText: '立即发送', cancelButtonText: '取消' }
     )
@@ -670,5 +671,5 @@ onMounted(init)
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
 </style>

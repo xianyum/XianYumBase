@@ -19,7 +19,7 @@ import io.swagger.v3.oas.models.info.Info;
 @Configuration
 public class OpenApiConfig {
 
-    @Value("${xian_yum.version}")
+    @Value("${xian-yum.version}")
     private String version;
 
     @Bean

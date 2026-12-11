@@ -1,8 +1,7 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      投递记录用于查看各渠道的实际发送结果。当前渠道外发与投递记录功能尚未上线，本页暂为占位；
-      后续将提供列表、筛选、重试和静默期补投。
+      投递记录用于查看各渠道的实际发送结果，可按渠道和状态筛选发送失败的消息并重试。当前功能尚未上线，本页暂为占位。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -28,5 +27,5 @@ defineOptions({ name: 'MessageCenterDelivery' })
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
 </style>

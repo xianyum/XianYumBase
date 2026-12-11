@@ -1,5 +1,6 @@
 package cn.xianyum.common.utils;
 
+import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.constant.Constants;
 import cn.xianyum.common.entity.LoginUser;
 import java.util.Objects;
@@ -11,6 +12,11 @@ public class UserContextHolder {
      */
     private static final ThreadLocal<LoginUser> USER_THREAD_LOCAL = new ThreadLocal<>();
 
+    /**
+     * 线程本地存储客户端类型（APP/PC）
+     */
+    private static final ThreadLocal<String> CLIENT_TYPE_THREAD_LOCAL = new ThreadLocal<>();
+
 
     /**
      * 从当前线程获取用户
@@ -18,6 +24,33 @@ public class UserContextHolder {
      */
     public static LoginUser getLoginUser() {
         return USER_THREAD_LOCAL.get();
+    }
+
+    /**
+     * 给当前线程设置客户端类型，空值默认为 PC
+     *
+     * @param clientType 请求头 X-Client-Type 的值
+     */
+    public static void setClientType(String clientType) {
+        CLIENT_TYPE_THREAD_LOCAL.set(StrUtil.blankToDefault(clientType, Constants.CLIENT_PC));
+    }
+
+    /**
+     * 获取当前线程的客户端类型
+     *
+     * @return 客户端类型，未设置时返回 PC
+     */
+    public static String getClientType() {
+        return StrUtil.blankToDefault(CLIENT_TYPE_THREAD_LOCAL.get(), Constants.CLIENT_PC);
+    }
+
+    /**
+     * 判断当前请求是否 PC 客户端
+     *
+     * @return true 表示 PC 端
+     */
+    public static boolean isPcClient() {
+        return Constants.CLIENT_PC.equalsIgnoreCase(getClientType());
     }
 
     /**
@@ -85,5 +118,6 @@ public class UserContextHolder {
      */
     public static void clear() {
         USER_THREAD_LOCAL.remove();
+        CLIENT_TYPE_THREAD_LOCAL.remove();
     }
 }

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  */
 @Data
 @Component
-@ConfigurationProperties(prefix = "xianyum.message.crypto")
+@ConfigurationProperties(prefix = "xian-yum.message.crypto")
 public class MsgCryptoProperties {
 
     /** Base64 编码的 AES-256 密钥 */

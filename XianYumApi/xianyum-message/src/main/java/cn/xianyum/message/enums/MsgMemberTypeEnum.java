@@ -1,5 +1,8 @@
 package cn.xianyum.message.enums;
 
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.common.exception.SoException;
+
 /**
  * 通知组成员类型
  *
@@ -31,5 +34,40 @@ public enum MsgMemberTypeEnum {
 
     public String getDescription() {
         return description;
+    }
+
+    /**
+     * 按 code 查找成员类型
+     *
+     * @param code 成员类型编码
+     * @return 匹配的枚举，未匹配返回 null
+     */
+    public static MsgMemberTypeEnum getByCode(String code) {
+        if (code == null) {
+            return null;
+        }
+        for (MsgMemberTypeEnum memberType : values()) {
+            if (memberType.code.equals(code)) {
+                return memberType;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 校验并获取成员类型（必填且必须合法）
+     *
+     * @param code 成员类型编码
+     * @return 成员类型
+     */
+    public static MsgMemberTypeEnum require(String code) {
+        if (StrUtil.isBlank(code)) {
+            throw new SoException("成员类型不能为空");
+        }
+        MsgMemberTypeEnum memberType = getByCode(code);
+        if (memberType == null) {
+            throw new SoException("成员类型不合法");
+        }
+        return memberType;
     }
 }

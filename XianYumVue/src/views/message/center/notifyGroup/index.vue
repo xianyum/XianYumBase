@@ -46,9 +46,8 @@
                   v-for="channel in row.channels"
                   :key="channel.id"
                   size="small"
-                  :type="channelType(channel.channelType)"
                   class="mc-tag-gap"
-                >{{ channel.channelType }}</el-tag>
+                >{{ dict.label.msg_channel_type[channel.channelType] || channel.channelType }}</el-tag>
               </div>
               <el-tag v-else size="small" type="warning">未配渠道</el-tag>
             </template>
@@ -76,8 +75,7 @@
           </el-table-column>
           <el-table-column label="状态" width="80" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.status === 0" size="small" type="success">启用</el-tag>
-              <el-tag v-else size="small" type="info">禁用</el-tag>
+              <dict-tag :options="dict.type.msg_status" :value="row.status" />
             </template>
           </el-table-column>
           <el-table-column label="操作" width="190" fixed="right" align="center">
@@ -143,7 +141,7 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="groupForm.status" style="width: 100%">
-            <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -163,13 +161,13 @@
       <el-tabs v-model="activeTab" v-loading="detailLoading" class="mc-drawer-tabs">
         <el-tab-pane label="成员（人员 / 渠道目标）" name="members">
           <div class="mc-note">
-            <b>人员成员</b>（USER/ROLE/ALL）会生成站内消息，并按用户资料解析外发地址；
-            <b>渠道目标</b>（TARGET）自带渠道和账号，只做外部渠道发送，不生成站内消息。业务方明确指定收件人时，本组成员不再生效。
+            <b>人员成员</b>（用户 / 角色 / 全员）会生成站内消息，并按用户资料确定发送地址；
+            <b>渠道目标</b>自带渠道和账号，只做外部渠道发送，不生成站内消息。业务方明确指定收件人时，本组成员不再生效。
           </div>
           <el-table :data="members" size="small" row-key="id">
             <el-table-column label="类型" width="110" align="center">
               <template #default="{ row }">
-                <el-tag size="small" :type="row.memberType === 'TARGET' ? 'warning' : 'primary'">{{ row.memberType }}</el-tag>
+                <dict-tag :options="dict.type.msg_member_type" :value="row.memberType" />
               </template>
             </el-table-column>
             <el-table-column label="成员 / 地址" min-width="160" align="center" show-overflow-tooltip>
@@ -189,8 +187,7 @@
             </el-table-column>
             <el-table-column label="状态" width="80" align="center">
               <template #default="{ row }">
-                <el-tag v-if="row.status === 0" size="small" type="success">启用</el-tag>
-                <el-tag v-else size="small" type="info">禁用</el-tag>
+                <dict-tag :options="dict.type.msg_status" :value="row.status" />
               </template>
             </el-table-column>
             <el-table-column label="操作" width="80" align="center">
@@ -213,7 +210,7 @@
                 <el-form-item label="成员类型">
                   <el-select v-model="memberForm.memberType" style="width: 100%">
                     <el-option
-                      v-for="item in MEMBER_TYPE_OPTIONS"
+                      v-for="item in dict.type.msg_member_type"
                       :key="item.value"
                       :label="item.label"
                       :value="item.value"
@@ -225,7 +222,7 @@
                 <el-form-item label="渠道">
                   <el-select v-model="memberForm.channelType" style="width: 100%">
                     <el-option
-                      v-for="channel in CHANNEL_OPTIONS"
+                      v-for="channel in dict.type.msg_channel_type"
                       :key="channel.value"
                       :label="channel.label"
                       :value="channel.value"
@@ -251,7 +248,54 @@
               <template #label>
                 <span>{{ memberForm.memberType === 'TARGET' ? '目标地址' : '成员值' }}<help-tip :content="memberValueTip" /></span>
               </template>
+              <el-select
+                v-if="memberForm.memberType === 'USER'"
+                v-model="memberForm.memberValue"
+                filterable
+                remote
+                clearable
+                :remote-method="searchUsers"
+                :loading="userLoading"
+                placeholder="输入登录账号搜索用户"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="user in userOptions"
+                  :key="user.id"
+                  :label="userOptionLabel(user)"
+                  :value="user.id"
+                />
+                <template v-if="userOptions.length < userTotal" #footer>
+                  <el-button link type="primary" size="small" @click="loadMoreUsers">
+                    加载更多（{{ userOptions.length }}/{{ userTotal }}）
+                  </el-button>
+                </template>
+              </el-select>
+              <el-select
+                v-else-if="memberForm.memberType === 'ROLE'"
+                v-model="memberForm.memberValue"
+                filterable
+                remote
+                clearable
+                :remote-method="searchRoles"
+                :loading="roleLoading"
+                placeholder="输入角色名称搜索"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="role in roleOptions"
+                  :key="role.id"
+                  :label="roleOptionLabel(role)"
+                  :value="role.id"
+                />
+                <template v-if="roleOptions.length < roleTotal" #footer>
+                  <el-button link type="primary" size="small" @click="loadMoreRoles">
+                    加载更多（{{ roleOptions.length }}/{{ roleTotal }}）
+                  </el-button>
+                </template>
+              </el-select>
               <el-input
+                v-else
                 v-model="memberForm.memberValue"
                 :disabled="memberForm.memberType === 'ALL'"
                 :placeholder="memberValuePlaceholder"
@@ -274,7 +318,7 @@
           <el-table :data="channels" size="small" row-key="id">
             <el-table-column label="渠道" width="150" align="center">
               <template #default="{ row }">
-                <el-tag size="small" :type="channelType(row.channelType)" effect="plain">{{ row.channelType }}</el-tag>
+                <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channelType] || row.channelType }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="账号" min-width="160" align="center">
@@ -283,8 +327,7 @@
             <el-table-column label="优先级" prop="priority" width="90" align="center" />
             <el-table-column label="状态" width="80" align="center">
               <template #default="{ row }">
-                <el-tag v-if="row.status === 0" size="small" type="success">启用</el-tag>
-                <el-tag v-else size="small" type="info">禁用</el-tag>
+                <dict-tag :options="dict.type.msg_status" :value="row.status" />
               </template>
             </el-table-column>
             <el-table-column label="操作" width="80" align="center">
@@ -307,7 +350,7 @@
                 <el-form-item label="渠道类型">
                   <el-select v-model="channelForm.channelType" style="width: 100%">
                     <el-option
-                      v-for="channel in CHANNEL_OPTIONS"
+                      v-for="channel in dict.type.msg_channel_type"
                       :key="channel.value"
                       :label="channel.label"
                       :value="channel.value"
@@ -398,7 +441,7 @@
             </div>
             <el-form-item label="状态">
               <el-select v-model="policyForm.status" style="width: 220px">
-                <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+                <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
             <el-button
@@ -486,20 +529,26 @@ import {
   saveNotifyGroup,
   updateNotifyGroup
 } from '@/api/message/center'
+import useDict from '@/utils/dict/useDict'
+import { listUser } from '@/api/system/user'
+import { listRole } from '@/api/system/role'
 import {
-  ACCOUNT_REQUIRED_CHANNELS,
-  CHANNEL_OPTIONS,
-  MEMBER_TYPE_OPTIONS,
-  STATUS_OPTIONS,
-  channelType,
+  loadAccountRequiredChannels,
   loadAllAccounts,
   loadAllEvents,
   loadGroupDetail,
+  toDictOptions,
   toUpperCode
-} from '../shared'
+} from '@/utils/messageCenter'
 import HelpTip from '../components/HelpTip.vue'
 
 defineOptions({ name: 'MessageCenterNotifyGroup' })
+
+const dict = useDict('msg_channel_type', 'msg_status', 'msg_member_type')
+/** 状态字典转数字选项，表单与查询统一用 0/1 */
+const statusOptions = computed(() => toDictOptions(dict.type.msg_status, { numeric: true }))
+/** 必须绑定账号的渠道，来自公共常量 MESSAGE_ACCOUNT_REQUIRED_CHANNELS */
+const accountRequiredChannels = ref([])
 
 const loading = ref(false)
 const total = ref(0)
@@ -515,7 +564,7 @@ const queryParams = ref({
 const queryFields = computed(() => [
   { prop: 'groupCode', label: '组编码' },
   { prop: 'groupName', label: '组名称' },
-  { prop: 'status', label: '状态', type: 'select', options: STATUS_OPTIONS }
+  { prop: 'status', label: '状态', type: 'select', options: statusOptions.value }
 ])
 
 const accounts = ref([])
@@ -588,8 +637,93 @@ const memberValueTip = computed(() => {
   if (memberForm.memberType === 'TARGET') return '只外发，不产站内信；webhook/企微/公众号渠道必须选择账号'
   if (memberForm.memberType === 'ROLE') return '按角色展开为角色下全部用户，产站内信'
   if (memberForm.memberType === 'ALL') return '全员，产站内信'
-  return '填写系统用户ID，产站内信'
+  return '选择系统用户，产站内信'
 })
+
+/** 用户/角色下拉每页条数 */
+const MEMBER_OPTION_PAGE_SIZE = 20
+const userOptions = ref([])
+const userTotal = ref(0)
+const userLoading = ref(false)
+const userKeyword = ref('')
+const userPage = ref(1)
+const roleOptions = ref([])
+const roleTotal = ref(0)
+const roleLoading = ref(false)
+const roleKeyword = ref('')
+const rolePage = ref(1)
+let userSearchTimer = null
+let roleSearchTimer = null
+
+/**
+ * 分页加载系统用户，pageNum 为 1 时覆盖列表，否则追加
+ */
+async function loadUserOptions(keyword = '', pageNum = 1) {
+  userLoading.value = true
+  try {
+    const params = { pageNum, pageSize: MEMBER_OPTION_PAGE_SIZE }
+    if (keyword) params.username = keyword
+    const res = await listUser(params)
+    const rows = res.data || []
+    userOptions.value = pageNum === 1 ? rows : userOptions.value.concat(rows)
+    userTotal.value = Number(res.total || 0)
+    userKeyword.value = keyword
+    userPage.value = pageNum
+  } finally {
+    userLoading.value = false
+  }
+}
+
+/** 用户搜索输入防抖，避免逐字请求 */
+function searchUsers(keyword = '') {
+  clearTimeout(userSearchTimer)
+  userSearchTimer = setTimeout(() => loadUserOptions(String(keyword).trim()), 300)
+}
+
+function loadMoreUsers() {
+  loadUserOptions(userKeyword.value, userPage.value + 1)
+}
+
+/**
+ * 分页加载角色，pageNum 为 1 时覆盖列表，否则追加
+ */
+async function loadRoleOptions(keyword = '', pageNum = 1) {
+  roleLoading.value = true
+  try {
+    const params = { pageNum, pageSize: MEMBER_OPTION_PAGE_SIZE }
+    if (keyword) params.roleName = keyword
+    const res = await listRole(params)
+    const rows = res.data || []
+    roleOptions.value = pageNum === 1 ? rows : roleOptions.value.concat(rows)
+    roleTotal.value = Number(res.total || 0)
+    roleKeyword.value = keyword
+    rolePage.value = pageNum
+  } finally {
+    roleLoading.value = false
+  }
+}
+
+/** 角色搜索输入防抖 */
+function searchRoles(keyword = '') {
+  clearTimeout(roleSearchTimer)
+  roleSearchTimer = setTimeout(() => loadRoleOptions(String(keyword).trim()), 300)
+}
+
+function loadMoreRoles() {
+  loadRoleOptions(roleKeyword.value, rolePage.value + 1)
+}
+
+/** 用户下拉展示「昵称（登录账号）」 */
+function userOptionLabel(user) {
+  if (user.nickName && user.username) return `${user.nickName}（${user.username}）`
+  return user.nickName || user.username || user.id
+}
+
+/** 角色下拉展示「角色名称（权限字符）」 */
+function roleOptionLabel(role) {
+  if (role.roleName && role.roleKey) return `${role.roleName}（${role.roleKey}）`
+  return role.roleName || role.roleKey || role.id
+}
 
 const unboundEvents = computed(() => {
   const bound = new Set(bindings.value.map(item => item.eventCode))
@@ -721,10 +855,10 @@ async function submitGroup() {
   try {
     if (payload.id) {
       await updateNotifyGroup(payload)
-      ElMessage.success('修改成功')
+      ElMessage.success('通知组已更新')
     } else {
       await saveNotifyGroup(payload)
-      ElMessage.success('新增成功')
+      ElMessage.success('通知组已创建')
     }
     groupDialogVisible.value = false
     getList()
@@ -736,12 +870,12 @@ async function submitGroup() {
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(
-      `将删除通知组：${row.groupName}。若该组仍被事件绑定，后端会拒绝删除，请先解绑；删除时会级联清理组成员与组渠道。`,
+      `确定删除通知组「${row.groupName}」吗？组内成员与渠道将一并删除；若仍被事件使用，需先解绑后再删除。`,
       '删除通知组',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
     await deleteNotifyGroup([row.id])
-    ElMessage.success('删除成功')
+    ElMessage.success('通知组已删除')
     getList()
   } catch {
     // 取消或请求失败
@@ -752,6 +886,7 @@ async function openDrawer(row) {
   activeGroup.value = row
   activeTab.value = 'members'
   drawerVisible.value = true
+  if (memberForm.memberType === 'USER' && !userOptions.value.length) loadUserOptions()
   await loadDetail()
 }
 
@@ -801,7 +936,8 @@ function accountName(accountId) {
 
 function targetChannelText(member) {
   const name = member.accountId ? accountName(member.accountId) : ''
-  return `${member.channelType || '-'}${name ? ' · ' + name : ''}`
+  const channelText = dict.label.msg_channel_type[member.channelType] || member.channelType || '-'
+  return `${channelText}${name ? ' · ' + name : ''}`
 }
 
 function eventName(eventCode) {
@@ -824,6 +960,9 @@ watch(() => memberForm.memberType, type => {
   memberForm.memberValue = ''
   memberForm.channelType = ''
   memberForm.accountId = ''
+  // 用户/角色改为下拉选择，首次切换时按页加载候选数据
+  if (type === 'USER' && !userOptions.value.length) loadUserOptions()
+  if (type === 'ROLE' && !roleOptions.value.length) loadRoleOptions()
 })
 
 watch(() => memberForm.channelType, () => {
@@ -843,11 +982,11 @@ async function addMember() {
   const type = memberForm.memberType
   const value = type === 'ALL' ? 'ALL' : (memberForm.memberValue || '').trim()
   if (type !== 'ALL' && !value) {
-    ElMessage.error(type === 'TARGET' ? '请填写目标地址' : '请填写成员值')
+    ElMessage.error(type === 'TARGET' ? '请填写渠道目标地址' : (type === 'USER' ? '请选择系统用户' : '请选择角色'))
     return
   }
-  if (type === 'TARGET' && ACCOUNT_REQUIRED_CHANNELS.includes(memberForm.channelType) && !memberForm.accountId) {
-    ElMessage.error('该渠道必须选择账号')
+  if (type === 'TARGET' && accountRequiredChannels.value.includes(memberForm.channelType) && !memberForm.accountId) {
+    ElMessage.error('该渠道需要选择发送账号')
     return
   }
   await saveGroupMember({
@@ -858,7 +997,7 @@ async function addMember() {
     accountId: type === 'TARGET' ? memberForm.accountId : '',
     status: 0
   })
-  ElMessage.success('已添加成员')
+  ElMessage.success('成员已加入本组')
   memberForm.memberValue = ''
   memberForm.accountId = ''
   await loadDetail()
@@ -866,13 +1005,13 @@ async function addMember() {
 
 async function removeMember(row) {
   try {
-    await ElMessageBox.confirm(`确认移除成员：${memberDisplay(row)}？`, '移除成员', {
+    await ElMessageBox.confirm(`确定将「${memberDisplay(row)}」移出本组吗？移出后不再接收本组通知。`, '移除成员', {
       type: 'warning',
       confirmButtonText: '移除',
       cancelButtonText: '取消'
     })
     await deleteGroupMembers([row.id])
-    ElMessage.success('已移除成员')
+    ElMessage.success('成员已移出本组')
     await loadDetail()
   } catch {
     // 取消或请求失败
@@ -882,11 +1021,11 @@ async function removeMember(row) {
 async function addChannel() {
   if (!activeGroup.value) return
   if (!channelForm.channelType) {
-    ElMessage.error('请选择渠道类型')
+    ElMessage.error('请选择要添加的渠道')
     return
   }
   if (!channelForm.accountId) {
-    ElMessage.error('请选择渠道账号')
+    ElMessage.error('请选择该渠道的发送账号')
     return
   }
   await saveGroupChannel({
@@ -896,7 +1035,7 @@ async function addChannel() {
     priority: channelForm.priority ?? 0,
     status: 0
   })
-  ElMessage.success('已添加渠道')
+  ElMessage.success('渠道已添加')
   channelForm.accountId = ''
   channelForm.priority = 0
   await loadDetail()
@@ -904,13 +1043,17 @@ async function addChannel() {
 
 async function removeChannel(row) {
   try {
-    await ElMessageBox.confirm(`确认移除渠道：${row.channelType} · ${accountName(row.accountId)}？`, '移除渠道', {
-      type: 'warning',
-      confirmButtonText: '移除',
-      cancelButtonText: '取消'
-    })
+    await ElMessageBox.confirm(
+      `确定移除渠道「${dict.label.msg_channel_type[row.channelType] || row.channelType} · ${accountName(row.accountId)}」吗？本组将不再通过该渠道发送。`,
+      '移除渠道',
+      {
+        type: 'warning',
+        confirmButtonText: '移除',
+        cancelButtonText: '取消'
+      }
+    )
     await deleteGroupChannels([row.id])
-    ElMessage.success('已移除渠道')
+    ElMessage.success('渠道已移除')
     await loadDetail()
   } catch {
     // 取消或请求失败
@@ -922,17 +1065,17 @@ async function savePolicy() {
   const hasStart = !!policyForm.silentStartTime
   const hasEnd = !!policyForm.silentEndTime
   if (hasStart !== hasEnd) {
-    ElMessage.error('静默开始时间与结束时间需同时填写或同时为空')
+    ElMessage.error('静默时段需同时填写开始和结束时间')
     return
   }
   if (hasStart && policyForm.silentStartTime === policyForm.silentEndTime) {
-    ElMessage.error('静默开始时间与结束时间不能相等')
+    ElMessage.error('静默开始与结束时间不能相同')
     return
   }
   const hasCount = policyForm.rateLimitCount !== null && policyForm.rateLimitCount !== undefined && policyForm.rateLimitCount !== ''
   const hasWindow = policyForm.rateLimitWindow !== null && policyForm.rateLimitWindow !== undefined && policyForm.rateLimitWindow !== ''
   if (hasCount !== hasWindow) {
-    ElMessage.error('限流条数与限流窗口需同时填写或同时为空')
+    ElMessage.error('限流需要同时填写条数和时间窗口')
     return
   }
   await updateNotifyGroup({
@@ -969,32 +1112,36 @@ async function bindEvent() {
     eventCode: bindForm.eventCode,
     status: 0
   })
-  ElMessage.success('已绑定事件')
+  ElMessage.success('事件已绑定')
   bindForm.eventCode = ''
   await loadDetail()
 }
 
 async function unbindEvent(row) {
   try {
-    await ElMessageBox.confirm(`确认解绑事件：${row.eventCode}？`, '解绑事件', {
+    await ElMessageBox.confirm(`确定解绑事件「${row.eventCode}」吗？解绑后本组不再接收该事件的通知。`, '解绑事件', {
       type: 'warning',
       confirmButtonText: '解绑',
       cancelButtonText: '取消'
     })
     await deleteGroupEvents([row.id])
-    ElMessage.success('已解绑')
+    ElMessage.success('事件已解绑')
     await loadDetail()
   } catch {
     // 取消或请求失败
   }
 }
 
+/** 初始化：加载列表、下拉数据与渠道账号强制绑定规则 */
 onMounted(() => {
   getList()
   loadMeta()
+  loadAccountRequiredChannels().then(channels => {
+    accountRequiredChannels.value = channels
+  })
 })
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
 </style>

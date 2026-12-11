@@ -39,6 +39,8 @@ public class UserContextInterceptor extends SaInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         // 设置traceId
         MDC.put(Constants.TRACE_ID, IdUtil.fastSimpleUUID());
+        // 设置客户端类型（APP/PC），供业务层统一获取
+        UserContextHolder.setClientType(request.getHeader(Constants.HEADER_CLIENT_TYPE));
         boolean checkPass = super.preHandle(request, response, handler);
         if (!checkPass) {
             return false;

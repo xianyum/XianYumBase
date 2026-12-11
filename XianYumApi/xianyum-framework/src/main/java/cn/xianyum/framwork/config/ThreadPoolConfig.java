@@ -14,16 +14,16 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @ComponentScan("cn.xianyum")
 public class ThreadPoolConfig {
 
-    @Value("${xian_yum.executor.core-pool-size}")
+    @Value("${xian-yum.executor.core-pool-size}")
     private int corePoolSize;
 
-    @Value("${xian_yum.executor.max-pool-size}")
+    @Value("${xian-yum.executor.max-pool-size}")
     private int maxPoolSize;
 
-    @Value("${xian_yum.executor.queue-capacity}")
+    @Value("${xian-yum.executor.queue-capacity}")
     private int queueCapacity;
 
-    @Value("${xian_yum.executor.keep-alive-seconds}")
+    @Value("${xian-yum.executor.keep-alive-seconds}")
     private int keepAliveSeconds;
 
     @Bean(name = {"xianYumTaskExecutor"})

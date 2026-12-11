@@ -6,7 +6,6 @@ import cn.xianyum.common.entity.LoginUser;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.Results;
 import cn.xianyum.common.utils.UserContextHolder;
-import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.entity.request.MsgReadRequest;
 import cn.xianyum.message.entity.response.MsgBroadcastItemResponse;
 import cn.xianyum.message.entity.response.MsgDetailResponse;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,32 +47,25 @@ public class MsgAppMessageController {
     public Results<MsgCursorPage<MsgInboxItemResponse>> inbox(
             @RequestParam(required = false) String cursor,
             @RequestParam int size,
-            @RequestParam(required = false) Integer readFlag,
-            @RequestHeader(value = MsgConstants.HEADER_CLIENT_TYPE, required = false,
-                    defaultValue = MsgConstants.CLIENT_APP) String clientType) {
+            @RequestParam(required = false) Integer readFlag) {
         return Results.success(msgAppMessageService.pageInbox(
-                getUserId(), cursor, size, readFlag, isPcClient(clientType)));
+                getUserId(), cursor, size, readFlag, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "广播消息列表")
     @GetMapping(value = "/broadcast")
     public Results<MsgCursorPage<MsgBroadcastItemResponse>> broadcast(
             @RequestParam(required = false) Long cursor,
-            @RequestParam int size,
-            @RequestHeader(value = MsgConstants.HEADER_CLIENT_TYPE, required = false,
-                    defaultValue = MsgConstants.CLIENT_APP) String clientType) {
+            @RequestParam int size) {
         return Results.success(msgAppMessageService.pageBroadcast(
-                getUserId(), cursor, size, isPcClient(clientType)));
+                getUserId(), cursor, size, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "消息详情")
     @GetMapping(value = "/detail/{messageId}")
-    public Results<MsgDetailResponse> detail(
-            @PathVariable String messageId,
-            @RequestHeader(value = MsgConstants.HEADER_CLIENT_TYPE, required = false,
-                    defaultValue = MsgConstants.CLIENT_APP) String clientType) {
+    public Results<MsgDetailResponse> detail(@PathVariable String messageId) {
         return Results.success(msgAppMessageService.getDetail(
-                getUserId(), messageId, isPcClient(clientType)));
+                getUserId(), messageId, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "标记消息已读")
@@ -90,9 +81,5 @@ public class MsgAppMessageController {
             throw new SoException("未登录");
         }
         return loginUser.getId();
-    }
-
-    private boolean isPcClient(String clientType) {
-        return MsgConstants.CLIENT_PC.equalsIgnoreCase(clientType);
     }
 }

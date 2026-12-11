@@ -1,10 +1,17 @@
-xian_yum:
+xian-yum:
   # 线程池配置
   executor:
     core-pool-size: 3
     max-pool-size: 6
     queue-capacity: 1000
     keep-alive-seconds: 60
+  # 消息中心配置
+  message:
+    # 渠道账号配置加密（AES-256-GCM）
+    crypto:
+      # Base64 编码的 32 字节密钥，本地通过环境变量 MESSAGE_CRYPTO_KEY 注入
+      # 生成方式：AesUtils.generateKey()；一旦启用不可随意更换，否则已加密数据无法解密
+      key: ${MESSAGE_CRYPTO_KEY:}
 
 redis:
   token:
@@ -235,9 +242,3 @@ cosid:
   snowflake:
     # 开启雪花ID生成器（趋势递增，ID内置时间戳、机器号、序列号，可解析）
     enabled: true
-
-# 消息中心配置
-xianyum:
-  message:
-    crypto:
-      key: ${MESSAGE_CRYPTO_KEY:}

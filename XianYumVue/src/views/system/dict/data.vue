@@ -91,6 +91,14 @@
             size="small"
             type="primary"
             link
+            :icon="DocumentCopy"
+            @click="handleCopy(row)"
+            v-hasPermi="['system:dict:save']"
+          >复制</el-button>
+          <el-button
+            size="small"
+            type="primary"
+            link
             :icon="Delete"
             @click="handleDelete(row)"
             v-hasPermi="['system:dict:delete']"
@@ -168,7 +176,7 @@ import useDict from '@/utils/dict/useDict'
 import modal from '@/plugins/modal'
 import tab from '@/plugins/tab'
 import { parseTime } from '@/utils/ruoyi'
-import { Plus, Edit, Delete, Close } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Close, DocumentCopy } from '@element-plus/icons-vue'
 
 defineOptions({ name: 'Data' })
 
@@ -324,6 +332,24 @@ function handleUpdate(row) {
     open.value = true
     title.value = '修改字典数据'
   })
+}
+
+/** 复制按钮操作 */
+function handleCopy(row) {
+  reset()
+  form.value = {
+    id: undefined,
+    dictType: row.dictType,
+    dictLabel: row.dictLabel,
+    dictValue: row.dictValue,
+    cssClass: row.cssClass,
+    listClass: row.listClass || 'default',
+    dictSort: row.dictSort,
+    status: row.status,
+    remark: row.remark
+  }
+  open.value = true
+  title.value = '复制字典数据'
 }
 
 /** 提交按钮 */

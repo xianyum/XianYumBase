@@ -1,5 +1,8 @@
 package cn.xianyum.message.enums;
 
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.common.exception.SoException;
+
 /**
  * 消息渠道类型
  *
@@ -35,5 +38,40 @@ public enum MsgChannelTypeEnum {
 
     public String getDescription() {
         return description;
+    }
+
+    /**
+     * 按 code 查找渠道类型
+     *
+     * @param code 渠道类型编码
+     * @return 匹配的枚举，未匹配返回 null
+     */
+    public static MsgChannelTypeEnum getByCode(String code) {
+        if (code == null) {
+            return null;
+        }
+        for (MsgChannelTypeEnum channelType : values()) {
+            if (channelType.code.equals(code)) {
+                return channelType;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 校验并获取可配置的渠道类型（必填、必须合法、不接受 NONE）
+     *
+     * @param code 渠道类型编码
+     * @return 渠道类型
+     */
+    public static MsgChannelTypeEnum require(String code) {
+        if (StrUtil.isBlank(code)) {
+            throw new SoException("渠道类型不能为空");
+        }
+        MsgChannelTypeEnum channelType = getByCode(code);
+        if (channelType == null || channelType == NONE) {
+            throw new SoException("渠道类型不合法");
+        }
+        return channelType;
     }
 }

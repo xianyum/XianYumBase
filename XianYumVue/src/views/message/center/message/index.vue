@@ -32,7 +32,12 @@
           <el-table-column label="标题" min-width="220" align="center" show-overflow-tooltip>
             <template #default="{ row }">
               <span>{{ row.title }}</span>
-              <el-tag v-if="row.recallFlag === 1" size="small" type="info" style="margin-left: 4px">已撤回</el-tag>
+              <dict-tag
+                v-if="row.recallFlag === 1"
+                :options="dict.type.msg_recall_flag"
+                :value="row.recallFlag"
+                style="margin-left: 4px; display: inline-block"
+              />
             </template>
           </el-table-column>
           <el-table-column label="事件" width="220" align="center" show-overflow-tooltip>
@@ -43,9 +48,9 @@
           <el-table-column label="类型" width="130" align="center">
             <template #default="{ row }">
               <el-tag v-if="row.msgType === 'BROADCAST'" size="small" type="warning">
-                广播{{ row.seqNo ? ' #' + row.seqNo : '' }}
+                {{ dict.label.msg_msg_type[row.msgType] }}{{ row.seqNo ? ' #' + row.seqNo : '' }}
               </el-tag>
-              <el-tag v-else size="small" type="primary">定向</el-tag>
+              <el-tag v-else size="small" type="primary">{{ dict.label.msg_msg_type[row.msgType] || row.msgType }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="业务ID" width="140" align="center" show-overflow-tooltip>
@@ -58,7 +63,9 @@
             </template>
           </el-table-column>
           <el-table-column label="来源" width="90" align="center">
-            <template #default="{ row }">{{ sourceLabel(row.source) }}</template>
+            <template #default="{ row }">
+              <dict-tag :options="dict.type.msg_source" :value="row.source" />
+            </template>
           </el-table-column>
           <el-table-column label="创建时间" width="160" align="center">
             <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
@@ -109,9 +116,9 @@
             </el-descriptions-item>
             <el-descriptions-item label="类型">
               <el-tag v-if="detail.msgType === 'BROADCAST'" size="small" type="warning">
-                广播{{ detail.seqNo ? ' #' + detail.seqNo : '' }}
+                {{ dict.label.msg_msg_type[detail.msgType] }}{{ detail.seqNo ? ' #' + detail.seqNo : '' }}
               </el-tag>
-              <el-tag v-else size="small" type="primary">定向</el-tag>
+              <el-tag v-else size="small" type="primary">{{ dict.label.msg_msg_type[detail.msgType] || detail.msgType }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="业务">
               {{ detail.bizType || '-' }} / {{ detail.bizId || '-' }}
@@ -120,12 +127,11 @@
               <span class="mc-mono">{{ detail.idemKey || '无' }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="来源">
-              {{ sourceLabel(detail.source) }}<span v-if="detail.senderId" class="mc-muted"> · 发送人 {{ detail.senderId }}</span>
+              <dict-tag :options="dict.type.msg_source" :value="detail.source" style="display: inline-block" /><span v-if="detail.senderId" class="mc-muted"> · 发送人 {{ detail.senderId }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ formatDateTime(detail.createTime) }}</el-descriptions-item>
             <el-descriptions-item label="撤回状态">
-              <el-tag v-if="detail.recallFlag === 1" size="small" type="info">已撤回</el-tag>
-              <el-tag v-else size="small" type="success">正常</el-tag>
+              <dict-tag :options="dict.type.msg_recall_flag" :value="detail.recallFlag" />
               <span v-if="detail.recallTime" class="mc-muted" style="margin-left: 8px">
                 {{ formatDateTime(detail.recallTime) }}
               </span>
@@ -196,16 +202,14 @@ import {
   getMessageReceiverSummary,
   recallAdminMessage
 } from '@/api/message/center'
-import {
-  MSG_TYPE_OPTIONS,
-  SOURCE_OPTIONS,
-  formatDateTime,
-  loadAllEvents,
-  prettyJson
-} from '../shared'
+import useDict from '@/utils/dict/useDict'
+import { formatDateTime, loadAllEvents, prettyJson, toDictOptions } from '@/utils/messageCenter'
 
 defineOptions({ name: 'MessageCenterMessage' })
 
+const dict = useDict('msg_msg_type', 'msg_source', 'msg_recall_flag')
+/** 撤回状态字典转数字选项，查询统一用 0/1 */
+const recallOptions = computed(() => toDictOptions(dict.type.msg_recall_flag, { numeric: true }))
 const loading = ref(false)
 const total = ref(0)
 const list = ref([])
@@ -232,16 +236,13 @@ const queryFields = computed(() => [
       value: item.eventCode
     }))
   },
-  { prop: 'msgType', label: '类型', type: 'select', options: MSG_TYPE_OPTIONS },
-  { prop: 'source', label: '来源', type: 'select', options: SOURCE_OPTIONS },
+  { prop: 'msgType', label: '类型', type: 'select', options: dict.type.msg_msg_type },
+  { prop: 'source', label: '来源', type: 'select', options: dict.type.msg_source },
   {
     prop: 'recallFlag',
     label: '撤回',
     type: 'select',
-    options: [
-      { label: '未撤回', value: 0 },
-      { label: '已撤回', value: 1 }
-    ]
+    options: recallOptions.value
   },
   {
     prop: 'timeRange',
@@ -258,10 +259,6 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref(null)
 const receiverSummary = ref(null)
-
-function sourceLabel(source) {
-  return SOURCE_OPTIONS.find(item => item.value === source)?.label || source || '-'
-}
 
 function eventName(eventCode) {
   return events.value.find(item => item.eventCode === eventCode)?.eventName || '-'
@@ -334,12 +331,12 @@ async function openDetail(row) {
 async function handleRecall(row) {
   try {
     await ElMessageBox.confirm(
-      `撤回后该消息将从收件箱消失，未读计数回退，已读状态保留。确认撤回消息「${row.title}」？`,
+      `确定撤回消息「${row.title}」吗？撤回后用户收件箱将不再显示该消息。`,
       '撤回消息',
       { type: 'warning', confirmButtonText: '撤回', cancelButtonText: '取消' }
     )
     await recallAdminMessage(row.id)
-    ElMessage.success('已撤回')
+    ElMessage.success('消息已撤回')
     if (detail.value && detail.value.id === row.id) {
       detail.value.recallFlag = 1
     }
@@ -356,5 +353,5 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
 </style>

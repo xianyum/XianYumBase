@@ -8,6 +8,7 @@ import cn.xianyum.common.utils.Results;
 import cn.xianyum.message.entity.request.MsgChannelAccountRequest;
 import cn.xianyum.message.entity.response.MsgChannelAccountResponse;
 import cn.xianyum.message.service.MsgChannelAccountService;
+import com.alibaba.fastjson2.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +44,14 @@ public class MsgChannelAccountController {
     public Results<MsgChannelAccountResponse> getById(@PathVariable String id) {
         MsgChannelAccountResponse response = msgChannelAccountService.getById(id);
         return Results.success(response);
+    }
+
+    @Operation(summary = "解密查看渠道账号配置")
+    @GetMapping(value = "/getConfig/{id}")
+    @SaCheckPermission("message:channel-account:decrypt")
+    @OperLog(operType = OperTypeEnum.QUERY, desc = "解密查看渠道账号配置")
+    public Results<JSONObject> getConfig(@PathVariable String id) {
+        return Results.success(msgChannelAccountService.getConfig(id));
     }
 
     @Operation(summary = "外部渠道账号保存")

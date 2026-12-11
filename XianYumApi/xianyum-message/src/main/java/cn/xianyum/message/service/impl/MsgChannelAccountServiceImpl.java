@@ -20,6 +20,7 @@ import cn.xianyum.message.infra.cache.MsgConfigCache;
 import cn.xianyum.message.infra.utils.MsgMaskUtils;
 import cn.xianyum.message.service.MsgChannelAccountService;
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -76,6 +77,26 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
         MsgChannelAccountResponse response = BeanUtil.toBean(entity, MsgChannelAccountResponse.class);
         response.setHasConfig(StrUtil.isNotBlank(entity.getConfigCipher()));
         return response;
+    }
+
+    @Override
+    public JSONObject getConfig(String id) {
+        if (StrUtil.isBlank(id)) {
+            throw new SoException("id不能为空");
+        }
+        MsgChannelAccountEntity entity = msgChannelAccountMapper.selectById(id);
+        if (entity == null) {
+            throw new SoException("渠道账号不存在");
+        }
+        if (StrUtil.isBlank(entity.getConfigCipher())) {
+            throw new SoException("渠道账号未配置");
+        }
+        String key = msgCryptoProperties.getKey();
+        if (StrUtil.isBlank(key)) {
+            throw new SoException("消息中心加密密钥未配置");
+        }
+        log.warn("渠道账号配置被解密查看，id={}", id);
+        return JSON.parseObject(AesUtils.decrypt(entity.getConfigCipher(), key));
     }
 
     @Override
@@ -140,19 +161,7 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
     }
 
     private void validateBase(MsgChannelAccountRequest request) {
-        if (StrUtil.isBlank(request.getChannelType())) {
-            throw new SoException("渠道类型不能为空");
-        }
-        boolean validChannel = false;
-        for (MsgChannelTypeEnum channelType : MsgChannelTypeEnum.values()) {
-            if (channelType.getCode().equals(request.getChannelType()) && channelType != MsgChannelTypeEnum.NONE) {
-                validChannel = true;
-                break;
-            }
-        }
-        if (!validChannel) {
-            throw new SoException("渠道类型不合法");
-        }
+        MsgChannelTypeEnum.require(request.getChannelType());
         if (StrUtil.isBlank(request.getAccountName())) {
             throw new SoException("账号名称不能为空");
         }

@@ -7,5 +7,5 @@ spring:
   application:
     name: XianYumApi
 
-xian_yum:
+xian-yum:
   version: 3.0.0

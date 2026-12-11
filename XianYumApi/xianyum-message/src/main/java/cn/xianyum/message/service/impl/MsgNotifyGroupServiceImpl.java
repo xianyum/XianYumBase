@@ -3,8 +3,10 @@ package cn.xianyum.message.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
+import cn.xianyum.common.enums.SystemConstantKeyEnum;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.IdGeneratorUtil;
+import cn.xianyum.common.utils.SystemConstantUtils;
 import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgChannelAccountMapper;
 import cn.xianyum.message.dao.MsgEventGroupMapper;
@@ -42,20 +44,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @Slf4j
 public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
-
-    /** 需要指定账号的渠道（webhook 类与企微/公众号） */
-    private static final Set<String> ACCOUNT_REQUIRED_CHANNELS = Set.of(
-            MsgChannelTypeEnum.WECHAT.getCode(),
-            MsgChannelTypeEnum.WECHAT_MP.getCode(),
-            MsgChannelTypeEnum.DD_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.FS_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.WECHAT_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.CUSTOM_WEBHOOK.getCode());
 
     @Autowired
     private MsgNotifyGroupMapper msgNotifyGroupMapper;
@@ -342,7 +334,7 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
 
     private void validateMember(MsgGroupMemberRequest request) {
         requireGroup(request.getGroupId());
-        MsgMemberTypeEnum memberType = requireMemberType(request.getMemberType());
+        MsgMemberTypeEnum memberType = MsgMemberTypeEnum.require(request.getMemberType());
         if (memberType == MsgMemberTypeEnum.USER || memberType == MsgMemberTypeEnum.ROLE) {
             if (StrUtil.isBlank(request.getMemberValue())) {
                 throw new SoException("成员值不能为空");
@@ -361,8 +353,8 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             if (StrUtil.isBlank(request.getMemberValue())) {
                 throw new SoException("目标地址不能为空");
             }
-            MsgChannelTypeEnum channelType = requireChannelType(request.getChannelType());
-            if (ACCOUNT_REQUIRED_CHANNELS.contains(channelType.getCode())) {
+            MsgChannelTypeEnum channelType = MsgChannelTypeEnum.require(request.getChannelType());
+            if (isAccountRequired(channelType)) {
                 if (StrUtil.isBlank(request.getAccountId())) {
                     throw new SoException("目标渠道账号不能为空");
                 }
@@ -379,7 +371,7 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
 
     private void validateGroupChannel(MsgGroupChannelRequest request) {
         requireGroup(request.getGroupId());
-        MsgChannelTypeEnum channelType = requireChannelType(request.getChannelType());
+        MsgChannelTypeEnum channelType = MsgChannelTypeEnum.require(request.getChannelType());
         if (StrUtil.isBlank(request.getAccountId())) {
             throw new SoException("渠道账号不能为空");
         }
@@ -415,27 +407,19 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         return group;
     }
 
-    private MsgMemberTypeEnum requireMemberType(String code) {
-        if (StrUtil.isBlank(code)) {
-            throw new SoException("成员类型不能为空");
-        }
-        for (MsgMemberTypeEnum memberType : MsgMemberTypeEnum.values()) {
-            if (memberType.getCode().equals(code)) {
-                return memberType;
-            }
-        }
-        throw new SoException("成员类型不合法");
-    }
-
-    private MsgChannelTypeEnum requireChannelType(String code) {
-        if (StrUtil.isBlank(code)) {
-            throw new SoException("渠道类型不能为空");
-        }
-        for (MsgChannelTypeEnum channelType : MsgChannelTypeEnum.values()) {
-            if (channelType.getCode().equals(code) && channelType != MsgChannelTypeEnum.NONE) {
-                return channelType;
-            }
-        }
-        throw new SoException("渠道类型不合法");
+    /**
+     * 判断渠道类型是否必须绑定渠道账号
+     *
+     * <p>渠道清单取自系统常量 message_account_required_channels（逗号分隔），
+     * 常量未配置时使用 {@link MsgConstants#DEFAULT_ACCOUNT_REQUIRED_CHANNELS} 兜底。</p>
+     *
+     * @param channelType 渠道类型
+     * @return true 表示必须绑定渠道账号
+     */
+    private boolean isAccountRequired(MsgChannelTypeEnum channelType) {
+        String configured = SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.MESSAGE_ACCOUNT_REQUIRED_CHANNELS);
+        List<String> channels = StrUtil.splitTrim(StrUtil.blankToDefault(configured,
+                MsgConstants.DEFAULT_ACCOUNT_REQUIRED_CHANNELS), MsgConstants.CONSTANT_VALUE_SEPARATOR);
+        return channels.contains(channelType.getCode());
     }
 }

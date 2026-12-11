@@ -1,7 +1,7 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      <b>事件定义</b>用于配置一类业务通知的规则和内容模板。业务方按<b>模板代码</b>触发通知，系统自动套用模板并生成消息；
+      <b>事件定义</b>用于配置一类业务通知的规则和内容模板。业务方按<b>事件编码</b>触发通知，系统自动套用模板并生成消息；
       修改模板不会影响已发送的历史消息。跳转地址支持统一配置，也可按 App / PC 分别配置；开启广播后消息将发送给全部用户，
       不能同时指定用户或角色。
     </div>
@@ -38,15 +38,17 @@
           </el-table-column>
           <el-table-column label="名称" prop="eventName" min-width="160" align="center" show-overflow-tooltip />
           <el-table-column label="业务域" prop="bizType" width="100" align="center">
-            <template #default="{ row }">{{ row.bizType || '-' }}</template>
+            <template #default="{ row }">
+              <dict-tag v-if="row.bizType" :options="dict.type.msg_biz_type" :value="row.bizType" />
+              <span v-else>-</span>
+            </template>
           </el-table-column>
           <el-table-column label="变量" width="80" align="center">
             <template #default="{ row }">{{ parseVariableSchema(row.variableSchema).length }} 个</template>
           </el-table-column>
           <el-table-column label="广播" width="80" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.allowBroadcast === 1" size="small" type="primary">允许</el-tag>
-              <el-tag v-else size="small" type="info">否</el-tag>
+              <dict-tag :options="dict.type.msg_allow_broadcast" :value="row.allowBroadcast" />
             </template>
           </el-table-column>
           <el-table-column label="关联通知组" min-width="180" align="center">
@@ -66,8 +68,7 @@
           </el-table-column>
           <el-table-column label="状态" width="80" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.status === 0" size="small" type="success">启用</el-tag>
-              <el-tag v-else size="small" type="info">禁用</el-tag>
+              <dict-tag :options="dict.type.msg_status" :value="row.status" />
             </template>
           </el-table-column>
           <el-table-column label="操作" width="230" fixed="right" align="center" class-name="small-padding fixed-width">
@@ -145,16 +146,23 @@
 
         <div class="mc-form-grid-3">
           <el-form-item label="业务域">
-            <el-input v-model="eventForm.bizType" placeholder="order / ops / system" />
+            <el-select v-model="eventForm.bizType" clearable placeholder="选择业务域" style="width: 100%">
+              <el-option
+                v-for="item in dict.type.msg_biz_type"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="eventForm.status" style="width: 100%">
-              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
           <el-form-item>
             <template #label>
-              <span>允许广播<help-tip :content="['允许广播等于所有用户通知', '不允许等于指定用户/角色通知']" /></span>
+              <span>允许广播<help-tip :content="['开启后通知发给全部用户', '关闭后只能发给指定用户或角色']" /></span>
             </template>
             <el-switch v-model="eventForm.allowBroadcast" :active-value="1" :inactive-value="0" />
           </el-form-item>
@@ -213,7 +221,12 @@
               <div v-for="(variable, index) in eventForm.variables" :key="index" class="mc-var-row">
                 <el-input v-model="variable.name" placeholder="orderNo" />
                 <el-select v-model="variable.type">
-                  <el-option v-for="type in ['string', 'number', 'boolean', 'date']" :key="type" :label="type" :value="type" />
+                  <el-option
+                    v-for="type in dict.type.msg_variable_type"
+                    :key="type.value"
+                    :label="type.label"
+                    :value="type.value"
+                  />
                 </el-select>
                 <el-checkbox v-model="variable.required">必填</el-checkbox>
                 <el-input v-model="variable.description" placeholder="说明" />
@@ -245,18 +258,18 @@
     >
       <div class="mc-note">
         不同渠道的展示要求不同，可按渠道单独设置模板；未单独设置时使用事件默认模板。邮件支持 HTML、短信有字数限制、
-        push 标题要短，建议按渠道调整。<b>外发链接只支持完整地址</b>，未填写时使用事件通用跳转。
+        App 推送标题要精简，建议按渠道调整。<b>外发链接只支持完整地址</b>，未填写时使用事件通用跳转。
       </div>
       <el-table v-loading="templateLoading" :data="templateRows" size="small">
         <el-table-column label="渠道" width="160" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="channelType(row.channel)" effect="plain">{{ channelLabel(row.channel) }}</el-tag>
+            <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channel] || row.channel }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="格式" width="100" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.template" size="small" type="info">{{ row.template.contentFormat }}</el-tag>
-            <el-tag v-else size="small" type="info">回退默认</el-tag>
+            <dict-tag v-if="row.template" :options="dict.type.msg_content_format" :value="row.template.contentFormat" />
+            <el-tag v-else size="small" type="info">使用默认</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="标题模板" min-width="160" align="center" show-overflow-tooltip>
@@ -300,11 +313,16 @@
     >
       <el-form ref="templateFormRef" :model="templateForm" :rules="templateRules" label-width="118px">
         <el-form-item label="渠道类型">
-          <el-input :model-value="templateForm.channelType" disabled />
+          <el-input :model-value="dict.label.msg_channel_type[templateForm.channelType] || templateForm.channelType" disabled />
         </el-form-item>
         <el-form-item label="内容格式" prop="contentFormat">
           <el-select v-model="templateForm.contentFormat" placeholder="请选择内容格式" style="width: 100%">
-            <el-option v-for="format in CONTENT_FORMAT_OPTIONS" :key="format" :label="format" :value="format" />
+            <el-option
+              v-for="format in dict.type.msg_content_format"
+              :key="format.value"
+              :label="format.label"
+              :value="format.value"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="标题模板" prop="titleTemplate">
@@ -319,7 +337,7 @@
           />
         </el-form-item>
         <el-form-item label="摘要模板">
-          <el-input v-model="templateForm.summaryTemplate" maxlength="255" placeholder="留空回退默认摘要" />
+          <el-input v-model="templateForm.summaryTemplate" maxlength="255" placeholder="留空则使用事件默认摘要" />
         </el-form-item>
         <el-form-item prop="jumpPathTemplate">
           <template #label>
@@ -366,19 +384,19 @@ import {
   updateEvent,
   updateTemplate
 } from '@/api/message/center'
+import useDict from '@/utils/dict/useDict'
 import {
-  CHANNEL_OPTIONS,
-  CONTENT_FORMAT_OPTIONS,
-  STATUS_OPTIONS,
-  channelLabel,
-  channelType,
   isAbsoluteUrl,
-  loadAllEvents,
   parseVariableSchema,
+  toDictOptions,
   toUpperCode
-} from '../shared'
+} from '@/utils/messageCenter'
 
 defineOptions({ name: 'MessageCenterEvent' })
+
+const dict = useDict('msg_channel_type', 'msg_status', 'msg_content_format', 'msg_variable_type', 'msg_allow_broadcast', 'msg_biz_type')
+/** 状态字典转数字选项，表单与查询统一用 0/1 */
+const statusOptions = computed(() => toDictOptions(dict.type.msg_status, { numeric: true }))
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -393,7 +411,6 @@ const queryParams = ref({
   status: ''
 })
 
-const bizOptions = ref([])
 const canViewGroups = ref(
   checkPermi(['message:notify-group:page']) && checkPermi(['message:notify-group:query'])
 )
@@ -405,9 +422,9 @@ const queryFields = computed(() => [
     prop: 'bizType',
     label: '业务域',
     type: 'select',
-    options: bizOptions.value.map(item => ({ label: item, value: item }))
+    options: dict.type.msg_biz_type
   },
-  { prop: 'status', label: '状态', type: 'select', options: STATUS_OPTIONS }
+  { prop: 'status', label: '状态', type: 'select', options: statusOptions.value }
 ])
 
 const eventDialogVisible = ref(false)
@@ -420,7 +437,7 @@ const templateLoading = ref(false)
 const templateEvent = ref(null)
 const templates = ref({})
 const templateRows = computed(() =>
-  CHANNEL_OPTIONS.map(channel => ({
+  dict.type.msg_channel_type.map(channel => ({
     channel: channel.value,
     template: templates.value[channel.value]
   }))
@@ -551,15 +568,6 @@ async function getList() {
   }
 }
 
-async function loadMeta() {
-  try {
-    const allEvents = await loadAllEvents()
-    bizOptions.value = [...new Set(allEvents.map(item => item.bizType).filter(Boolean))]
-  } catch {
-    // 元数据加载失败不阻塞列表
-  }
-}
-
 function rowGroupNames(row) {
   return Array.isArray(row.groupNames) ? row.groupNames : []
 }
@@ -633,7 +641,7 @@ function buildVariableSchema() {
     }))
   const names = variables.map(item => item.name)
   if (new Set(names).size !== names.length) {
-    ElMessage.error('变量名不能重复')
+    ElMessage.error('变量名重复，请修改后再保存')
     return null
   }
   return JSON.stringify(variables)
@@ -642,12 +650,12 @@ function buildVariableSchema() {
 function validateVariables() {
   const variables = eventForm.value.variables
   if (!variables.length) {
-    ElMessage.error('请至少添加一个变量')
+    ElMessage.error('请至少配置一个变量')
     return false
   }
   for (let index = 0; index < variables.length; index += 1) {
     if (!variables[index].name || !variables[index].name.trim()) {
-      ElMessage.error(`第 ${index + 1} 个变量的变量名不能为空`)
+      ElMessage.error(`请填写第 ${index + 1} 个变量的变量名`)
       return false
     }
   }
@@ -685,14 +693,13 @@ async function submitEvent() {
   try {
     if (payload.id) {
       await updateEvent(payload)
-      ElMessage.success('修改成功')
+      ElMessage.success('事件已更新')
     } else {
       await saveEvent(payload)
-      ElMessage.success('新增成功')
+      ElMessage.success('事件已创建')
     }
     eventDialogVisible.value = false
     getList()
-    loadMeta()
   } finally {
     submitting.value = false
   }
@@ -701,14 +708,13 @@ async function submitEvent() {
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(
-      `将删除事件：${row.eventCode}。若该事件仍存在渠道模板或通知组绑定，后端会拒绝删除，请先清理关联配置。`,
+      `确定删除事件「${row.eventCode}」吗？删除后该事件将无法再触发通知；已配置渠道模板或绑定通知组的，需先清理后再删除。`,
       '删除事件',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
     await deleteEvent([row.id])
-    ElMessage.success('删除成功')
+    ElMessage.success('事件已删除')
     getList()
-    loadMeta()
   } catch {
     // 取消或请求失败
   }
@@ -799,12 +805,12 @@ async function submitTemplate() {
 async function handleDeleteTemplate(template) {
   try {
     await ElMessageBox.confirm(
-      `将删除渠道 ${template.channelType} 的模板覆盖，删除后回退事件默认模板。`,
+      `确定删除「${dict.label.msg_channel_type[template.channelType] || template.channelType}」的单独模板吗？删除后将改用该事件的默认模板发送。`,
       '删除渠道模板',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
     await deleteTemplate([template.id])
-    ElMessage.success('删除成功')
+    ElMessage.success('渠道模板已删除')
     await loadTemplates()
   } catch {
     // 取消或请求失败
@@ -819,13 +825,11 @@ let activated = false
 
 onMounted(() => {
   getList()
-  loadMeta()
 })
 
 onActivated(() => {
   if (activated) {
     getList()
-    loadMeta()
   } else {
     activated = true
   }
@@ -833,7 +837,7 @@ onActivated(() => {
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
 
 .mc-event-dialog {
   :deep(.el-dialog__body) {

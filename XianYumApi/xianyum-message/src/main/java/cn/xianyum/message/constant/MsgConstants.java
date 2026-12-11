@@ -1,5 +1,7 @@
 package cn.xianyum.message.constant;
 
+import cn.xianyum.message.enums.MsgChannelTypeEnum;
+
 import java.util.regex.Pattern;
 
 /**
@@ -48,15 +50,6 @@ public final class MsgConstants {
     /** 收件记录已读 */
     public static final int READ_FLAG_READ = 1;
 
-    /** 客户端类型请求头 */
-    public static final String HEADER_CLIENT_TYPE = "X-Client-Type";
-
-    /** 客户端类型：APP */
-    public static final String CLIENT_APP = "APP";
-
-    /** 客户端类型：PC */
-    public static final String CLIENT_PC = "PC";
-
     /** 管理端人工自由编辑消息的事件编码 */
     public static final String ADMIN_MANUAL_NOTIFY_EVENT = "ADMIN_MANUAL_NOTIFY";
 
@@ -80,6 +73,18 @@ public final class MsgConstants {
 
     /** 配置缓存类型：渠道账号 */
     public static final String CACHE_TYPE_ACCOUNT = "account";
+
+    /** 系统常量多值分隔符 */
+    public static final String CONSTANT_VALUE_SEPARATOR = ",";
+
+    /** 系统常量 message_account_required_channels 未配置时的默认值：需绑定渠道账号的渠道类型 */
+    public static final String DEFAULT_ACCOUNT_REQUIRED_CHANNELS = String.join(CONSTANT_VALUE_SEPARATOR,
+            MsgChannelTypeEnum.WECHAT.getCode(),
+            MsgChannelTypeEnum.WECHAT_MP.getCode(),
+            MsgChannelTypeEnum.DD_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.FS_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.WECHAT_WEBHOOK.getCode(),
+            MsgChannelTypeEnum.CUSTOM_WEBHOOK.getCode());
 
     private MsgConstants() {
     }

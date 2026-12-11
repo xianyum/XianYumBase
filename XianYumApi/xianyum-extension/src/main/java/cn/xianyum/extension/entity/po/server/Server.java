@@ -164,7 +164,7 @@ public class Server {
         sys.setOsName(props.getProperty("os.name"));
         sys.setOsArch(props.getProperty("os.arch"));
         sys.setUserDir(props.getProperty("user.dir"));
-        sys.setVersion(PropertiesUtil.getString("xian_yum.version","1.0.0"));
+        sys.setVersion(PropertiesUtil.getString("xian-yum.version","1.0.0"));
     }
 
     /**

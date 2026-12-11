@@ -2,7 +2,8 @@
   <div class="app-container mc-page">
     <div class="mc-note">
       渠道账号用于配置各通知渠道的发送账号。账号密钥加密保存，列表只展示脱敏信息；<b>编辑时配置项留空表示不修改</b>，
-      填写任意一项将<b>整体替换</b>原配置，请一次填写完整。密钥不会回填到页面。
+      填写任意一项将<b>整体替换</b>原配置，请一次填写完整。密钥不会回填到编辑页，需要核对时可通过操作列
+      <b>查看</b>（需解密权限）临时查看明文。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -32,7 +33,7 @@
         <el-table v-loading="loading" :data="list" size="small" row-key="id">
           <el-table-column label="渠道" width="150" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :type="channelType(row.channelType)" effect="plain">{{ channelLabel(row.channelType) }}</el-tag>
+              <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channelType] || row.channelType }}</el-tag>
               <span class="mc-mono mc-muted" style="margin-left: 6px">{{ row.channelType }}</span>
             </template>
           </el-table-column>
@@ -46,15 +47,23 @@
           <el-table-column label="优先级" prop="priority" width="90" align="center" />
           <el-table-column label="状态" width="80" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.status === 0" size="small" type="success">启用</el-tag>
-              <el-tag v-else size="small" type="info">禁用</el-tag>
+              <dict-tag :options="dict.type.msg_status" :value="row.status" />
             </template>
           </el-table-column>
           <el-table-column label="备注" prop="remark" min-width="140" align="center" show-overflow-tooltip>
             <template #default="{ row }">{{ row.remark || '-' }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="150" fixed="right" align="center">
+          <el-table-column label="操作" width="200" fixed="right" align="center">
             <template #default="{ row }">
+              <el-button
+                size="small"
+                type="primary"
+                link
+                :icon="View"
+                :disabled="!row.hasConfig"
+                v-hasPermi="['message:channel-account:decrypt']"
+                @click="handleViewConfig(row)"
+              >查看</el-button>
               <el-button
                 size="small"
                 type="primary"
@@ -88,16 +97,18 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="660px"
+      width="760px"
+      top="6vh"
+      class="mc-account-dialog"
       append-to-body
       destroy-on-close
     >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="118px">
         <div class="mc-form-grid">
           <el-form-item label="渠道类型" prop="channelType">
             <el-select v-model="form.channelType" :disabled="!!form.id" style="width: 100%">
               <el-option
-                v-for="channel in CHANNEL_OPTIONS"
+                v-for="channel in dict.type.msg_channel_type"
                 :key="channel.value"
                 :label="channel.label"
                 :value="channel.value"
@@ -105,21 +116,32 @@
             </el-select>
           </el-form-item>
           <el-form-item label="账号名称" prop="accountName">
-            <el-input v-model="form.accountName" placeholder="同渠道下唯一" />
+            <el-input v-model="form.accountName" placeholder="同渠道下唯一" autocomplete="off" />
           </el-form-item>
           <el-form-item label="优先级">
-            <el-input-number v-model="form.priority" :min="0" :controls="false" style="width: 100%" />
+            <el-input-number
+              v-model="form.priority"
+              :min="0"
+              :precision="0"
+              controls-position="right"
+              style="width: 100%"
+            />
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="form.status" style="width: 100%">
-              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
         </div>
 
-        <div class="mc-drawer-section">
-          账号配置（JSON 密文存储）
-          <help-tip content="编辑时留空表示不修改；填写任意一项则整体替换原配置，请把必填项填完整。" />
+        <div class="mc-drawer-section mc-section-title">
+          <span>账号配置</span>
+          <help-tip
+            :content="[
+              '账号密钥加密保存，列表只展示脱敏内容',
+              '编辑时留空表示保持原配置；填写任意一项会整体替换原配置，请一次填写完整'
+            ]"
+          />
         </div>
         <template v-if="configFields.length">
           <div class="mc-form-grid">
@@ -133,17 +155,18 @@
                 v-model="configModel[field.key]"
                 :type="field.secret ? 'password' : 'text'"
                 :show-password="field.secret"
+                :autocomplete="field.secret ? 'new-password' : 'off'"
                 :placeholder="configPlaceholder"
               />
             </el-form-item>
           </div>
         </template>
-        <div v-else class="mc-empty-note">该渠道暂无预置配置项，请直接填写 JSON 配置</div>
-        <el-form-item v-if="!configFields.length" label="JSON 配置">
-          <el-input v-model="rawConfig" type="textarea" :rows="5" placeholder='{"url":"https://..."}' />
+        <el-form-item v-else label="配置内容">
+          <el-input v-model="rawConfig" type="textarea" :rows="4" placeholder='{"url":"https://..."}' />
+          <div class="mc-form-tip">该渠道暂无预置配置项，请直接填写 JSON 配置</div>
         </el-form-item>
 
-        <el-form-item label="备注">
+        <el-form-item label="备注" class="mc-remark-item">
           <el-input v-model="form.remark" maxlength="255" placeholder="选填" />
         </el-form-item>
       </el-form>
@@ -153,29 +176,46 @@
         <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer
+      v-model="configDrawerVisible"
+      :title="configDrawerTitle"
+      size="520px"
+      append-to-body
+    >
+      <div v-loading="configDetailLoading" class="mc-config-detail">
+        <el-descriptions v-if="configDetailRows.length" :column="1" border size="small">
+          <el-descriptions-item v-for="item in configDetailRows" :key="item.key" :label="item.label">
+            <span class="mc-mono mc-config-value">{{ item.value }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-empty v-else-if="!configDetailLoading" description="该账号暂无配置内容" :image-size="80" />
+        <div class="mc-form-tip">查看明文配置会记录操作日志，请勿外传。</div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit, Plus } from '@element-plus/icons-vue'
+import { Delete, Edit, Plus, View } from '@element-plus/icons-vue'
 import {
   deleteChannelAccount,
+  getChannelAccountConfig,
   getChannelAccountPage,
   saveChannelAccount,
   updateChannelAccount
 } from '@/api/message/center'
-import {
-  ACCOUNT_CONFIG_FIELDS,
-  CHANNEL_OPTIONS,
-  STATUS_OPTIONS,
-  channelLabel,
-  channelType
-} from '../shared'
+import useDict from '@/utils/dict/useDict'
+import { loadAccountConfigFields, toDictOptions } from '@/utils/messageCenter'
 import HelpTip from '../components/HelpTip.vue'
 
 defineOptions({ name: 'MessageCenterChannelAccount' })
+
+const dict = useDict('msg_channel_type', 'msg_status')
+/** 状态字典转数字选项，表单与查询统一用 0/1 */
+const statusOptions = computed(() => toDictOptions(dict.type.msg_status, { numeric: true }))
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -195,9 +235,9 @@ const queryFields = computed(() => [
     prop: 'channelType',
     label: '渠道',
     type: 'select',
-    options: CHANNEL_OPTIONS.map(item => ({ label: item.label, value: item.value }))
+    options: dict.type.msg_channel_type
   },
-  { prop: 'status', label: '状态', type: 'select', options: STATUS_OPTIONS }
+  { prop: 'status', label: '状态', type: 'select', options: statusOptions.value }
 ])
 
 const dialogVisible = ref(false)
@@ -205,6 +245,8 @@ const formRef = ref()
 const form = ref(createEmptyForm())
 const configModel = reactive({})
 const rawConfig = ref('')
+/** 各渠道的账号配置字段，来自公共常量 MESSAGE_ACCOUNT_CONFIG_FIELDS */
+const configFieldMap = ref({})
 
 const rules = {
   channelType: [{ required: true, message: '请选择渠道类型', trigger: 'change' }],
@@ -212,8 +254,26 @@ const rules = {
 }
 
 const dialogTitle = computed(() => (form.value.id ? '编辑渠道账号' : '新增渠道账号'))
-const configFields = computed(() => ACCOUNT_CONFIG_FIELDS[form.value.channelType] || [])
+const configFields = computed(() => configFieldMap.value[form.value.channelType] || [])
 const configPlaceholder = computed(() => (form.value.id ? '留空表示不修改' : '请输入'))
+
+const configDrawerVisible = ref(false)
+const configDetailLoading = ref(false)
+const configDetail = ref({})
+/** 查看配置的渠道类型，用于把配置键映射成中文名称 */
+const configDetailChannel = ref('')
+
+const configDrawerTitle = computed(() => {
+  const label = dict.label.msg_channel_type[configDetailChannel.value] || configDetailChannel.value
+  return label ? `账号配置 · ${label}` : '账号配置'
+})
+
+/** 解密后的配置项，字段名称取公共常量中的定义 */
+const configDetailRows = computed(() => Object.entries(configDetail.value).map(([key, value]) => {
+  const field = (configFieldMap.value[configDetailChannel.value] || []).find(item => item.key === key)
+  const text = value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')
+  return { key, label: field?.label || key, value: text || '-' }
+}))
 
 function createEmptyForm() {
   return {
@@ -230,7 +290,7 @@ function resetConfigModel() {
   Object.keys(configModel).forEach(key => {
     delete configModel[key]
   })
-  const fields = ACCOUNT_CONFIG_FIELDS[form.value.channelType] || []
+  const fields = configFieldMap.value[form.value.channelType] || []
   fields.forEach(field => {
     configModel[field.key] = ''
   })
@@ -296,12 +356,12 @@ function collectConfig() {
     try {
       const parsed = JSON.parse(text)
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        ElMessage.error('JSON 配置必须是对象')
+        ElMessage.error('配置内容需为 JSON 对象，如 {"url":"https://..."}')
         return undefined
       }
       return JSON.stringify(parsed)
     } catch {
-      ElMessage.error('JSON 配置格式不正确')
+      ElMessage.error('配置内容格式不正确，请检查 JSON 写法')
       return undefined
     }
   }
@@ -311,7 +371,7 @@ function collectConfig() {
 
   const missing = configFields.value.filter(field => field.required && !String(configModel[field.key] ?? '').trim())
   if (missing.length) {
-    ElMessage.error(`请填写完整配置：${missing.map(field => field.label).join('、')}`)
+    ElMessage.error(`请补充必填配置项：${missing.map(field => field.label).join('、')}`)
     return undefined
   }
 
@@ -333,7 +393,7 @@ async function submitForm() {
   const config = collectConfig()
   if (config === undefined) return
   if (!form.value.id && !config) {
-    ElMessage.error('新建账号必须填写账号配置')
+    ElMessage.error('新建账号需填写账号配置，否则无法发送通知')
     return
   }
 
@@ -353,10 +413,10 @@ async function submitForm() {
   try {
     if (payload.id) {
       await updateChannelAccount(payload)
-      ElMessage.success('修改成功')
+      ElMessage.success('账号已更新')
     } else {
       await saveChannelAccount(payload)
-      ElMessage.success('新增成功')
+      ElMessage.success('账号已创建')
     }
     dialogVisible.value = false
     getList()
@@ -368,21 +428,83 @@ async function submitForm() {
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(
-      `将删除渠道账号：${row.accountName}。若该账号已被通知组引用，后端会拒绝删除。`,
+      `确定删除账号「${row.accountName}」吗？该账号将无法再发送通知，已被通知组使用时需先解除。`,
       '删除渠道账号',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
     await deleteChannelAccount([row.id])
-    ElMessage.success('删除成功')
+    ElMessage.success('账号已删除')
     getList()
   } catch {
     // 取消或请求失败
   }
 }
 
-onMounted(getList)
+/** 初始化：加载列表与渠道账号配置字段 */
+/** 解密查看渠道账号配置，仅拥有解密权限的用户可操作 */
+async function handleViewConfig(row) {
+  configDetailChannel.value = row.channelType
+  configDetail.value = {}
+  configDrawerVisible.value = true
+  configDetailLoading.value = true
+  try {
+    const res = await getChannelAccountConfig(row.id)
+    configDetail.value = res.data || {}
+  } finally {
+    configDetailLoading.value = false
+  }
+}
+
+onMounted(() => {
+  getList()
+  loadAccountConfigFields().then(fields => {
+    configFieldMap.value = fields
+  })
+})
 </script>
 
 <style lang="scss" scoped>
-@use '../center.scss' as *;
+@use "@/assets/styles/message-center.scss" as *;
+
+// 弹窗挂载在 body 上，无法继承 .mc-page 的变量，需在弹窗根节点重新声明
+.mc-account-dialog {
+  --mc-line: #e6e8eb;
+  --mc-text: #1f2329;
+  --mc-sub: #646a73;
+  --mc-muted: #8f959e;
+  --mc-primary: #2563eb;
+
+  :deep(.el-dialog__body) {
+    max-height: 74vh;
+    overflow-y: auto;
+    padding-right: 22px;
+  }
+
+  :deep(.mc-form-grid) {
+    gap: 0 24px;
+  }
+
+  /* 覆盖浏览器自动填充后的灰底，保持与其他输入框一致 */
+  :deep(.el-input__inner:-webkit-autofill),
+  :deep(.el-textarea__inner:-webkit-autofill) {
+    box-shadow: 0 0 0 1000px #fff inset;
+    -webkit-text-fill-color: var(--mc-text);
+    caret-color: var(--mc-text);
+    transition: background-color 9999s ease-out 0s;
+  }
+}
+
+.mc-section-title {
+  display: flex;
+  align-items: center;
+}
+
+.mc-remark-item {
+  margin-top: 2px;
+}
+
+.mc-config-value {
+  word-break: break-all;
+  color: var(--mc-text);
+}
 </style>
