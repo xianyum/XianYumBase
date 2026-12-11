@@ -89,7 +89,7 @@ public class MessageFacadeImpl implements MessageFacade {
         MsgRecipientResult recipients = msgRecipientResolver.resolve(event.getEventCode(), command.getUserIds());
         List<String> userIds = recipients.getUserIds();
         if (CollUtil.isEmpty(userIds)) {
-            throw new SoException("未解析到收件人[NO_RECIPIENT]");
+            throw new SoException("未解析到收件人");
         }
         String idemKey = msgIdempotencyService.buildIdemKey(event.getEventCode(), command.getBizType(),
                 command.getBizId(), buildReceiverScope(command.getUserIds()), command.getIdemKey());

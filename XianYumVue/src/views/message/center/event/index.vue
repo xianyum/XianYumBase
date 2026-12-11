@@ -145,8 +145,8 @@
         </div>
 
         <div class="mc-form-grid-3">
-          <el-form-item label="业务域">
-            <el-select v-model="eventForm.bizType" clearable placeholder="选择业务域" style="width: 100%">
+          <el-form-item label="业务域" prop="bizType">
+            <el-select v-model="eventForm.bizType" placeholder="选择业务域" style="width: 100%">
               <el-option
                 v-for="item in dict.type.msg_biz_type"
                 :key="item.value"
@@ -520,6 +520,7 @@ const eventRules = {
     { pattern: /^[A-Z0-9_]{2,64}$/, message: '只允许大写字母、数字和下划线（2-64 位）', trigger: ['blur', 'change'] }
   ],
   eventName: [{ required: true, message: '事件名称不能为空', trigger: 'blur' }],
+  bizType: [{ required: true, message: '请选择业务域', trigger: 'change' }],
   defaultTitle: [{ required: true, message: '默认标题模板不能为空', trigger: 'blur' }],
   defaultContent: [{ required: true, message: '默认正文模板不能为空', trigger: 'blur' }],
   defaultJumpPath: [{ validator: validateGeneralJump, trigger: 'blur' }],

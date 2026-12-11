@@ -142,21 +142,40 @@
 
                 <el-form-item v-else>
                   <template #label>
-                    <span>用户ID<help-tip content="多个用户ID用逗号、分号或换行分隔；单次最多 1000 人" /></span>
+                    <span>收件人<help-tip content="按登录账号搜索系统用户；单次最多 1000 人" /></span>
                   </template>
-                  <el-input
-                    v-model="form.userIdsText"
-                    type="textarea"
-                    :rows="3"
-                    placeholder="多个用户ID用逗号、分号或换行分隔"
-                  />
-                  <div class="mc-form-tip">已识别 {{ parsedUserIds.length }} 个用户ID</div>
+                  <el-select
+                    v-model="form.userIds"
+                    multiple
+                    filterable
+                    remote
+                    collapse-tags
+                    collapse-tags-tooltip
+                    :remote-method="searchUsers"
+                    :loading="userLoading"
+                    placeholder="输入登录账号搜索用户"
+                    style="width: 100%"
+                    @visible-change="handleUserDropdown"
+                  >
+                    <el-option
+                      v-for="user in userOptions"
+                      :key="user.id"
+                      :label="userOptionLabel(user)"
+                      :value="user.id"
+                    />
+                    <template v-if="userOptions.length < userTotal" #footer>
+                      <el-button link type="primary" size="small" @click="loadMoreUsers">
+                        加载更多（{{ userOptions.length }}/{{ userTotal }}）
+                      </el-button>
+                    </template>
+                  </el-select>
+                  <div class="mc-form-tip">已选择 {{ parsedUserIds.length }} 位用户</div>
                 </el-form-item>
               </template>
 
               <div class="mc-form-grid">
-                <el-form-item label="业务类型">
-                  <el-input v-model="form.bizType" placeholder="选填，如 order" />
+                <el-form-item label="业务域">
+                  <el-input :model-value="eventBizTypeLabel" disabled placeholder="由所选事件带出" />
                 </el-form-item>
                 <el-form-item label="业务ID">
                   <el-input v-model="form.bizId" placeholder="选填，业务单据ID" />
@@ -207,7 +226,7 @@
             </div>
             <div class="mc-summary-item">
               <span class="label">业务关联</span>
-              <span class="value">{{ form.bizType || '未填写' }} / {{ form.bizId || '未填写' }}</span>
+              <span class="value">{{ eventBizTypeLabel || '未填写' }} / {{ form.bizId || '未填写' }}</span>
             </div>
             <div class="mc-summary-item">
               <span class="label">幂等键</span>
@@ -309,6 +328,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
+import { listUser } from '@/api/system/user'
 import { getGroupChannels, getGroupMembers, sendManualMessage } from '@/api/message/center'
 import useDict from '@/utils/dict/useDict'
 import {
@@ -316,7 +336,6 @@ import {
   loadAllEvents,
   loadAllGroups,
   loadEventGroupBindings,
-  parseIdList,
   parseVariableSchema,
   renderTemplate
 } from '@/utils/messageCenter'
@@ -324,7 +343,7 @@ import HelpTip from '../components/HelpTip.vue'
 
 defineOptions({ name: 'MessageCenterSend' })
 
-const dict = useDict('msg_channel_type', 'msg_status')
+const dict = useDict('msg_channel_type', 'msg_status', 'msg_biz_type')
 
 const loading = ref(false)
 const sending = ref(false)
@@ -351,8 +370,7 @@ const form = reactive({
   broadcast: false,
   recipientMode: 'GROUP',
   groupId: '',
-  userIdsText: '',
-  bizType: '',
+  userIds: [],
   bizId: '',
   idemKey: ''
 })
@@ -372,6 +390,13 @@ const activeEvent = computed(() => {
   return events.value.find(event => event.eventCode === form.eventCode) || null
 })
 const allowBroadcast = computed(() => activeEvent.value?.allowBroadcast === 1)
+/** 业务域由所选事件带出，人工发送无需手填 */
+const eventBizType = computed(() => activeEvent.value?.bizType || '')
+const eventBizTypeLabel = computed(() => {
+  const code = eventBizType.value
+  if (!code) return ''
+  return dict.label.msg_biz_type[code] || code
+})
 const variableDefinitions = computed(() =>
   sendMode.value === 'FREE' ? [] : parseVariableSchema(activeEvent.value?.variableSchema)
 )
@@ -385,7 +410,59 @@ const eventGroups = computed(() => {
 })
 
 const currentGroup = computed(() => groups.value.find(group => group.id === form.groupId) || null)
-const parsedUserIds = computed(() => parseIdList(form.userIdsText))
+/** 选中的收件人用户ID，始终按字符串去重处理 */
+const parsedUserIds = computed(() => [...new Set(
+  (form.userIds || []).map(id => String(id).trim()).filter(Boolean)
+)])
+
+/** 用户下拉每页条数 */
+const USER_OPTION_PAGE_SIZE = 20
+const userOptions = ref([])
+const userTotal = ref(0)
+const userLoading = ref(false)
+const userKeyword = ref('')
+const userPage = ref(1)
+let userSearchTimer = null
+
+/**
+ * 分页加载系统用户，pageNum 为 1 时覆盖列表，否则追加
+ */
+async function loadUserOptions(keyword = '', pageNum = 1) {
+  userLoading.value = true
+  try {
+    const params = { pageNum, pageSize: USER_OPTION_PAGE_SIZE }
+    if (keyword) params.username = keyword
+    const res = await listUser(params)
+    const rows = res.data || []
+    userOptions.value = pageNum === 1 ? rows : userOptions.value.concat(rows)
+    userTotal.value = Number(res.total || 0)
+    userKeyword.value = keyword
+    userPage.value = pageNum
+  } finally {
+    userLoading.value = false
+  }
+}
+
+/** 用户搜索输入防抖，避免逐字请求 */
+function searchUsers(keyword = '') {
+  clearTimeout(userSearchTimer)
+  userSearchTimer = setTimeout(() => loadUserOptions(String(keyword).trim()), 300)
+}
+
+function loadMoreUsers() {
+  loadUserOptions(userKeyword.value, userPage.value + 1)
+}
+
+/** 下拉首次展开时加载第一页 */
+function handleUserDropdown(visible) {
+  if (visible && !userOptions.value.length) loadUserOptions()
+}
+
+/** 用户选项展示「昵称（登录账号）」 */
+function userOptionLabel(user) {
+  if (user.nickName && user.username) return `${user.nickName}（${user.username}）`
+  return user.nickName || user.username || user.id
+}
 
 const channelRows = computed(() =>
   groupChannels.value.map(channel => {
@@ -540,7 +617,7 @@ function validateBeforeSend() {
   }
   if (!form.broadcast && form.recipientMode === 'USERS') {
     if (!parsedUserIds.value.length) {
-      ElMessage.error('请至少填写一个用户ID')
+      ElMessage.error('请至少选择一位收件人')
       return false
     }
     if (parsedUserIds.value.length > 1000) {
@@ -560,7 +637,7 @@ async function buildPayload() {
     eventCode: sendMode.value === 'FREE' ? 'ADMIN_MANUAL_NOTIFY' : form.eventCode,
     variables: sendMode.value === 'FREE' ? {} : { ...form.variables },
     broadcast: form.broadcast,
-    bizType: form.bizType || undefined,
+    bizType: eventBizType.value || undefined,
     bizId: form.bizId || undefined,
     idemKey: form.idemKey.trim() || undefined
   }
