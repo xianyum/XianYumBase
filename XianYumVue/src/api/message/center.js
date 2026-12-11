@@ -189,6 +189,14 @@ export function getChannelAccountPage(params) {
   })
 }
 
+/** 解密查看渠道账号配置（需 message:channel-account:decrypt 权限） */
+export function getChannelAccountConfig(id) {
+  return request({
+    url: `${BASE}/channelAccount/getConfig/${id}`,
+    method: 'get'
+  })
+}
+
 export function saveChannelAccount(data) {
   return request({
     url: `${BASE}/channelAccount/save`,
