@@ -71,7 +71,7 @@
               <dict-tag :options="dict.type.msg_status" :value="row.status" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="230" fixed="right" align="center" class-name="small-padding fixed-width">
+          <el-table-column label="操作" width="160" fixed="right" align="center" class-name="small-padding fixed-width">
             <template #default="{ row }">
               <el-button
                 size="small"
@@ -81,14 +81,6 @@
                 v-hasPermi="['message:event:update']"
                 @click="openEventDialog(row)"
               >编辑</el-button>
-              <el-button
-                size="small"
-                type="primary"
-                link
-                :icon="Document"
-                v-hasPermi="['message:template:page']"
-                @click="openTemplateDrawer(row)"
-              >渠道模板</el-button>
               <el-button
                 size="small"
                 type="primary"
@@ -248,141 +240,20 @@
         <el-button type="primary" :loading="submitting" @click="submitEvent">保存</el-button>
       </template>
     </el-dialog>
-
-    <!-- 渠道模板覆盖抽屉 -->
-    <el-drawer
-      v-model="templateDrawerVisible"
-      :title="templateDrawerTitle"
-      size="760px"
-      destroy-on-close
-    >
-      <div class="mc-note">
-        不同渠道的展示要求不同，可按渠道单独设置模板；未单独设置时使用事件默认模板。邮件支持 HTML、短信有字数限制、
-        App 推送标题要精简，建议按渠道调整。<b>外发链接只支持完整地址</b>，未填写时使用事件通用跳转。
-      </div>
-      <el-table v-loading="templateLoading" :data="templateRows" size="small">
-        <el-table-column label="渠道" width="160" align="center">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channel] || row.channel }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="格式" width="100" align="center">
-          <template #default="{ row }">
-            <dict-tag v-if="row.template" :options="dict.type.msg_content_format" :value="row.template.contentFormat" />
-            <el-tag v-else size="small" type="info">使用默认</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="标题模板" min-width="160" align="center" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.template?.titleTemplate || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="正文模板（截断）" min-width="200" align="center" show-overflow-tooltip>
-          <template #default="{ row }">{{ stripHtml(row.template?.contentTemplate) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right" align="center">
-          <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              size="small"
-              v-hasPermi="[row.template ? 'message:template:update' : 'message:template:save']"
-              @click="openTemplateEdit(row.channel)"
-            >{{ row.template ? '编辑' : '新增' }}</el-button>
-            <el-button
-              v-if="row.template"
-              link
-              type="danger"
-              size="small"
-              v-hasPermi="['message:template:delete']"
-              @click="handleDeleteTemplate(row.template)"
-            >删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <template #footer>
-        <el-button @click="templateDrawerVisible = false">关闭</el-button>
-      </template>
-    </el-drawer>
-
-    <!-- 渠道模板编辑 -->
-    <el-dialog
-      v-model="templateDialogVisible"
-      :title="templateDialogTitle"
-      width="640px"
-      append-to-body
-      destroy-on-close
-    >
-      <el-form ref="templateFormRef" :model="templateForm" :rules="templateRules" label-width="118px">
-        <el-form-item label="渠道类型">
-          <el-input :model-value="dict.label.msg_channel_type[templateForm.channelType] || templateForm.channelType" disabled />
-        </el-form-item>
-        <el-form-item label="内容格式" prop="contentFormat">
-          <el-select v-model="templateForm.contentFormat" placeholder="请选择内容格式" style="width: 100%">
-            <el-option
-              v-for="format in dict.type.msg_content_format"
-              :key="format.value"
-              :label="format.label"
-              :value="format.value"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标题模板" prop="titleTemplate">
-          <el-input v-model="templateForm.titleTemplate" maxlength="255" placeholder="请输入标题模板" />
-        </el-form-item>
-        <el-form-item label="正文模板" prop="contentTemplate">
-          <el-input
-            v-model="templateForm.contentTemplate"
-            type="textarea"
-            :rows="6"
-            placeholder="请输入正文模板，支持 {var} 变量替换"
-          />
-        </el-form-item>
-        <el-form-item label="摘要模板">
-          <el-input v-model="templateForm.summaryTemplate" maxlength="255" placeholder="留空则使用事件默认摘要" />
-        </el-form-item>
-        <el-form-item prop="jumpPathTemplate">
-          <template #label>
-            <span>外发链接模板<help-tip content="仅允许绝对地址 http(s)://；邮件/短信/webhook 中必须是完整 URL" /></span>
-          </template>
-          <el-input v-model="templateForm.jumpPathTemplate" placeholder="https://...，留空回退事件通用跳转" />
-        </el-form-item>
-        <el-form-item label="可用变量">
-          <div class="mc-member-tags">
-            <el-tag
-              v-for="variable in templateVariables"
-              :key="variable.name"
-              size="small"
-              type="info"
-            >{{ '{' + variable.name + '}' }}</el-tag>
-            <span v-if="!templateVariables.length" class="mc-muted">该事件未定义变量</span>
-          </div>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="templateForm.remark" maxlength="255" placeholder="选填" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="templateDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="templateSubmitting" @click="submitTemplate">保存</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onActivated, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Document, Edit, Plus } from '@element-plus/icons-vue'
+import { Delete, Edit, Plus } from '@element-plus/icons-vue'
 import { checkPermi } from '@/utils/permission'
 import HelpTip from '../components/HelpTip.vue'
 import {
   deleteEvent,
-  deleteTemplate,
   getEventPage,
-  getTemplatePage,
   saveEvent,
-  saveTemplate,
-  updateEvent,
-  updateTemplate
+  updateEvent
 } from '@/api/message/center'
 import useDict from '@/utils/dict/useDict'
 import {
@@ -394,7 +265,7 @@ import {
 
 defineOptions({ name: 'MessageCenterEvent' })
 
-const dict = useDict('msg_channel_type', 'msg_status', 'msg_content_format', 'msg_variable_type', 'msg_allow_broadcast', 'msg_biz_type')
+const dict = useDict('msg_channel_type', 'msg_status', 'msg_variable_type', 'msg_allow_broadcast', 'msg_biz_type')
 /** 状态字典转数字选项，表单与查询统一用 0/1 */
 const statusOptions = computed(() => toDictOptions(dict.type.msg_status, { numeric: true }))
 
@@ -432,26 +303,6 @@ const eventDialogTitle = ref('新建事件')
 const eventFormRef = ref()
 const eventForm = ref(createEmptyEvent())
 
-const templateDrawerVisible = ref(false)
-const templateLoading = ref(false)
-const templateEvent = ref(null)
-const templates = ref({})
-const templateRows = computed(() =>
-  dict.type.msg_channel_type.map(channel => ({
-    channel: channel.value,
-    template: templates.value[channel.value]
-  }))
-)
-const templateDrawerTitle = computed(() =>
-  templateEvent.value ? `渠道模板覆盖 · ${templateEvent.value.eventCode}` : '渠道模板覆盖'
-)
-const templateVariables = computed(() => parseVariableSchema(templateEvent.value?.variableSchema))
-
-const templateDialogVisible = ref(false)
-const templateSubmitting = ref(false)
-const templateFormRef = ref()
-const templateForm = ref(createEmptyTemplate())
-
 function createEmptyEvent() {
   return {
     id: '',
@@ -468,21 +319,6 @@ function createEmptyEvent() {
     status: 0,
     remark: '',
     variables: [{ name: '', type: 'string', required: true, description: '', example: '' }]
-  }
-}
-
-function createEmptyTemplate() {
-  return {
-    id: '',
-    eventCode: '',
-    channelType: 'email',
-    contentFormat: 'TEXT',
-    titleTemplate: '',
-    contentTemplate: '',
-    summaryTemplate: '',
-    jumpPathTemplate: '',
-    status: 0,
-    remark: ''
   }
 }
 
@@ -526,24 +362,6 @@ const eventRules = {
   defaultJumpPath: [{ validator: validateGeneralJump, trigger: 'blur' }],
   defaultJumpPathApp: [{ validator: validateEndJump, trigger: 'blur' }],
   defaultJumpPathPc: [{ validator: validateEndJump, trigger: 'blur' }]
-}
-
-const templateRules = {
-  contentFormat: [{ required: true, message: '内容格式不能为空', trigger: 'change' }],
-  titleTemplate: [{ required: true, message: '标题模板不能为空', trigger: 'blur' }],
-  contentTemplate: [{ required: true, message: '正文模板不能为空', trigger: 'blur' }],
-  jumpPathTemplate: [
-    {
-      validator: (rule, value, callback) => {
-        if (value && !isAbsoluteUrl(value)) {
-          callback(new Error('外发链接仅允许 http:// 或 https:// 绝对地址'))
-          return
-        }
-        callback()
-      },
-      trigger: 'blur'
-    }
-  ]
 }
 
 function buildQueryParams() {
@@ -709,7 +527,7 @@ async function submitEvent() {
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(
-      `确定删除事件「${row.eventCode}」吗？删除后该事件将无法再触发通知；已配置渠道模板或绑定通知组的，需先清理后再删除。`,
+      `确定删除事件「${row.eventCode}」吗？删除后该事件将无法再触发通知；已绑定通知组的，需先清理后再删除。`,
       '删除事件',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
@@ -719,107 +537,6 @@ async function handleDelete(row) {
   } catch {
     // 取消或请求失败
   }
-}
-
-async function openTemplateDrawer(row) {
-  templateEvent.value = row
-  templateDrawerVisible.value = true
-  await loadTemplates()
-}
-
-async function loadTemplates() {
-  if (!templateEvent.value) return
-  templateLoading.value = true
-  try {
-    const res = await getTemplatePage({
-      pageNum: 1,
-      pageSize: 1000,
-      eventCode: templateEvent.value.eventCode
-    })
-    const map = {}
-    ;(res.data || [])
-      .filter(item => item.eventCode === templateEvent.value.eventCode)
-      .forEach(item => {
-        map[item.channelType] = item
-      })
-    templates.value = map
-  } finally {
-    templateLoading.value = false
-  }
-}
-
-function openTemplateEdit(channel) {
-  const template = templates.value[channel]
-  templateForm.value = {
-    id: template?.id || '',
-    eventCode: templateEvent.value.eventCode,
-    channelType: channel,
-    contentFormat: template?.contentFormat || 'TEXT',
-    titleTemplate: template?.titleTemplate || '',
-    contentTemplate: template?.contentTemplate || '',
-    summaryTemplate: template?.summaryTemplate || '',
-    jumpPathTemplate: template?.jumpPathTemplate || '',
-    status: template?.status ?? 0,
-    remark: template?.remark || ''
-  }
-  templateDialogVisible.value = true
-}
-
-const templateDialogTitle = computed(() =>
-  templateForm.value.id ? '编辑渠道模板' : '新增渠道模板'
-)
-
-async function submitTemplate() {
-  try {
-    await templateFormRef.value.validate()
-  } catch {
-    return
-  }
-  const payload = {
-    id: templateForm.value.id,
-    eventCode: templateForm.value.eventCode,
-    channelType: templateForm.value.channelType,
-    contentFormat: templateForm.value.contentFormat,
-    titleTemplate: templateForm.value.titleTemplate || '',
-    contentTemplate: templateForm.value.contentTemplate || '',
-    summaryTemplate: templateForm.value.summaryTemplate || '',
-    jumpPathTemplate: templateForm.value.jumpPathTemplate || '',
-    status: templateForm.value.status,
-    remark: templateForm.value.remark || ''
-  }
-  templateSubmitting.value = true
-  try {
-    if (payload.id) {
-      await updateTemplate(payload)
-      ElMessage.success('模板已更新')
-    } else {
-      await saveTemplate(payload)
-      ElMessage.success('模板已新增')
-    }
-    templateDialogVisible.value = false
-    await loadTemplates()
-  } finally {
-    templateSubmitting.value = false
-  }
-}
-
-async function handleDeleteTemplate(template) {
-  try {
-    await ElMessageBox.confirm(
-      `确定删除「${dict.label.msg_channel_type[template.channelType] || template.channelType}」的单独模板吗？删除后将改用该事件的默认模板发送。`,
-      '删除渠道模板',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
-    )
-    await deleteTemplate([template.id])
-    ElMessage.success('渠道模板已删除')
-    await loadTemplates()
-  } catch {
-    // 取消或请求失败
-  }
-}
-
-function stripHtml(value) {
-  return String(value || '').replace(/<[^>]+>/g, '').slice(0, 60)
 }
 
 let activated = false

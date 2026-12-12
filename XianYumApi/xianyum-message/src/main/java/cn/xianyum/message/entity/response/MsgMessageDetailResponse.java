@@ -29,4 +29,7 @@ public class MsgMessageDetailResponse extends MsgMessageSummaryResponse {
 
     /** 幂等键 */
     private String idemKey;
+
+    /** 是否可撤回：定向消息无站内信收件人时为 false（外发渠道不支持撤回） */
+    private Boolean recallable;
 }

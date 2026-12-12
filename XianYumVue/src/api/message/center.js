@@ -42,39 +42,6 @@ export function deleteEvent(ids) {
   })
 }
 
-/* ---------------- 渠道模板 ---------------- */
-export function getTemplatePage(params) {
-  return request({
-    url: `${BASE}/template/getPage`,
-    method: 'get',
-    params
-  })
-}
-
-export function saveTemplate(data) {
-  return request({
-    url: `${BASE}/template/save`,
-    method: 'post',
-    data
-  })
-}
-
-export function updateTemplate(data) {
-  return request({
-    url: `${BASE}/template/update`,
-    method: 'put',
-    data
-  })
-}
-
-export function deleteTemplate(ids) {
-  return request({
-    url: `${BASE}/template/delete`,
-    method: 'delete',
-    data: ids
-  })
-}
-
 /* ---------------- 通知组 ---------------- */
 export function getNotifyGroupPage(params) {
   return request({

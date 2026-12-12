@@ -82,7 +82,24 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
         response.setJumpPathPc(entity.getJumpPathPc());
         response.setVariables(entity.getVariables());
         response.setIdemKey(entity.getIdemKey());
+        response.setRecallable(resolveRecallable(entity));
         return response;
+    }
+
+    /**
+     * 判断消息是否可撤回：已达撤回状态不可撤回，定向消息无站内信收件人时撤回无意义
+     *
+     * @param entity 消息实体
+     * @return true-可撤回
+     */
+    private boolean resolveRecallable(MsgMessageEntity entity) {
+        if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(entity.getRecallFlag())) {
+            return false;
+        }
+        if (MsgTypeEnum.DIRECT.getCode().equals(entity.getMsgType())) {
+            return entity.getReceiverCount() != null && entity.getReceiverCount() > 0;
+        }
+        return true;
     }
 
     /**
@@ -100,9 +117,13 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
         MsgReceiverSummaryResponse response = new MsgReceiverSummaryResponse();
         response.setMsgType(message.getMsgType());
         if (MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType())) {
-            response.setReceiverCount(message.getReceiverCount() == null ? 0L : message.getReceiverCount().longValue());
+            long receiverCount = message.getReceiverCount() == null ? 0L : message.getReceiverCount().longValue();
+            response.setReceiverCount(receiverCount);
             response.setReadCount(countInbox(id, MsgConstants.READ_FLAG_READ));
             response.setUnreadCount(countInbox(id, MsgConstants.READ_FLAG_UNREAD));
+            if (receiverCount == 0L) {
+                response.setNote(MsgConstants.DIRECT_EXTERNAL_ONLY_NOTE);
+            }
         } else if (MsgTypeEnum.BROADCAST.getCode().equals(message.getMsgType())) {
             response.setNote(MsgConstants.BROADCAST_READ_NOTE);
         }

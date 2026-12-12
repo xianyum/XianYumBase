@@ -10,11 +10,9 @@ import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgEventGroupMapper;
 import cn.xianyum.message.dao.MsgEventMapper;
 import cn.xianyum.message.dao.MsgNotifyGroupMapper;
-import cn.xianyum.message.dao.MsgTemplateMapper;
 import cn.xianyum.message.entity.po.MsgEventEntity;
 import cn.xianyum.message.entity.po.MsgEventGroupEntity;
 import cn.xianyum.message.entity.po.MsgNotifyGroupEntity;
-import cn.xianyum.message.entity.po.MsgTemplateEntity;
 import cn.xianyum.message.entity.request.MsgEventRequest;
 import cn.xianyum.message.entity.response.MsgEventResponse;
 import cn.xianyum.message.enums.MsgAllowBroadcastEnum;
@@ -49,9 +47,6 @@ public class MsgEventServiceImpl implements MsgEventService {
 
     @Autowired
     private MsgEventMapper msgEventMapper;
-
-    @Autowired
-    private MsgTemplateMapper msgTemplateMapper;
 
     @Autowired
     private MsgEventGroupMapper msgEventGroupMapper;
@@ -189,11 +184,6 @@ public class MsgEventServiceImpl implements MsgEventService {
             MsgEventEntity old = msgEventMapper.selectById(id);
             if (old == null) {
                 continue;
-            }
-            Long templateCount = msgTemplateMapper.selectCount(Wrappers.<MsgTemplateEntity>lambdaQuery()
-                    .eq(MsgTemplateEntity::getEventCode, old.getEventCode()));
-            if (templateCount != null && templateCount > 0) {
-                throw new SoException("事件已被模板引用，禁止删除");
             }
             Long groupCount = msgEventGroupMapper.selectCount(Wrappers.<MsgEventGroupEntity>lambdaQuery()
                     .eq(MsgEventGroupEntity::getEventCode, old.getEventCode()));

@@ -32,8 +32,6 @@ public enum MsgErrorCodeEnum {
     NO_RECIPIENT("NO_RECIPIENT", "未解析到收件人"),
     /** 事件被禁用 */
     EVENT_DISABLED("EVENT_DISABLED", "事件被禁用"),
-    /** 模板缺失 */
-    TEMPLATE_MISSING("TEMPLATE_MISSING", "模板缺失"),
     /** 消息已撤回 */
     RECALL_SKIPPED("RECALL_SKIPPED", "消息已撤回");
 
