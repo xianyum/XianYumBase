@@ -2,7 +2,7 @@
   <div class="app-container mc-page">
     <div class="mc-note">
       消息管理展示已发送的消息。标题、正文和跳转地址在发送时已经固定，修改事件或模板不会影响已发送内容。
-      撤回后消息会从收件人的消息列表中移除，但不会删除历史记录。外部渠道的实际发送结果可在<b>投递记录</b>中查看。
+      撤回仅对站内信生效，已投递到企业微信、邮件等外部渠道的消息无法收回。外部渠道的实际发送结果可在<b>投递记录</b>中查看。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -45,12 +45,19 @@
               <span class="mc-mono">{{ row.eventCode }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="类型" width="130" align="center">
+          <el-table-column label="类型" width="170" align="center">
             <template #default="{ row }">
               <el-tag v-if="row.msgType === 'BROADCAST'" size="small" type="warning">
                 {{ dict.label.msg_msg_type[row.msgType] }}{{ row.seqNo ? ' #' + row.seqNo : '' }}
               </el-tag>
               <el-tag v-else size="small" type="primary">{{ dict.label.msg_msg_type[row.msgType] || row.msgType }}</el-tag>
+              <el-tooltip
+                v-if="row.msgType === 'DIRECT' && Number(row.receiverCount || 0) === 0"
+                content="该消息没有站内信收件人，仅投递外部渠道；外发渠道不支持撤回"
+                placement="top"
+              >
+                <el-tag size="small" type="info" style="margin-left: 4px">仅外发</el-tag>
+              </el-tooltip>
             </template>
           </el-table-column>
           <el-table-column label="业务ID" width="140" align="center" show-overflow-tooltip>
@@ -81,7 +88,7 @@
                 @click="openDetail(row)"
               >详情</el-button>
               <el-button
-                v-if="row.recallFlag !== 1"
+                v-if="canRecall(row)"
                 size="small"
                 type="primary"
                 link
@@ -119,9 +126,16 @@
                 {{ dict.label.msg_msg_type[detail.msgType] }}{{ detail.seqNo ? ' #' + detail.seqNo : '' }}
               </el-tag>
               <el-tag v-else size="small" type="primary">{{ dict.label.msg_msg_type[detail.msgType] || detail.msgType }}</el-tag>
+              <el-tooltip
+                v-if="detail.msgType === 'DIRECT' && Number(detail.receiverCount || 0) === 0"
+                content="该消息没有站内信收件人，仅投递外部渠道；外发渠道不支持撤回"
+                placement="top"
+              >
+                <el-tag size="small" type="info" style="margin-left: 4px">仅外发</el-tag>
+              </el-tooltip>
             </el-descriptions-item>
             <el-descriptions-item label="业务域">
-              {{ detail.bizType || '-' }}
+              {{ dict.label.msg_biz_type[detail.bizType] || detail.bizType || '-' }}
             </el-descriptions-item>
             <el-descriptions-item label="业务ID">
               {{ detail.bizId || '-' }}
@@ -182,13 +196,22 @@
       </div>
 
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button
-          v-if="detail && detail.recallFlag !== 1"
-          type="danger"
-          v-hasPermi="['message:message:recall']"
-          @click="handleRecall(detail)"
-        >撤回消息</el-button>
+        <div class="mc-drawer-footer">
+          <el-button @click="detailVisible = false">关闭</el-button>
+          <el-tooltip
+            v-if="detail && detail.recallFlag !== 1"
+            :disabled="canRecall(detail)"
+            content="该消息没有站内信收件人，无需撤回（外部渠道消息无法撤回）"
+            placement="top"
+          >
+            <el-button
+              type="danger"
+              :disabled="!canRecall(detail)"
+              v-hasPermi="['message:message:recall']"
+              @click="handleRecall(detail)"
+            >撤回消息</el-button>
+          </el-tooltip>
+        </div>
       </template>
     </el-drawer>
   </div>
@@ -210,7 +233,7 @@ import { formatDateTime, loadAllEvents, prettyJson, toDictOptions } from '@/util
 
 defineOptions({ name: 'MessageCenterMessage' })
 
-const dict = useDict('msg_msg_type', 'msg_source', 'msg_recall_flag')
+const dict = useDict('msg_msg_type', 'msg_source', 'msg_recall_flag', 'msg_biz_type')
 /** 撤回状态字典转数字选项，查询统一用 0/1 */
 const recallOptions = computed(() => toDictOptions(dict.type.msg_recall_flag, { numeric: true }))
 const loading = ref(false)
@@ -331,17 +354,29 @@ async function openDetail(row) {
   }
 }
 
+/**
+ * 判断消息是否可撤回：优先用后端 recallable，兼容旧数据按类型与收件人数兜底
+ * 定向消息无站内信收件人时撤回无实际效果，外发渠道也不支持撤回
+ */
+function canRecall(row) {
+  if (!row) return false
+  if (typeof row.recallable === 'boolean') return row.recallable
+  if (row.recallFlag === 1) return false
+  return row.msgType === 'BROADCAST' || Number(row.receiverCount || 0) > 0
+}
+
 async function handleRecall(row) {
   try {
     await ElMessageBox.confirm(
-      `确定撤回消息「${row.title}」吗？撤回后用户收件箱将不再显示该消息。`,
-      '撤回消息',
-      { type: 'warning', confirmButtonText: '撤回', cancelButtonText: '取消' }
+      `确认撤回消息「${row.title}」？撤回仅对站内信生效，已投递到企业微信、邮件等外部渠道的消息无法收回。`,
+      '撤回确认',
+      { type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消' }
     )
     await recallAdminMessage(row.id)
-    ElMessage.success('消息已撤回')
+    ElMessage.success('已撤回，站内信将不再展示该消息')
     if (detail.value && detail.value.id === row.id) {
       detail.value.recallFlag = 1
+      detail.value.recallable = false
     }
     getList()
   } catch {
@@ -357,4 +392,10 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 @use "@/assets/styles/message-center.scss" as *;
+
+.mc-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
 </style>

@@ -194,6 +194,11 @@ public class MessageFacadeImpl implements MessageFacade {
         if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag())) {
             return true;
         }
+        // 定向消息无站内信收件人时，撤回只改标记没有任何实际效果，直接拒绝
+        if (MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType())
+                && (message.getReceiverCount() == null || message.getReceiverCount() <= 0)) {
+            throw new SoException("该消息没有站内信收件人，无需撤回");
+        }
         if (MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType())) {
             List<MsgInboxEntity> unreadList = msgInboxMapper.selectList(Wrappers.<MsgInboxEntity>lambdaQuery()
                     .eq(MsgInboxEntity::getMessageId, messageId)

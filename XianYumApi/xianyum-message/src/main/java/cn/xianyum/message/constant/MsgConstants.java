@@ -61,6 +61,9 @@ public final class MsgConstants {
     /** 广播收件概况说明：读扩散不记录逐人已读 */
     public static final String BROADCAST_READ_NOTE = "广播采用读扩散，不记录逐人已读";
 
+    /** 定向收件概况说明：无站内信收件人，仅投递外部渠道 */
+    public static final String DIRECT_EXTERNAL_ONLY_NOTE = "该消息仅投递外部渠道，未生成站内信，C 端不可见";
+
     /** 配置缓存有效期（秒） */
     public static final long CONFIG_CACHE_TTL_SECONDS = 600L;
 

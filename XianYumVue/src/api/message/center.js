@@ -276,3 +276,47 @@ export function retryDelivery(id) {
     data: { id }
   })
 }
+
+/* ---------------- 我的消息（C端，仅校验登录态） ---------------- */
+/** 查询当前用户的未读汇总 */
+export function getMyMessageSummary() {
+  return request({
+    url: `${BASE}/app/message/summary`,
+    method: 'get'
+  })
+}
+
+/** 分页查询当前用户的定向消息（游标为收件记录ID） */
+export function getMyMessageInbox(params) {
+  return request({
+    url: `${BASE}/app/message/inbox`,
+    method: 'get',
+    params
+  })
+}
+
+/** 分页查询广播消息（游标为广播序号） */
+export function getMyMessageBroadcast(params) {
+  return request({
+    url: `${BASE}/app/message/broadcast`,
+    method: 'get',
+    params
+  })
+}
+
+/** 查询当前用户可查看的消息详情 */
+export function getMyMessageDetail(messageId) {
+  return request({
+    url: `${BASE}/app/message/detail/${messageId}`,
+    method: 'get'
+  })
+}
+
+/** 标记消息已读；type 取值 DIRECT/BROADCAST/ALL，messageIds 为空表示全部 */
+export function markMyMessageRead(data) {
+  return request({
+    url: `${BASE}/app/message/read`,
+    method: 'post',
+    data
+  })
+}
