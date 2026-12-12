@@ -2,7 +2,7 @@
   <div class="app-container mc-page">
     <div class="mc-note">
       消息管理展示已发送的消息。标题、正文和跳转地址在发送时已经固定，修改事件或模板不会影响已发送内容。
-      撤回后消息会从收件人的消息列表中移除，但不会删除历史记录。<b>投递明细功能建设中，本页暂不展示</b>。
+      撤回后消息会从收件人的消息列表中移除，但不会删除历史记录。外部渠道的实际发送结果可在<b>投递记录</b>中查看。
     </div>
 
     <el-card class="mc-card" shadow="never">
@@ -120,8 +120,11 @@
               </el-tag>
               <el-tag v-else size="small" type="primary">{{ dict.label.msg_msg_type[detail.msgType] || detail.msgType }}</el-tag>
             </el-descriptions-item>
-            <el-descriptions-item label="业务">
-              {{ detail.bizType || '-' }} / {{ detail.bizId || '-' }}
+            <el-descriptions-item label="业务域">
+              {{ detail.bizType || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="业务ID">
+              {{ detail.bizId || '-' }}
             </el-descriptions-item>
             <el-descriptions-item label="幂等键">
               <span class="mc-mono">{{ detail.idemKey || '无' }}</span>

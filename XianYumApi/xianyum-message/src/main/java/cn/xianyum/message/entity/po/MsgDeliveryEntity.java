@@ -61,9 +61,6 @@ public class MsgDeliveryEntity extends BaseEntity {
     /** 失败原因码，SUCCESS 时为空 */
     private String errorCode;
 
-    /** 渠道返回摘要（截断） */
-    private String errorMsg;
-
     /** 渠道返回的消息ID，用于对账 */
     private String providerMsgId;
 

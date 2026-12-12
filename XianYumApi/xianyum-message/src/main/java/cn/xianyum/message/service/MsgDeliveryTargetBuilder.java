@@ -4,8 +4,10 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgEventGroupMapper;
+import cn.xianyum.message.dao.MsgGroupChannelMapper;
 import cn.xianyum.message.dao.MsgGroupMemberMapper;
 import cn.xianyum.message.entity.po.MsgEventGroupEntity;
+import cn.xianyum.message.entity.po.MsgGroupChannelEntity;
 import cn.xianyum.message.entity.po.MsgGroupMemberEntity;
 import cn.xianyum.message.entity.vo.MsgDeliveryTarget;
 import cn.xianyum.message.enums.MsgChannelTypeEnum;
@@ -26,8 +28,9 @@ import java.util.stream.Collectors;
 /**
  * 投递目标构建器
  *
- * <p>外发目标只来自通知组里的渠道目标（TARGET）：人员成员（USER/ROLE/ALL）只产生站内信，
- * 不按用户档案地址外发，避免绑定渠道后被误群发。定向与广播的外发目标来源一致。</p>
+ * <p>外发目标来自两处：通知组里的渠道目标（TARGET），以及组渠道中的 Webhook 机器人。
+ * 人员成员（USER/ROLE/ALL）只产生站内信，不按用户档案地址外发，避免绑定渠道后被误群发。
+ * Webhook 机器人地址保存在渠道账号配置中，配置组渠道后无需再添加成员。定向与广播的外发目标来源一致。</p>
  */
 @Component
 public class MsgDeliveryTargetBuilder {
@@ -38,15 +41,59 @@ public class MsgDeliveryTargetBuilder {
     @Autowired
     private MsgGroupMemberMapper msgGroupMemberMapper;
 
+    @Autowired
+    private MsgGroupChannelMapper msgGroupChannelMapper;
+
     /**
-     * 构建事件关联通知组中的渠道目标
+     * 构建事件关联通知组中的渠道目标与 Webhook 组渠道
      *
      * @param eventCode 事件编码
-     * @return 去重后的投递目标列表，无渠道目标时返回空列表
+     * @return 去重后的投递目标列表，无外发目标时返回空列表
      */
     public List<MsgDeliveryTarget> build(String eventCode) {
         List<String> groupIds = queryEnabledGroupIds(eventCode);
-        return distinctTargets(buildTargetMemberTargets(queryEnabledTargetMembers(groupIds)));
+        List<MsgDeliveryTarget> targets = new ArrayList<>();
+        targets.addAll(buildTargetMemberTargets(queryEnabledTargetMembers(groupIds)));
+        targets.addAll(buildGroupChannelTargets(groupIds));
+        return distinctTargets(targets);
+    }
+
+    /**
+     * 构建组渠道中的 Webhook 机器人目标，地址取自渠道账号配置
+     *
+     * @param groupIds 通知组ID列表
+     * @return Webhook 投递目标列表
+     */
+    private List<MsgDeliveryTarget> buildGroupChannelTargets(List<String> groupIds) {
+        if (CollUtil.isEmpty(groupIds)) {
+            return Collections.emptyList();
+        }
+        List<MsgGroupChannelEntity> channels = msgGroupChannelMapper.selectList(
+                Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                        .in(MsgGroupChannelEntity::getGroupId, groupIds)
+                        .eq(MsgGroupChannelEntity::getStatus, MsgStatusEnum.ENABLED.getCode())
+                        .orderByAsc(MsgGroupChannelEntity::getPriority));
+        // 同组同渠道只取优先级最高的一个账号，投递失败不自动切换
+        Map<String, MsgGroupChannelEntity> primaryChannels = new LinkedHashMap<>();
+        for (MsgGroupChannelEntity channel : channels) {
+            String uniqueKey = channel.getGroupId() + MsgConstants.TARGET_HASH_SEPARATOR + channel.getChannelType();
+            primaryChannels.putIfAbsent(uniqueKey, channel);
+        }
+        List<MsgDeliveryTarget> targets = new ArrayList<>(primaryChannels.size());
+        for (MsgGroupChannelEntity channel : primaryChannels.values()) {
+            MsgChannelTypeEnum channelType = MsgChannelTypeEnum.getByCode(channel.getChannelType());
+            // 仅 Webhook 机器人可只凭组渠道外发；其它渠道没有收件地址，仍走渠道目标成员
+            if (channelType == null || !channelType.isWebhook() || StrUtil.isBlank(channel.getAccountId())) {
+                continue;
+            }
+            MsgDeliveryTarget target = new MsgDeliveryTarget();
+            target.setChannelType(channelType);
+            target.setAccountId(channel.getAccountId());
+            target.setTargetType(MsgTargetTypeEnum.WEBHOOK);
+            target.setGroupId(channel.getGroupId());
+            targets.add(target);
+        }
+        return targets;
     }
 
     /**
@@ -119,11 +166,7 @@ public class MsgDeliveryTargetBuilder {
      * @return 目标类型
      */
     private MsgTargetTypeEnum resolveTargetType(MsgChannelTypeEnum channelType) {
-        if (MsgChannelTypeEnum.WECHAT == channelType
-                || MsgChannelTypeEnum.DD_WEBHOOK == channelType
-                || MsgChannelTypeEnum.FS_WEBHOOK == channelType
-                || MsgChannelTypeEnum.WECHAT_WEBHOOK == channelType
-                || MsgChannelTypeEnum.CUSTOM_WEBHOOK == channelType) {
+        if (MsgChannelTypeEnum.WECHAT == channelType || channelType.isWebhook()) {
             return MsgTargetTypeEnum.WEBHOOK;
         }
         return MsgTargetTypeEnum.CONTACT;
@@ -144,14 +187,15 @@ public class MsgDeliveryTargetBuilder {
     }
 
     /**
-     * 构建去重键，地址为空时用组ID兜底，避免把不同组的缺失目标合并
+     * 构建去重键，地址为空时用账号ID兜底，同一机器人账号跨组只投递一次
      *
      * @param target 投递目标
      * @return 去重键
      */
     private String buildUniqueKey(MsgDeliveryTarget target) {
         String targetValue = StrUtil.isBlank(target.getTargetValue())
-                ? MsgConstants.MISSING_TARGET_HASH_PREFIX + StrUtil.blankToDefault(target.getGroupId(), StrUtil.EMPTY)
+                ? MsgConstants.MISSING_TARGET_HASH_PREFIX + StrUtil.blankToDefault(target.getAccountId(),
+                        StrUtil.blankToDefault(target.getGroupId(), StrUtil.EMPTY))
                 : target.getTargetValue();
         return target.getChannelType().getCode()
                 + MsgConstants.TARGET_HASH_SEPARATOR + StrUtil.blankToDefault(target.getAccountId(), StrUtil.EMPTY)

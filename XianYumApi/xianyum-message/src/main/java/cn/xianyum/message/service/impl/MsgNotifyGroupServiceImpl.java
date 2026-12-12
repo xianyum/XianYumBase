@@ -350,22 +350,37 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         } else if (memberType == MsgMemberTypeEnum.DEPT) {
             throw new SoException("部门成员暂未支持");
         } else if (memberType == MsgMemberTypeEnum.TARGET) {
-            if (StrUtil.isBlank(request.getMemberValue())) {
-                throw new SoException("目标地址不能为空");
-            }
             MsgChannelTypeEnum channelType = MsgChannelTypeEnum.require(request.getChannelType());
+            // Webhook 渠道的地址可由账号配置提供，绑定账号时目标地址允许为空
+            boolean webhookWithAccount = channelType.isWebhook() && StrUtil.isNotBlank(request.getAccountId());
+            if (StrUtil.isBlank(request.getMemberValue()) && !webhookWithAccount) {
+                throw new SoException(channelType.isWebhook() ? "Webhook目标地址不能为空" : "目标地址不能为空");
+            }
+            // 是否必须绑定账号统一由系统常量 message_account_required_channels 管控
             if (isAccountRequired(channelType)) {
                 if (StrUtil.isBlank(request.getAccountId())) {
                     throw new SoException("目标渠道账号不能为空");
                 }
-                MsgChannelAccountEntity account = msgChannelAccountMapper.selectById(request.getAccountId());
-                if (account == null) {
-                    throw new SoException("渠道账号不存在");
-                }
-                if (!channelType.getCode().equals(account.getChannelType())) {
-                    throw new SoException("渠道类型与账号不一致");
-                }
+                validateChannelAccount(request.getAccountId(), channelType);
+            } else if (StrUtil.isNotBlank(request.getAccountId())) {
+                validateChannelAccount(request.getAccountId(), channelType);
             }
+        }
+    }
+
+    /**
+     * 校验渠道账号存在且与渠道类型一致
+     *
+     * @param accountId   渠道账号ID
+     * @param channelType 渠道类型
+     */
+    private void validateChannelAccount(String accountId, MsgChannelTypeEnum channelType) {
+        MsgChannelAccountEntity account = msgChannelAccountMapper.selectById(accountId);
+        if (account == null) {
+            throw new SoException("渠道账号不存在");
+        }
+        if (!channelType.getCode().equals(account.getChannelType())) {
+            throw new SoException("渠道类型与账号不一致");
         }
     }
 
@@ -410,16 +425,18 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
     /**
      * 判断渠道类型是否必须绑定渠道账号
      *
-     * <p>渠道清单取自系统常量 message_account_required_channels（逗号分隔），
-     * 常量未配置时使用 {@link MsgConstants#DEFAULT_ACCOUNT_REQUIRED_CHANNELS} 兜底。</p>
+     * <p>渠道清单只来自系统常量 message_account_required_channels（逗号分隔），
+     * 常量未配置时不强制任何渠道绑定账号，代码内不再保留默认清单。</p>
      *
      * @param channelType 渠道类型
      * @return true 表示必须绑定渠道账号
      */
     private boolean isAccountRequired(MsgChannelTypeEnum channelType) {
         String configured = SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.MESSAGE_ACCOUNT_REQUIRED_CHANNELS);
-        List<String> channels = StrUtil.splitTrim(StrUtil.blankToDefault(configured,
-                MsgConstants.DEFAULT_ACCOUNT_REQUIRED_CHANNELS), MsgConstants.CONSTANT_VALUE_SEPARATOR);
+        if (StrUtil.isBlank(configured)) {
+            return false;
+        }
+        List<String> channels = StrUtil.splitTrim(configured, MsgConstants.CONSTANT_VALUE_SEPARATOR);
         return channels.contains(channelType.getCode());
     }
 }

@@ -259,3 +259,20 @@ export function recallAdminMessage(id) {
     method: 'post'
   })
 }
+
+/* ---------------- 投递记录 ---------------- */
+export function getDeliveryPage(params) {
+  return request({
+    url: `${BASE}/admin/delivery/page`,
+    method: 'get',
+    params
+  })
+}
+
+export function retryDelivery(id) {
+  return request({
+    url: `${BASE}/admin/delivery/retry`,
+    method: 'post',
+    data: { id }
+  })
+}

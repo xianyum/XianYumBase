@@ -1,7 +1,5 @@
 package cn.xianyum.message.constant;
 
-import cn.xianyum.message.enums.MsgChannelTypeEnum;
-
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -78,15 +76,6 @@ public final class MsgConstants {
     /** 系统常量多值分隔符 */
     public static final String CONSTANT_VALUE_SEPARATOR = ",";
 
-    /** 系统常量 message_account_required_channels 未配置时的默认值：需绑定渠道账号的渠道类型 */
-    public static final String DEFAULT_ACCOUNT_REQUIRED_CHANNELS = String.join(CONSTANT_VALUE_SEPARATOR,
-            MsgChannelTypeEnum.WECHAT.getCode(),
-            MsgChannelTypeEnum.WECHAT_MP.getCode(),
-            MsgChannelTypeEnum.DD_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.FS_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.WECHAT_WEBHOOK.getCode(),
-            MsgChannelTypeEnum.CUSTOM_WEBHOOK.getCode());
-
     /** 邮件渠道默认 SMTP 端口 */
     public static final int DEFAULT_SMTP_PORT = 465;
 
@@ -141,6 +130,51 @@ public final class MsgConstants {
 
     /** 纯文本渠道的换行符 */
     public static final String LINE_BREAK = "\n";
+
+    /** 字面量转义换行（反斜杠 + n），部分业务方会把换行以转义字符串传入正文 */
+    public static final String ESCAPED_LINE_BREAK = "\\n";
+
+    /** 字面量转义换行（反斜杠 + r + 反斜杠 + n） */
+    public static final String ESCAPED_CARRIAGE_RETURN_LINE_BREAK = "\\r\\n";
+
+    /** 字面量转义回车（反斜杠 + r） */
+    public static final String ESCAPED_CARRIAGE_RETURN = "\\r";
+
+    /** Webhook markdown 消息的标题前缀 */
+    public static final String WEBHOOK_MD_TITLE_PREFIX = "### ";
+
+    /** Webhook markdown 消息的硬换行标记（行尾两个空格），企微把单个换行当软换行处理，需靠它分行 */
+    public static final String WEBHOOK_MD_HARD_BREAK = "  ";
+
+    /** Webhook markdown 代码块围栏标记 */
+    public static final String WEBHOOK_MD_CODE_FENCE = "```";
+
+    /** Webhook markdown 表格行前缀 */
+    public static final String WEBHOOK_MD_TABLE_PREFIX = "|";
+
+    /** Webhook 消息中的详情链接说明文字 */
+    public static final String WEBHOOK_DETAIL_LABEL = "查看详情：";
+
+    /** Webhook 消息中的详情链接可点击文字 */
+    public static final String WEBHOOK_DETAIL_LINK_TEXT = "点击查看消息详情";
+
+    /** 钉钉群机器人加签 URL 的时间戳参数 */
+    public static final String WEBHOOK_TIMESTAMP_PARAM = "&timestamp=";
+
+    /** 钉钉群机器人加签 URL 的签名参数 */
+    public static final String WEBHOOK_SIGN_PARAM = "&sign=";
+
+    /** Webhook 账号配置键：Webhook 地址 */
+    public static final String WEBHOOK_ACCOUNT_URL_KEY = "webhookUrl";
+
+    /** Webhook 账号配置键：Webhook 地址（兼容旧键名） */
+    public static final String WEBHOOK_ACCOUNT_LEGACY_URL_KEY = "url";
+
+    /** Webhook 账号配置键：加签密钥 */
+    public static final String WEBHOOK_ACCOUNT_SECRET_KEY = "secret";
+
+    /** Webhook 加签使用的摘要算法 */
+    public static final String WEBHOOK_HMAC_SHA256 = "HmacSHA256";
 
     private MsgConstants() {
     }

@@ -165,7 +165,6 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         retry.setAttemptNo((original.getAttemptNo() == null ? 1 : original.getAttemptNo()) + 1);
         retry.setStatus(MsgDeliveryStatusEnum.FAILED.getCode());
         retry.setErrorCode(MsgErrorCodeEnum.NOT_SENT.getCode());
-        retry.setErrorMsg(null);
         retry.setProviderMsgId(null);
         retry.setSendTime(null);
         MsgMessageEntity message = msgMessageMapper.selectById(original.getMessageId());
@@ -173,7 +172,6 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
                 && Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
         if (recalled) {
             retry.setErrorCode(MsgErrorCodeEnum.RECALL_SKIPPED.getCode());
-            retry.setErrorMsg(MsgErrorCodeEnum.RECALL_SKIPPED.getDescription());
         }
         try {
             msgDeliveryMapper.insert(retry);
@@ -234,12 +232,11 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         }
         MsgMessageEntity message = msgMessageMapper.selectById(delivery.getMessageId());
         if (message == null) {
-            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "消息不存在");
+            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return;
         }
         if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag())) {
-            markFailed(deliveryId, MsgErrorCodeEnum.RECALL_SKIPPED.getCode(),
-                    MsgErrorCodeEnum.RECALL_SKIPPED.getDescription());
+            markFailed(deliveryId, MsgErrorCodeEnum.RECALL_SKIPPED.getCode());
             return;
         }
         if (!checkGroupPolicy(delivery)) {
@@ -249,14 +246,12 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         if (StrUtil.isNotBlank(delivery.getAccountId())) {
             MsgChannelAccountEntity account = msgConfigCache.getAccount(delivery.getAccountId());
             if (account == null) {
-                markFailed(deliveryId, MsgErrorCodeEnum.ACCOUNT_NOT_FOUND.getCode(),
-                        MsgErrorCodeEnum.ACCOUNT_NOT_FOUND.getDescription());
+                markFailed(deliveryId, MsgErrorCodeEnum.ACCOUNT_NOT_FOUND.getCode());
                 return;
             }
             if (!MsgStatusEnum.ENABLED.getCode().equals(account.getStatus())
                     || !StrUtil.equals(delivery.getChannelType(), account.getChannelType())) {
-                markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_DISABLED.getCode(),
-                        MsgErrorCodeEnum.CHANNEL_DISABLED.getDescription());
+                markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_DISABLED.getCode());
                 return;
             }
             accountConfig = decryptAccountConfig(account, deliveryId);
@@ -265,18 +260,18 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             }
         }
         if (StrUtil.isBlank(msgCryptoProperties.getKey())) {
-            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "消息中心加密密钥未配置");
-            return;
-        }
-        String targetValue = decryptTarget(delivery);
-        if (StrUtil.isBlank(targetValue)) {
-            markFailed(deliveryId, MsgErrorCodeEnum.CONTACT_MISSING.getCode(),
-                    MsgErrorCodeEnum.CONTACT_MISSING.getDescription());
+            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return;
         }
         ChannelSender sender = channelSenderFactory.get(MsgChannelTypeEnum.getByCode(delivery.getChannelType()));
         if (sender == null) {
-            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "渠道暂未接入");
+            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
+            return;
+        }
+        String targetValue = decryptTarget(delivery);
+        // Webhook 机器人地址来自账号配置，允许目标地址为空
+        if (StrUtil.isBlank(targetValue) && sender.isTargetRequired()) {
+            markFailed(deliveryId, MsgErrorCodeEnum.CONTACT_MISSING.getCode());
             return;
         }
         ChannelSendContext context = new ChannelSendContext();
@@ -289,9 +284,10 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             markSuccess(deliveryId, sendResult.getProviderMsgId());
             log.info("投递成功，channelType={}, targetMask={}", delivery.getChannelType(), delivery.getTargetMask());
         } else {
-            markFailed(deliveryId, sendResult.getErrorCode(), sendResult.getErrorMsg());
-            log.warn("投递失败，channelType={}, targetMask={}, errorCode={}",
-                    delivery.getChannelType(), delivery.getTargetMask(), sendResult.getErrorCode());
+            markFailed(deliveryId, sendResult.getErrorCode());
+            log.warn("投递失败，channelType={}, targetMask={}, errorCode={}, errorMsg={}",
+                    delivery.getChannelType(), delivery.getTargetMask(), sendResult.getErrorCode(),
+                    sendResult.getErrorMsg());
         }
     }
 
@@ -310,13 +306,11 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             return true;
         }
         if (inSilentPeriod(group.getSilentStartTime(), group.getSilentEndTime())) {
-            markFailed(delivery.getId(), MsgErrorCodeEnum.SILENT_PERIOD.getCode(),
-                    MsgErrorCodeEnum.SILENT_PERIOD.getDescription());
+            markFailed(delivery.getId(), MsgErrorCodeEnum.SILENT_PERIOD.getCode());
             return false;
         }
         if (rateLimited(group, delivery.getEventCode())) {
-            markFailed(delivery.getId(), MsgErrorCodeEnum.RATE_LIMITED.getCode(),
-                    MsgErrorCodeEnum.RATE_LIMITED.getDescription());
+            markFailed(delivery.getId(), MsgErrorCodeEnum.RATE_LIMITED.getCode());
             return false;
         }
         return true;
@@ -371,24 +365,24 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
      */
     private JSONObject decryptAccountConfig(MsgChannelAccountEntity account, String deliveryId) {
         if (StrUtil.isBlank(account.getConfigCipher())) {
-            markFailed(deliveryId, MsgErrorCodeEnum.ACCOUNT_NOT_FOUND.getCode(), "渠道账号未配置");
+            markFailed(deliveryId, MsgErrorCodeEnum.ACCOUNT_NOT_FOUND.getCode());
             return null;
         }
         String key = msgCryptoProperties.getKey();
         if (StrUtil.isBlank(key)) {
-            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "消息中心加密密钥未配置");
+            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return null;
         }
         try {
             JSONObject accountConfig = JSON.parseObject(AesUtils.decrypt(account.getConfigCipher(), key));
             if (accountConfig == null) {
-                markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "渠道账号配置为空");
+                markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             }
             return accountConfig;
         } catch (Exception e) {
             log.error("渠道账号配置解密失败，accountId={}, errorCode={}",
                     account.getId(), MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
-            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), "渠道账号配置解密失败");
+            markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return null;
         }
     }
@@ -457,7 +451,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
     }
 
     /**
-     * 构建目标哈希：地址缺失时用用户ID保证稳定且非空
+     * 构建目标哈希：地址缺失时用渠道、账号或用户ID保证稳定且非空
      *
      * @param target 投递目标
      * @return sha256 哈希
@@ -466,7 +460,10 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         String seed;
         if (StrUtil.isBlank(target.getTargetValue())) {
             seed = MsgConstants.MISSING_TARGET_HASH_PREFIX
-                    + StrUtil.blankToDefault(target.getUserId(), target.getChannelType().getCode());
+                    + target.getChannelType().getCode()
+                    + MsgConstants.TARGET_HASH_SEPARATOR
+                    + StrUtil.blankToDefault(target.getAccountId(),
+                            StrUtil.blankToDefault(target.getUserId(), StrUtil.EMPTY));
         } else {
             seed = target.getChannelType().getCode()
                     + MsgConstants.TARGET_HASH_SEPARATOR + target.getTargetValue();
@@ -493,7 +490,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
     }
 
     /**
-     * 回写投递成功：SUCCESS + 渠道消息ID + 投递时间，清空错误信息
+     * 回写投递成功：SUCCESS + 渠道消息ID + 投递时间，清空错误码
      *
      * @param deliveryId    投递记录ID
      * @param providerMsgId 渠道返回的消息ID
@@ -503,37 +500,20 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
                 .eq(MsgDeliveryEntity::getId, deliveryId)
                 .set(MsgDeliveryEntity::getStatus, MsgDeliveryStatusEnum.SUCCESS.getCode())
                 .set(MsgDeliveryEntity::getErrorCode, null)
-                .set(MsgDeliveryEntity::getErrorMsg, null)
                 .set(MsgDeliveryEntity::getProviderMsgId, providerMsgId)
                 .set(MsgDeliveryEntity::getSendTime, LocalDateTime.now()));
     }
 
     /**
-     * 回写投递失败：FAILED + 错误码 + 截断后的错误摘要
+     * 回写投递失败：FAILED + 错误码
      *
      * @param deliveryId 投递记录ID
      * @param errorCode  错误码
-     * @param errorMsg   错误摘要
      */
-    private void markFailed(String deliveryId, String errorCode, String errorMsg) {
+    private void markFailed(String deliveryId, String errorCode) {
         msgDeliveryMapper.update(null, Wrappers.<MsgDeliveryEntity>lambdaUpdate()
                 .eq(MsgDeliveryEntity::getId, deliveryId)
                 .set(MsgDeliveryEntity::getStatus, MsgDeliveryStatusEnum.FAILED.getCode())
-                .set(MsgDeliveryEntity::getErrorCode, errorCode)
-                .set(MsgDeliveryEntity::getErrorMsg, truncate(errorMsg)));
-    }
-
-    /**
-     * 截断错误摘要，避免落完整渠道响应体
-     *
-     * @param errorMsg 原始摘要
-     * @return 截断后的摘要
-     */
-    private String truncate(String errorMsg) {
-        if (errorMsg == null) {
-            return null;
-        }
-        return errorMsg.length() > MsgConstants.MAX_ERROR_MSG_LENGTH
-                ? errorMsg.substring(0, MsgConstants.MAX_ERROR_MSG_LENGTH) : errorMsg;
+                .set(MsgDeliveryEntity::getErrorCode, errorCode));
     }
 }

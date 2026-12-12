@@ -20,6 +20,17 @@ public interface ChannelSender {
     MsgChannelTypeEnum getChannelType();
 
     /**
+     * 是否必须提供渠道目标地址
+     *
+     * <p>默认必须；Webhook 等地址直接来自账号配置的渠道可覆盖为 false。</p>
+     *
+     * @return true 表示目标地址为空时直接判定失败
+     */
+    default boolean isTargetRequired() {
+        return true;
+    }
+
+    /**
      * 执行渠道发送
      *
      * @param context 发送上下文

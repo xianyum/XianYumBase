@@ -31,10 +31,12 @@
 
       <div class="mc-table-wrap">
         <el-table v-loading="loading" :data="list" size="small" row-key="id">
-          <el-table-column label="渠道" width="150" align="center">
+          <el-table-column label="渠道" width="200" align="center">
             <template #default="{ row }">
-              <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channelType] || row.channelType }}</el-tag>
-              <span class="mc-mono mc-muted" style="margin-left: 6px">{{ row.channelType }}</span>
+              <span class="mc-channel-cell">
+                <el-tag size="small" effect="plain">{{ dict.label.msg_channel_type[row.channelType] || row.channelType }}</el-tag>
+                <span class="mc-mono mc-muted">{{ row.channelType }}</span>
+              </span>
             </template>
           </el-table-column>
           <el-table-column label="账号名称" prop="accountName" min-width="150" align="center" show-overflow-tooltip />
@@ -497,6 +499,14 @@ onMounted(() => {
 .mc-section-title {
   display: flex;
   align-items: center;
+}
+
+/* 渠道名称与编码保持单行，避免长编码在单元格内断行 */
+.mc-channel-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .mc-remark-item {

@@ -41,6 +41,20 @@ public enum MsgChannelTypeEnum {
     }
 
     /**
+     * 是否为 Webhook 类渠道
+     *
+     * <p>Webhook 渠道直接使用渠道目标地址发送，不要求配置发送账号。</p>
+     *
+     * @return true 表示 Webhook 渠道
+     */
+    public boolean isWebhook() {
+        return this == DD_WEBHOOK
+                || this == FS_WEBHOOK
+                || this == WECHAT_WEBHOOK
+                || this == CUSTOM_WEBHOOK;
+    }
+
+    /**
      * 按 code 查找渠道类型
      *
      * @param code 渠道类型编码

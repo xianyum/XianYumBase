@@ -9,7 +9,8 @@ import lombok.Data;
 /**
  * 通知组渠道配置(msg_group_channel)
  *
- * <p>组 → 渠道 → 账号，只服务人员成员（TARGET 自带渠道与账号）。</p>
+ * <p>组 → 渠道 → 账号。Webhook 机器人渠道配置后可直接外发，无需再添加渠道目标成员；
+ * 其它渠道暂不参与投递。</p>
  */
 @Data
 @TableName(value = "msg_group_channel")

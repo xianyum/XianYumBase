@@ -163,6 +163,7 @@
           <div class="mc-note">
             <b>人员成员</b>（用户 / 角色 / 全员）会生成站内消息，并按用户资料确定发送地址；
             <b>渠道目标</b>自带渠道和账号，只做外部渠道发送，不生成站内消息。业务方明确指定收件人时，本组成员不再生效。
+            钉钉、飞书、微信群机器人和自定义 Webhook <b>无需在此添加成员</b>，请到「渠道与账号」中配置渠道和机器人账号。
           </div>
           <el-table :data="members" size="small" row-key="id">
             <el-table-column label="类型" width="110" align="center">
@@ -222,7 +223,7 @@
                 <el-form-item label="渠道">
                   <el-select v-model="memberForm.channelType" style="width: 100%">
                     <el-option
-                      v-for="channel in dict.type.msg_channel_type"
+                      v-for="channel in memberChannelOptions"
                       :key="channel.value"
                       :label="channel.label"
                       :value="channel.value"
@@ -313,7 +314,8 @@
 
         <el-tab-pane label="渠道与账号" name="channels">
           <div class="mc-note">
-            同一渠道可以配置多个账号，优先级数字越小越优先。发送失败不会自动切换账号；需要更换账号时，可在人工重试时指定。
+            同一渠道可以配置多个账号，优先级数字越小越优先。钉钉、飞书、微信群机器人和自定义 Webhook
+            只需在此配置渠道与账号，<b>无需再添加成员</b>，保存后本组会直接向机器人推送；发送失败不会自动切换账号。
           </div>
           <el-table :data="channels" size="small" row-key="id">
             <el-table-column label="渠道" width="150" align="center">
@@ -549,6 +551,8 @@ const dict = useDict('msg_channel_type', 'msg_status', 'msg_member_type')
 const statusOptions = computed(() => toDictOptions(dict.type.msg_status, { numeric: true }))
 /** 必须绑定账号的渠道，来自公共常量 MESSAGE_ACCOUNT_REQUIRED_CHANNELS */
 const accountRequiredChannels = ref([])
+/** Webhook 渠道编码后缀：此类渠道直接使用目标地址发送，无需发送账号 */
+const WEBHOOK_CHANNEL_SUFFIX = '-webhook'
 
 const loading = ref(false)
 const total = ref(0)
@@ -622,19 +626,25 @@ const drawerTitle = computed(() =>
 const memberAccountOptions = computed(() =>
   accounts.value.filter(account => account.channelType === memberForm.channelType)
 )
+/** 渠道目标可选的渠道：Webhook 机器人在「渠道与账号」配置，不通过成员添加 */
+const memberChannelOptions = computed(() =>
+  dict.type.msg_channel_type.filter(channel => !isWebhookChannel(channel.value))
+)
 const channelAccountOptions = computed(() =>
   accounts.value.filter(account => account.channelType === channelForm.channelType)
 )
 
 const memberValuePlaceholder = computed(() => {
-  if (memberForm.memberType === 'TARGET') return '邮箱 / 手机号 / 企微 userid / 群机器人'
+  if (memberForm.memberType === 'TARGET') return '邮箱 / 手机号 / 企微 userid'
   if (memberForm.memberType === 'ALL') return 'ALL'
   if (memberForm.memberType === 'ROLE') return '角色ID'
   return '用户ID'
 })
 
 const memberValueTip = computed(() => {
-  if (memberForm.memberType === 'TARGET') return '只外发，不产站内信；webhook/企微/公众号渠道必须选择账号'
+  if (memberForm.memberType === 'TARGET') {
+    return '只外发，不产站内信；需绑定账号的渠道请选择发送账号，Webhook 机器人在「渠道与账号」中配置'
+  }
   if (memberForm.memberType === 'ROLE') return '按角色展开为角色下全部用户，产站内信'
   if (memberForm.memberType === 'ALL') return '全员，产站内信'
   return '选择系统用户，产站内信'
@@ -921,6 +931,11 @@ function syncRow() {
   row.bindings = bindings.value
 }
 
+/** 是否为 Webhook 渠道：直接使用目标地址发送，无需发送账号 */
+function isWebhookChannel(channelType) {
+  return String(channelType || '').endsWith(WEBHOOK_CHANNEL_SUFFIX)
+}
+
 function memberDisplay(member) {
   if (member.memberType === 'ALL') return '全员'
   if (member.memberType === 'TARGET') {
@@ -953,7 +968,9 @@ watch(() => memberForm.memberType, type => {
   }
   if (type === 'TARGET') {
     memberForm.memberValue = ''
-    memberForm.channelType = memberForm.channelType || 'email'
+    if (!memberForm.channelType || isWebhookChannel(memberForm.channelType)) {
+      memberForm.channelType = 'email'
+    }
     memberForm.accountId = ''
     return
   }

@@ -51,9 +51,6 @@ public class MsgDeliveryResponse extends BaseResponse {
     /** 失败原因码 */
     private String errorCode;
 
-    /** 渠道返回摘要 */
-    private String errorMsg;
-
     /** 渠道返回的消息ID */
     private String providerMsgId;
 
