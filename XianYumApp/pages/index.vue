@@ -189,7 +189,7 @@ import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 import tab from '@/plugins/tab'
 import {getUserProfile} from "@/api/system/user";
 import defaultAvatar from '@/static/images/profile.jpg'
-import {getMessageLogCount} from "@/api/message/monitor"
+import {getMsgStatsOverview} from "@/api/message/monitor"
 import {getJobLogCount} from "@/api/job/jobLog"
 import {getOperLogCount} from "@/api/monitor/operlog"
 import { queryMqttTotalCount} from '@/api/iot/fish'
@@ -390,16 +390,17 @@ function handleToUpgrade() {
 
 async function getAllLogCounts() {
   try {
-    const [operLogRes, messageLogRes, jobLogRes,mqttRes] = await Promise.all([
+    const [operLogRes, msgStatsRes, jobLogRes,mqttRes] = await Promise.all([
       getOperLogCount(),
-      getMessageLogCount(),
+      getMsgStatsOverview(),
       getJobLogCount(),
       queryMqttTotalCount()
     ]);
+    const messageSendCount = Number(msgStatsRes.data?.totalCount) || 0;
     overviewData.value = [
       { label: '操作日志', value: operLogRes.data || 0 },
       { label: 'IOT上报', value: mqttRes.data || 0 },
-      { label: '消息发送', value: messageLogRes.data || 0 },
+      { label: '消息发送', value: messageSendCount },
       { label: '任务调度', value: jobLogRes.data || 0 }
     ];
   } catch (error) {

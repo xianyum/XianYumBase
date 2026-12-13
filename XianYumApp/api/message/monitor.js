@@ -1,9 +1,9 @@
 import request from '@/utils/request'
 
 
-export function getMessageLogCount() {
+export function getMsgStatsOverview() {
   return request({
-    url: '/xym-message/v1/messageMonitor/getMessageLogCount',
+    url: '/xym-message/v1/stats/overview',
     method: 'get',
   })
 }
