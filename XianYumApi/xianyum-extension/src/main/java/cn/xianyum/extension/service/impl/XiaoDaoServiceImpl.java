@@ -9,10 +9,10 @@ import cn.xianyum.extension.service.XiaoDaoService;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.utils.IdGeneratorUtil;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -36,7 +36,7 @@ public class XiaoDaoServiceImpl implements XiaoDaoService {
     private XiaoDaoMapper xiaoDaoMapper;
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
     public static final String XIAO_DAO_URL = "https://x6d.com";
 
@@ -48,13 +48,18 @@ public class XiaoDaoServiceImpl implements XiaoDaoService {
     @Override
     public void push(List<XiaoDaoEntity> pushInfo) {
         for (XiaoDaoEntity xiaoDaoEntity : pushInfo) {
-            Map<String,Object> content = new LinkedHashMap<>();
-            content.put("活动内容：",xiaoDaoEntity.getTitle());
-            content.put("活动url：",xiaoDaoEntity.getUrl());
-            MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-            messageSenderEntity.setFormUrl(xiaoDaoEntity.getUrl());
-            messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-            messageSender.sendAsyncMessage(MessageCodeEnums.NEW_ACTIVITY_NOTIFY.getMessageCode(),messageSenderEntity);
+            try {
+                Map<String,Object> variables = new LinkedHashMap<>();
+                variables.put("activityContent",xiaoDaoEntity.getTitle());
+                variables.put("activityUrl",xiaoDaoEntity.getUrl());
+                NotifyCommand command = new NotifyCommand();
+                command.setEventCode(MessageCodeEnums.NEW_ACTIVITY_NOTIFY.getMessageCode());
+                command.setVariables(variables);
+                command.setSource(MsgSourceEnum.SYSTEM.getCode());
+                messageFacade.notify(command);
+            } catch (Exception e) {
+                log.warn("发送最新活动通知失败, title={}", xiaoDaoEntity.getTitle(), e);
+            }
         }
 
     }

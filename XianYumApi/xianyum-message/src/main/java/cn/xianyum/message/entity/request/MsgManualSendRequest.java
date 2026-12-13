@@ -8,19 +8,13 @@ import java.util.Map;
 /**
  * 管理端人工发送消息请求
  *
- * <p>支持自由编辑（标题+正文）与按事件模板（事件编码+变量）两种方式。</p>
+ * <p>按事件模板发送：事件编码 + 渲染变量。</p>
  */
 @Data
 public class MsgManualSendRequest {
 
-    /** 事件编码，为空时使用人工自由编辑事件 */
+    /** 事件编码，必填；事件必须存在且启用 */
     private String eventCode;
-
-    /** 消息标题，自由编辑时必填 */
-    private String title;
-
-    /** 消息正文，自由编辑时必填 */
-    private String content;
 
     /** 渲染变量，按事件模板发送时使用 */
     private Map<String, Object> variables;

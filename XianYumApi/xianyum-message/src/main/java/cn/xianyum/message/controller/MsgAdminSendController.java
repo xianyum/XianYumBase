@@ -28,7 +28,7 @@ public class MsgAdminSendController {
     private MsgAdminSendService msgAdminSendService;
 
     /**
-     * 人工发送消息，支持自由编辑与按事件模板两种方式
+     * 人工发送消息，按事件模板渲染变量
      *
      * @param request 人工发送请求
      * @return 消息ID

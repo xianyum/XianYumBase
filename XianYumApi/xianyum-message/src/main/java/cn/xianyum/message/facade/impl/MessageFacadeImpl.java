@@ -18,9 +18,9 @@ import cn.xianyum.message.entity.po.MsgEventEntity;
 import cn.xianyum.message.entity.po.MsgInboxEntity;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
 import cn.xianyum.message.entity.vo.MsgDeliveryTarget;
-import cn.xianyum.message.entity.vo.MsgRecipientResult;
 import cn.xianyum.message.entity.vo.MsgRenderResult;
 import cn.xianyum.message.enums.MsgAllowBroadcastEnum;
+import cn.xianyum.message.enums.MsgContentFormatEnum;
 import cn.xianyum.message.enums.MsgSourceEnum;
 import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
@@ -59,6 +59,8 @@ public class MessageFacadeImpl implements MessageFacade {
 
     private static final String SCOPE_DIRECT_PREFIX = "DIRECT:";
 
+    private static final String SCOPE_CONTACT_PREFIX = "CONTACT:";
+
     @Autowired
     private MsgConfigCache msgConfigCache;
 
@@ -95,10 +97,14 @@ public class MessageFacadeImpl implements MessageFacade {
         validateCommand(command, command == null ? null : command.getEventCode(),
                 command == null ? null : command.getVariables());
         MsgEventEntity event = requireEnabledEvent(command.getEventCode());
-        MsgRecipientResult recipients = msgRecipientResolver.resolve(event.getEventCode(), command.getUserIds());
-        List<String> userIds = recipients.getUserIds();
+        String contentFormat = resolveContentFormat(command.getContentFormat());
+        List<String> contacts = normalizeContacts(command.getContacts());
+        // 显式联系方式仅外发、不写站内信，同时忽略通知组成员
+        List<String> userIds = CollUtil.isNotEmpty(contacts)
+                ? new ArrayList<>()
+                : msgRecipientResolver.resolve(event.getEventCode(), command.getUserIds()).getUserIds();
         String idemKey = msgIdempotencyService.buildIdemKey(event.getEventCode(), command.getBizType(),
-                command.getBizId(), buildReceiverScope(command.getUserIds()), command.getIdemKey());
+                command.getBizId(), buildReceiverScope(command.getUserIds(), contacts), command.getIdemKey());
         String existingId = findExistingMessageId(idemKey);
         if (existingId != null) {
             return existingId;
@@ -108,13 +114,14 @@ public class MessageFacadeImpl implements MessageFacade {
         MsgMessageEntity message = buildMessage(event, MsgTypeEnum.DIRECT.getCode(), null, command.getBizType(),
                 command.getBizId(), rendered, command.getVariables(), idemKey, userIds.size(),
                 resolveSource(command.getSource()));
+        message.setContentFormat(contentFormat);
         existingId = insertMessage(message, idemKey);
         if (existingId != null) {
             return existingId;
         }
         writeInbox(message.getId(), userIds);
         msgUnreadService.increaseDirect(userIds, userIds.size());
-        createDeliveries(message, event);
+        createDeliveries(message, event, contacts);
         return message.getId();
     }
 
@@ -267,7 +274,49 @@ public class MessageFacadeImpl implements MessageFacade {
         return loginUser == null ? null : loginUser.getId();
     }
 
-    private String buildReceiverScope(List<String> explicitUserIds) {        if (CollUtil.isEmpty(explicitUserIds)) {
+    /**
+     * 解析正文格式，空值默认纯文本；非法值直接拒绝
+     *
+     * @param contentFormat 正文格式
+     * @return 正文格式编码
+     */
+    private String resolveContentFormat(String contentFormat) {
+        if (StrUtil.isBlank(contentFormat)) {
+            return MsgContentFormatEnum.TEXT.getCode();
+        }
+        MsgContentFormatEnum format = MsgContentFormatEnum.getByCode(contentFormat);
+        if (format == null) {
+            throw new SoException("正文格式不合法");
+        }
+        return format.getCode();
+    }
+
+    /**
+     * 归一化显式联系方式：去空白、去重
+     *
+     * @param contacts 显式联系方式
+     * @return 归一化后的联系方式列表
+     */
+    private List<String> normalizeContacts(List<String> contacts) {
+        if (CollUtil.isEmpty(contacts)) {
+            return new ArrayList<>();
+        }
+        return contacts.stream()
+                .filter(StrUtil::isNotBlank)
+                .map(String::trim)
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    private String buildReceiverScope(List<String> explicitUserIds) {
+        return buildReceiverScope(explicitUserIds, new ArrayList<>());
+    }
+
+    private String buildReceiverScope(List<String> explicitUserIds, List<String> contacts) {
+        if (CollUtil.isNotEmpty(contacts)) {
+            return SCOPE_CONTACT_PREFIX + contacts.stream().sorted().collect(Collectors.joining(","));
+        }
+        if (CollUtil.isEmpty(explicitUserIds)) {
             return SCOPE_GROUP;
         }
         String ids = explicitUserIds.stream()
@@ -358,7 +407,20 @@ public class MessageFacadeImpl implements MessageFacade {
      * @param event   事件定义
      */
     private void createDeliveries(MsgMessageEntity message, MsgEventEntity event) {
-        List<MsgDeliveryTarget> targets = msgDeliveryTargetBuilder.build(event.getEventCode());
+        createDeliveries(message, event, new ArrayList<>());
+    }
+
+    /**
+     * 落库投递记录：显式联系方式仅按 contacts 生成外发目标，不再叠加通知组成员
+     *
+     * @param message  消息实体
+     * @param event    事件定义
+     * @param contacts 显式联系方式，为空时走通知组渠道目标
+     */
+    private void createDeliveries(MsgMessageEntity message, MsgEventEntity event, List<String> contacts) {
+        List<MsgDeliveryTarget> targets = CollUtil.isNotEmpty(contacts)
+                ? msgDeliveryTargetBuilder.buildContacts(event.getEventCode(), contacts)
+                : msgDeliveryTargetBuilder.build(event.getEventCode());
         msgDeliveryService.createDeliveries(message, event, targets);
     }
 }

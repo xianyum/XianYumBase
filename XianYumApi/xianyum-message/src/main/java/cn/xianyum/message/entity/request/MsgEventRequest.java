@@ -30,7 +30,7 @@ public class MsgEventRequest extends BaseRequest {
     /** 默认摘要模板 */
     private String defaultSummary;
 
-    /** 通用跳转模板，仅允许绝对地址 */
+    /** 通用跳转模板，绝对地址或以 {变量} 提供完整地址 */
     private String defaultJumpPath;
 
     /** uniapp 端跳转模板 */

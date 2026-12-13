@@ -6,6 +6,7 @@ import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.entity.vo.ChannelSendContext;
 import cn.xianyum.message.entity.vo.ChannelSendResult;
 import cn.xianyum.message.enums.MsgChannelTypeEnum;
+import cn.xianyum.message.enums.MsgContentFormatEnum;
 import cn.xianyum.message.enums.MsgErrorCodeEnum;
 import com.alibaba.fastjson2.JSONObject;
 import jakarta.mail.internet.MimeMessage;
@@ -119,15 +120,19 @@ public class EmailChannelSender extends AbstractChannelSender {
     }
 
     /**
-     * 用消息正文拼装简单 HTML 正文；标题已作为邮件主题，正文不再重复拼接
+     * 构建邮件正文：HTML 格式原样发送，其余格式转义后包一层 div 按纯文本展示；
+     * 标题已作为邮件主题，正文不再重复拼接
      *
      * @param context 发送上下文
      * @return HTML 正文
      */
     private String buildHtml(ChannelSendContext context) {
-        String content = HtmlUtil.escape(StrUtil.blankToDefault(context.getMessage().getContent(), ""));
+        String content = StrUtil.blankToDefault(context.getMessage().getContent(), "");
+        if (MsgContentFormatEnum.HTML.getCode().equals(context.getMessage().getContentFormat())) {
+            return content;
+        }
         return "<div style=\"font-family:Arial,sans-serif;white-space:pre-wrap;line-height:1.6;\">"
-                + content
+                + HtmlUtil.escape(content)
                 + "</div>";
     }
 }

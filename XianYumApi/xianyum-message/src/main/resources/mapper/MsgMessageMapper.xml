@@ -7,4 +7,11 @@
     <select id="selectMaxSeqNo" resultType="java.lang.Long">
         SELECT COALESCE(MAX(seq_no), 0) FROM msg_message
     </select>
+
+    <select id="selectEventMessageCount" resultType="cn.xianyum.message.entity.vo.MsgEventMessageCountVo">
+        SELECT event_code AS eventCode, COUNT(*) AS messageCount
+        FROM msg_message
+        GROUP BY event_code
+        ORDER BY messageCount DESC
+    </select>
 </mapper>

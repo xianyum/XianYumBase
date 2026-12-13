@@ -1,13 +1,13 @@
 <template>
   <div class="app-container mc-page">
     <div class="mc-note">
-      人工发送支持两种方式：<b>按事件模板</b>发送时只需填写变量，由系统套用模板；<b>自由编辑</b>则直接填写标题和正文。
+      人工发送按<b>事件模板</b>发送：选择事件后只需填写变量，由系统套用模板。
       <b>广播</b>会发送给全部用户，只有事件允许广播时才能开启；<b>定向发送</b>会为每位收件人生成一条消息。
     </div>
 
     <div v-loading="loading" class="mc-send-layout">
       <div class="mc-send-left">
-        <el-form ref="formRef" :model="form" :rules="rules" label-width="112px">
+        <el-form ref="formRef" :model="form" :rules="rules" label-width="130px">
           <el-card class="mc-card" shadow="never">
             <template #header>
               <div class="mc-card-header">
@@ -16,76 +16,54 @@
               </div>
             </template>
             <div class="mc-card-body">
-              <el-form-item label="发送模式">
-                <el-radio-group v-model="sendMode">
-                  <el-radio-button value="TEMPLATE">按事件模板</el-radio-button>
-                  <el-radio-button value="FREE">自由编辑</el-radio-button>
-                </el-radio-group>
+              <el-form-item prop="eventCode">
+                <template #label>
+                  <span>事件<help-tip content="已禁用事件不可发送；变量定义来自事件配置" /></span>
+                </template>
+                <el-select
+                  v-model="form.eventCode"
+                  filterable
+                  placeholder="选择事件"
+                  style="width: 100%"
+                  @change="handleEventChange"
+                >
+                  <el-option
+                    v-for="event in templateEvents"
+                    :key="event.eventCode"
+                    :label="`${event.eventCode} · ${event.eventName}`"
+                    :value="event.eventCode"
+                    :disabled="event.status === 1"
+                  />
+                  <el-option v-if="!templateEvents.length" disabled value="" label="暂无可发送事件" />
+                </el-select>
               </el-form-item>
 
-              <template v-if="sendMode === 'TEMPLATE'">
-                <el-form-item prop="eventCode">
-                  <template #label>
-                    <span>事件<help-tip content="已禁用事件不可发送；变量定义来自事件配置" /></span>
-                  </template>
-                  <el-select
-                    v-model="form.eventCode"
-                    filterable
-                    placeholder="选择事件"
-                    style="width: 100%"
-                    @change="handleEventChange"
-                  >
-                    <el-option
-                      v-for="event in templateEvents"
-                      :key="event.eventCode"
-                      :label="`${event.eventCode} · ${event.eventName}`"
-                      :value="event.eventCode"
-                      :disabled="event.status === 1"
-                    />
-                    <el-option v-if="!templateEvents.length" disabled value="" label="暂无可发送事件" />
-                  </el-select>
-                </el-form-item>
-
-                <el-form-item
-                  v-for="variable in variableDefinitions"
-                  :key="variable.name"
-                  :required="variable.required"
-                >
-                  <template #label>
-                    <span>{{ variable.name }}<help-tip v-if="variable.description" :content="variable.description" /></span>
-                  </template>
-                  <el-input
-                    v-model="form.variables[variable.name]"
-                    :placeholder="variable.example || variable.description || '请输入'"
-                  />
-                </el-form-item>
-                <div v-if="!variableDefinitions.length" class="mc-empty-note">
-                  该事件未定义变量，将直接使用默认标题/正文模板
-                </div>
-
-                <el-form-item label="事件状态">
-                  <dict-tag v-if="activeEvent" :options="dict.type.msg_status" :value="activeEvent.status" style="display: inline-block" />
-                  <span v-if="activeEvent" class="mc-muted" style="margin-left: 8px">
-                    {{ activeEvent.eventCode }} · {{ activeEvent.eventName }}
+              <el-form-item
+                v-for="variable in variableDefinitions"
+                :key="variable.name"
+                :required="variable.required"
+              >
+                <template #label>
+                  <span class="mc-var-label">
+                    <span class="mc-var-name" :title="variable.name">{{ variable.name }}</span>
+                    <help-tip v-if="variable.description" :content="variable.description" />
                   </span>
-                </el-form-item>
-              </template>
+                </template>
+                <el-input
+                  v-model="form.variables[variable.name]"
+                  :placeholder="variable.example || variable.description || '请输入'"
+                />
+              </el-form-item>
+              <div v-if="!variableDefinitions.length" class="mc-empty-note">
+                该事件未定义变量，将直接使用默认标题/正文模板
+              </div>
 
-              <template v-else>
-                <el-form-item label="标题" prop="title">
-                  <el-input v-model="form.title" maxlength="255" show-word-limit placeholder="站内信标题" />
-                </el-form-item>
-                <el-form-item label="正文" prop="content">
-                  <el-input
-                    v-model="form.content"
-                    type="textarea"
-                    :rows="6"
-                    maxlength="20000"
-                    show-word-limit
-                    placeholder="站内信正文，支持换行"
-                  />
-                </el-form-item>
-              </template>
+              <el-form-item label="事件状态">
+                <dict-tag v-if="activeEvent" :options="dict.type.msg_status" :value="activeEvent.status" style="display: inline-block" />
+                <span v-if="activeEvent" class="mc-muted" style="margin-left: 8px">
+                  {{ activeEvent.eventCode }} · {{ activeEvent.eventName }}
+                </span>
+              </el-form-item>
             </div>
           </el-card>
 
@@ -202,10 +180,6 @@
           </template>
           <div class="mc-card-body">
             <div class="mc-summary-item">
-              <span class="label">发送模式</span>
-              <span class="value">{{ sendMode === 'TEMPLATE' ? '按事件模板' : '自由编辑' }}</span>
-            </div>
-            <div class="mc-summary-item">
               <span class="label">事件</span>
               <span class="value mc-mono">{{ activeEvent?.eventCode || '-' }}</span>
             </div>
@@ -243,21 +217,19 @@
               <p>{{ previewContent }}</p>
             </div>
 
-            <template v-if="sendMode === 'TEMPLATE'">
-              <div class="mc-drawer-section">跳转地址</div>
-              <dl class="mc-jump-line">
-                <dt>通用</dt>
-                <dd class="mc-mono">{{ jumpPreview.general || '无' }}</dd>
-              </dl>
-              <dl class="mc-jump-line">
-                <dt>uniapp</dt>
-                <dd class="mc-mono">{{ jumpPreview.app || '无' }}</dd>
-              </dl>
-              <dl class="mc-jump-line">
-                <dt>PC</dt>
-                <dd class="mc-mono">{{ jumpPreview.pc || '无' }}</dd>
-              </dl>
-            </template>
+            <div class="mc-drawer-section">跳转地址</div>
+            <dl class="mc-jump-line">
+              <dt>通用</dt>
+              <dd class="mc-mono">{{ jumpPreview.general || '未配置' }}</dd>
+            </dl>
+            <dl class="mc-jump-line">
+              <dt>uniapp</dt>
+              <dd class="mc-mono">{{ jumpPreview.app || '未配置' }}</dd>
+            </dl>
+            <dl class="mc-jump-line">
+              <dt>PC</dt>
+              <dd class="mc-mono">{{ jumpPreview.pc || '未配置' }}</dd>
+            </dl>
 
             <div class="mc-drawer-section">外发渠道</div>
             <div v-if="form.broadcast" class="mc-recipient-preview">
@@ -325,7 +297,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
 import { listUser } from '@/api/system/user'
@@ -335,7 +307,6 @@ import {
   loadAllAccounts,
   loadAllEvents,
   loadAllGroups,
-  loadEventGroupBindings,
   parseVariableSchema,
   renderTemplate
 } from '@/utils/messageCenter'
@@ -343,11 +314,13 @@ import HelpTip from '../components/HelpTip.vue'
 
 defineOptions({ name: 'MessageCenterSend' })
 
+/** 自由编辑专用内置事件编码，事件模式下不展示、不可选 */
+const MANUAL_EVENT_CODE = 'ADMIN_MANUAL_NOTIFY'
+
 const dict = useDict('msg_channel_type', 'msg_status', 'msg_biz_type')
 
 const loading = ref(false)
 const sending = ref(false)
-const sendMode = ref('TEMPLATE')
 const formRef = ref()
 const previewVisible = ref(false)
 const lastMessageId = ref('')
@@ -365,8 +338,6 @@ const canViewAccounts = checkPermi(['message:channel-account:page'])
 const form = reactive({
   eventCode: '',
   variables: {},
-  title: '',
-  content: '',
   broadcast: false,
   recipientMode: 'GROUP',
   groupId: '',
@@ -375,20 +346,8 @@ const form = reactive({
   idemKey: ''
 })
 
-const templateEvents = computed(() => events.value.filter(event => event.eventCode !== 'ADMIN_MANUAL_NOTIFY'))
-const manualEvent = computed(() => events.value.find(event => event.eventCode === 'ADMIN_MANUAL_NOTIFY'))
-const activeEvent = computed(() => {
-  if (sendMode.value === 'FREE') {
-    return manualEvent.value || {
-      eventCode: 'ADMIN_MANUAL_NOTIFY',
-      eventName: '人工通知（事件未初始化）',
-      status: 1,
-      allowBroadcast: 0,
-      variableSchema: '[]'
-    }
-  }
-  return events.value.find(event => event.eventCode === form.eventCode) || null
-})
+const templateEvents = computed(() => events.value.filter(event => event.eventCode !== MANUAL_EVENT_CODE))
+const activeEvent = computed(() => events.value.find(event => event.eventCode === form.eventCode) || null)
 const allowBroadcast = computed(() => activeEvent.value?.allowBroadcast === 1)
 /** 业务域由所选事件带出，人工发送无需手填 */
 const eventBizType = computed(() => activeEvent.value?.bizType || '')
@@ -397,16 +356,14 @@ const eventBizTypeLabel = computed(() => {
   if (!code) return ''
   return dict.label.msg_biz_type[code] || code
 })
-const variableDefinitions = computed(() =>
-  sendMode.value === 'FREE' ? [] : parseVariableSchema(activeEvent.value?.variableSchema)
-)
+const variableDefinitions = computed(() => parseVariableSchema(activeEvent.value?.variableSchema))
 
 const eventGroups = computed(() => {
-  const list = eventGroupMap.value[activeEvent.value?.eventCode] || []
-  return list.map(binding => {
-    const group = groups.value.find(item => item.id === binding.id)
-    return group || { id: binding.id, groupName: binding.name, groupCode: binding.code }
-  })
+  // 事件列表已带 groupIds，直接映射为通知组对象，无需逐组查询绑定关系
+  const groupIds = eventGroupMap.value[activeEvent.value?.eventCode] || []
+  return groupIds
+    .map(id => groups.value.find(group => group.id === id))
+    .filter(Boolean)
 })
 
 const currentGroup = computed(() => groups.value.find(group => group.id === form.groupId) || null)
@@ -474,25 +431,24 @@ const channelRows = computed(() =>
   })
 )
 
-const previewTitle = computed(() => {
-  if (sendMode.value === 'FREE') return form.title || '（未填写标题）'
-  return renderTemplate(activeEvent.value?.defaultTitle, form.variables) || '（无标题）'
-})
+const previewTitle = computed(() =>
+  renderTemplate(activeEvent.value?.defaultTitle, form.variables) || '（无标题）'
+)
 
-const previewContent = computed(() => {
-  if (sendMode.value === 'FREE') return form.content || '（未填写正文）'
-  return renderTemplate(activeEvent.value?.defaultContent, form.variables) || '（无正文）'
-})
+const previewContent = computed(() =>
+  renderTemplate(activeEvent.value?.defaultContent, form.variables) || '（无正文）'
+)
 
 const jumpPreview = computed(() => {
-  if (sendMode.value === 'FREE' || !activeEvent.value) {
+  if (!activeEvent.value) {
     return { general: '', app: '', pc: '' }
   }
   const event = activeEvent.value
+  // 只回显实际配置值，未配置的平台不套用通用地址兜底，避免被误认为已配置
   return {
     general: renderTemplate(event.defaultJumpPath, form.variables),
-    app: renderTemplate(event.defaultJumpPathApp || event.defaultJumpPath, form.variables),
-    pc: renderTemplate(event.defaultJumpPathPc || event.defaultJumpPath, form.variables)
+    app: renderTemplate(event.defaultJumpPathApp, form.variables),
+    pc: renderTemplate(event.defaultJumpPathPc, form.variables)
   }
 })
 
@@ -522,17 +478,9 @@ const recipientCountText = computed(() => {
   return `组成员 ${groupMembers.value.length} 个（角色/全员由服务端展开）`
 })
 
-const rules = computed(() => {
-  if (sendMode.value === 'FREE') {
-    return {
-      title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
-      content: [{ required: true, message: '正文不能为空', trigger: 'blur' }]
-    }
-  }
-  return {
-    eventCode: [{ required: true, message: '请选择事件', trigger: 'change' }]
-  }
-})
+const rules = {
+  eventCode: [{ required: true, message: '请选择事件', trigger: 'change' }]
+}
 
 function shortTime(value) {
   return String(value || '').slice(0, 5)
@@ -553,7 +501,7 @@ function handleEventChange() {
   if (!event.allowBroadcast) form.broadcast = false
   const bound = eventGroupMap.value[event.eventCode] || []
   if (bound.length) {
-    form.groupId = bound[0].id
+    form.groupId = bound[0]
     form.recipientMode = 'GROUP'
     handleGroupChange()
   } else {
@@ -593,23 +541,12 @@ function validateBeforeSend() {
     ElMessage.error('该事件已停用，请先启用后再发送')
     return false
   }
-  if (sendMode.value === 'FREE') {
-    if (!form.title.trim()) {
-      ElMessage.error('标题不能为空')
-      return false
-    }
-    if (!form.content.trim()) {
-      ElMessage.error('正文不能为空')
-      return false
-    }
-  } else {
-    const missing = variableDefinitions.value
-      .filter(variable => variable.required && !String(form.variables[variable.name] ?? '').trim())
-      .map(variable => variable.name)
-    if (missing.length) {
-      ElMessage.error(`请填写必填变量：${missing.join('、')}`)
-      return false
-    }
+  const missing = variableDefinitions.value
+    .filter(variable => variable.required && !String(form.variables[variable.name] ?? '').trim())
+    .map(variable => variable.name)
+  if (missing.length) {
+    ElMessage.error(`请填写必填变量：${missing.join('、')}`)
+    return false
   }
   if (form.broadcast && !allowBroadcast.value) {
     ElMessage.error('该事件未开启广播，只能按指定用户发送')
@@ -634,16 +571,12 @@ function validateBeforeSend() {
 
 async function buildPayload() {
   const payload = {
-    eventCode: sendMode.value === 'FREE' ? 'ADMIN_MANUAL_NOTIFY' : form.eventCode,
-    variables: sendMode.value === 'FREE' ? {} : { ...form.variables },
+    eventCode: form.eventCode,
+    variables: { ...form.variables },
     broadcast: form.broadcast,
     bizType: eventBizType.value || undefined,
     bizId: form.bizId || undefined,
     idemKey: form.idemKey.trim() || undefined
-  }
-  if (sendMode.value === 'FREE') {
-    payload.title = form.title.trim()
-    payload.content = form.content
   }
   if (!form.broadcast) {
     if (form.recipientMode === 'USERS') {
@@ -689,26 +622,6 @@ function sendFromPreview() {
   handleSend()
 }
 
-watch(sendMode, () => {
-  nextTick(() => {
-    formRef.value?.clearValidate()
-  })
-  if (sendMode.value === 'TEMPLATE') {
-    if (!form.eventCode) {
-      const first = templateEvents.value.find(event => event.status === 0)
-      if (first) {
-        form.eventCode = first.eventCode
-        handleEventChange()
-      }
-    }
-  } else {
-    form.broadcast = allowBroadcast.value ? form.broadcast : false
-    if (form.recipientMode === 'GROUP' && !eventGroups.value.length) {
-      form.recipientMode = 'USERS'
-    }
-  }
-})
-
 watch(allowBroadcast, value => {
   if (!value) form.broadcast = false
 })
@@ -731,14 +644,17 @@ async function init() {
     groups.value = groupResult.status === 'fulfilled' ? groupResult.value : []
     accounts.value = accountResult.status === 'fulfilled' ? accountResult.value : []
     if (canViewGroups && groups.value.length) {
-      eventGroupMap.value = await loadEventGroupBindings(groups.value)
+      // 由事件列表自带的 groupIds 构建映射，避免按组遍历绑定接口
+      const map = {}
+      events.value.forEach(event => {
+        if (event.groupIds?.length) map[event.eventCode] = event.groupIds
+      })
+      eventGroupMap.value = map
     }
     const first = templateEvents.value.find(event => event.status === 0)
     if (first) {
       form.eventCode = first.eventCode
       handleEventChange()
-    } else {
-      sendMode.value = 'FREE'
     }
   } finally {
     loading.value = false
@@ -750,4 +666,20 @@ onMounted(init)
 
 <style lang="scss" scoped>
 @use "@/assets/styles/message-center.scss" as *;
+
+/* 变量名过长时省略显示，悬停查看完整名称，避免换行撑高表单行 */
+.mc-var-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.mc-var-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 </style>

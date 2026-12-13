@@ -79,8 +79,6 @@ public class Constants {
 
     public static final String MD5_DEFAULT_SECRET = "EcBK0BUARh";
 
-    public static final String DEFAULT_EMAIL_HTML = "common";
-
     public static final String DEFAULT_PASSWORD = "123456";
 
     public static final String ERROR_CODE_FIELD = "code";

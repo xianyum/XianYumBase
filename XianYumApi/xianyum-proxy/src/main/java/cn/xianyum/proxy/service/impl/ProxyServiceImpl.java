@@ -7,10 +7,11 @@ import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.*;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.bean.BeanUtil;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgContentFormatEnum;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.proxy.infra.container.ProxyChannelManager;
 import cn.xianyum.proxy.infra.container.ProxyServerContainer;
 import cn.xianyum.proxy.dao.ProxyDetailsMapper;
@@ -33,6 +34,7 @@ import io.netty.channel.Channel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -49,7 +51,10 @@ public class ProxyServiceImpl implements ProxyService {
 	private ProxyDetailsMapper proxyDetailsMapper;
 
 	@Autowired
-	private MessageSender messageSender;
+	private MessageFacade messageFacade;
+
+	@Autowired
+	private TemplateEngine templateEngine;
 
 	@Autowired
 	private ProxyLogService proxyLogService;
@@ -174,21 +179,30 @@ public class ProxyServiceImpl implements ProxyService {
 
 			ProxyLogEntity proxyLogEntity = proxyLogService.saveLog(clientKey);
 
-			Map<String,Object> content = new LinkedHashMap<>();
-			content.put("客户端名称：",proxyEntity.getName());
+			StringBuilder contentBuilder = new StringBuilder();
+			contentBuilder.append("客户端名称：").append(proxyEntity.getName());
 			if(StrUtil.isNotEmpty(proxyLogEntity.getMacAddress())){
-				content.put("客户端mac：",proxyLogEntity.getMacAddress());
+				contentBuilder.append("\n客户端mac：").append(proxyLogEntity.getMacAddress());
 			}
 			if(StrUtil.isNotEmpty(proxyLogEntity.getHostIp())){
-				content.put("客户端ip：",proxyLogEntity.getHostIp());
+				contentBuilder.append("\n客户端ip：").append(proxyLogEntity.getHostIp());
 			}
-			content.put("服务器节点：",IPUtils.getHostName());
-			content.put("登录次数：",proxyEntity.getLoginCount()+1);
-			content.put("登录时间：",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
-			MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-			messageSenderEntity.setTitle("xianyu客户端上线通知");
-			messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-			messageSender.sendAsyncMessage(MessageCodeEnums.XIANYU_ONLINE_OFFLINE_NOTIFY.getMessageCode(),messageSenderEntity);
+			contentBuilder.append("\n服务器节点：").append(IPUtils.getHostName());
+			contentBuilder.append("\n登录次数：").append(proxyEntity.getLoginCount()+1);
+			contentBuilder.append("\n登录时间：").append(DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
+
+			Map<String,Object> variables = new LinkedHashMap<>();
+			variables.put("title","xianyu客户端上线通知");
+			variables.put("content",contentBuilder.toString());
+			try {
+				NotifyCommand command = new NotifyCommand();
+				command.setEventCode(MessageCodeEnums.XIANYU_ONLINE_OFFLINE_NOTIFY.getMessageCode());
+				command.setVariables(variables);
+				command.setSource(MsgSourceEnum.SYSTEM.getCode());
+				messageFacade.notify(command);
+			} catch (Exception e) {
+				log.warn("发送xianyu客户端上线通知失败, clientKey={}", clientKey, e);
+			}
 
 			// 发送邮件通知客户端
 			LoginUser userByIdFromRedis = UserCacheHelper.selectUserById(proxyEntity.getBindUserId());
@@ -209,20 +223,29 @@ public class ProxyServiceImpl implements ProxyService {
 
 			ProxyLogEntity proxyLogEntity = proxyLogService.getLatestProxyLog(clientKey);
 			LocalDateTime now = LocalDateTime.now();
-			Map<String,Object> content = new LinkedHashMap<>();
-			content.put("客户端名称：",proxyEntity.getName());
+			StringBuilder contentBuilder = new StringBuilder();
+			contentBuilder.append("客户端名称：").append(proxyEntity.getName());
 			// onlineTime如果不为空，说明有可能获取的不是最新的一条数据，可能客户端登录的时候未上报登录数据
 			if(Objects.nonNull(proxyLogEntity.getId()) && StrUtil.isEmpty(proxyLogEntity.getOnlineTime())){
 				String onlineTime = DateUtils.getDatePoor(now, proxyLogEntity.getCreateTime());
-				content.put("在线时长：",onlineTime);
+				contentBuilder.append("\n在线时长：").append(onlineTime);
 				proxyLogEntity.setOnlineTime(onlineTime);
 				proxyLogService.update(proxyLogEntity);
 			}
-			content.put("下线时间：",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
-			MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-			messageSenderEntity.setTitle("xianyu客户端下线通知");
-			messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-			messageSender.sendAsyncMessage(MessageCodeEnums.XIANYU_ONLINE_OFFLINE_NOTIFY.getMessageCode(),messageSenderEntity);
+			contentBuilder.append("\n下线时间：").append(DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
+
+			Map<String,Object> variables = new LinkedHashMap<>();
+			variables.put("title","xianyu客户端下线通知");
+			variables.put("content",contentBuilder.toString());
+			try {
+				NotifyCommand command = new NotifyCommand();
+				command.setEventCode(MessageCodeEnums.XIANYU_ONLINE_OFFLINE_NOTIFY.getMessageCode());
+				command.setVariables(variables);
+				command.setSource(MsgSourceEnum.SYSTEM.getCode());
+				messageFacade.notify(command);
+			} catch (Exception e) {
+				log.warn("发送xianyu客户端下线通知失败, clientKey={}", clientKey, e);
+			}
 		}
 	}
 
@@ -246,6 +269,14 @@ public class ProxyServiceImpl implements ProxyService {
 		proxyChangedListener1.onChanged();
 	}
 
+	/**
+	 * 发送客户端代理配置详情邮件
+	 *
+	 * <p>沿用 clientHtml 模板渲染 HTML 正文，通过消息中心显式联系方式（仅外发）投递。</p>
+	 *
+	 * @param proxyEntity 客户端代理实体
+	 * @param email       收件邮箱
+	 */
 	@Override
 	public void sendProxyEmail(ProxyEntity proxyEntity, String email) {
 
@@ -295,11 +326,21 @@ public class ProxyServiceImpl implements ProxyService {
 		}
 		context.setVariable("macAddress", proxyLogEntity.getMacAddress());
 		context.setVariable("hostIp", proxyLogEntity.getHostIp());
-		MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-		messageSenderEntity.setTitle("xianyu客户端代理配置详情");
-		messageSenderEntity.setEmailHtmlPath("clientHtml");
-		messageSenderEntity.setEmailToUser(email);
-		messageSender.sendAsyncEmailTemplateMessage(MessageCodeEnums.XIANYU_CONFIG_DETAIL_NOTIFY.getMessageCode(),messageSenderEntity,context);
+		String htmlContent = templateEngine.process("clientHtml", context);
+		Map<String,Object> variables = new LinkedHashMap<>();
+		variables.put("title","xianyu客户端代理配置详情");
+		variables.put("content",htmlContent);
+		try {
+			NotifyCommand command = new NotifyCommand();
+			command.setEventCode(MessageCodeEnums.COMMON_HTML_EMAIL_NOTIFY.getMessageCode());
+			command.setVariables(variables);
+			command.setContentFormat(MsgContentFormatEnum.HTML.getCode());
+			command.setContacts(List.of(email));
+			command.setSource(MsgSourceEnum.SYSTEM.getCode());
+			messageFacade.notify(command);
+		} catch (Exception e) {
+			log.warn("发送xianyu客户端代理配置详情邮件失败, email={}", email, e);
+		}
 	}
 
 	@Override

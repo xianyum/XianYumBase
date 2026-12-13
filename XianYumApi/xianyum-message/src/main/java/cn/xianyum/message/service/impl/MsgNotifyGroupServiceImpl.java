@@ -1,6 +1,7 @@
 package cn.xianyum.message.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.enums.SystemConstantKeyEnum;
@@ -43,7 +44,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -79,7 +83,43 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
                 .eq(request.getStatus() != null, MsgNotifyGroupEntity::getStatus, request.getStatus())
                 .orderByDesc(MsgNotifyGroupEntity::getId);
         IPage<MsgNotifyGroupEntity> pageResult = msgNotifyGroupMapper.selectPage(page, queryWrapper);
-        return PageResponse.of(pageResult, MsgNotifyGroupResponse.class);
+        PageResponse<MsgNotifyGroupResponse> response = PageResponse.of(pageResult, MsgNotifyGroupResponse.class);
+        fillListStats(response.getDataList());
+        return response;
+    }
+
+    /**
+     * 为分页列表批量填充成员数、渠道列表与事件引用数，避免前端逐组调用明细接口
+     *
+     * @param responses 当前页通知组列表
+     */
+    private void fillListStats(List<MsgNotifyGroupResponse> responses) {
+        if (CollUtil.isEmpty(responses)) {
+            return;
+        }
+        List<String> groupIds = responses.stream()
+                .map(MsgNotifyGroupResponse::getId)
+                .collect(Collectors.toList());
+        List<MsgGroupMemberEntity> members = msgGroupMemberMapper.selectList(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
+                .select(MsgGroupMemberEntity::getGroupId)
+                .in(MsgGroupMemberEntity::getGroupId, groupIds));
+        Map<String, Long> memberCountMap = members.stream()
+                .collect(Collectors.groupingBy(MsgGroupMemberEntity::getGroupId, Collectors.counting()));
+        List<MsgGroupChannelEntity> channels = msgGroupChannelMapper.selectList(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                .in(MsgGroupChannelEntity::getGroupId, groupIds));
+        Map<String, List<MsgGroupChannelResponse>> channelMap = channels.stream()
+                .collect(Collectors.groupingBy(MsgGroupChannelEntity::getGroupId,
+                        Collectors.mapping(item -> BeanUtil.toBean(item, MsgGroupChannelResponse.class), Collectors.toList())));
+        List<MsgEventGroupEntity> bindings = msgEventGroupMapper.selectList(Wrappers.<MsgEventGroupEntity>lambdaQuery()
+                .select(MsgEventGroupEntity::getGroupId)
+                .in(MsgEventGroupEntity::getGroupId, groupIds));
+        Map<String, Long> eventCountMap = bindings.stream()
+                .collect(Collectors.groupingBy(MsgEventGroupEntity::getGroupId, Collectors.counting()));
+        responses.forEach(item -> {
+            item.setMemberCount(memberCountMap.getOrDefault(item.getId(), 0L).intValue());
+            item.setChannels(channelMap.getOrDefault(item.getId(), Collections.emptyList()));
+            item.setEventCount(eventCountMap.getOrDefault(item.getId(), 0L).intValue());
+        });
     }
 
     @Override

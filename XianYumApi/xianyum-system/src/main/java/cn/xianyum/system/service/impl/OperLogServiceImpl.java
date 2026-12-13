@@ -9,10 +9,10 @@ import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.RedisUtils;
 import cn.xianyum.common.utils.UserContextHolder;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.system.dao.OperLogMapper;
 import cn.xianyum.system.entity.po.OperLogEntity;
 import cn.xianyum.system.entity.request.OperLogRequest;
@@ -22,7 +22,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +32,7 @@ import java.util.*;
 /**
  * 操作日志 Service 实现
  */
+@Slf4j
 @Service
 public class OperLogServiceImpl implements OperLogService {
 
@@ -45,7 +46,7 @@ public class OperLogServiceImpl implements OperLogService {
     private RedisUtils redisUtils;
 
     @Resource
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
     @Override
     public void saveOperLog(OperLogEntity operLogEntity) {
@@ -146,16 +147,21 @@ public class OperLogServiceImpl implements OperLogService {
             hoopCountStr = "+"+hoopCount;
         }
 
-        Map<String,Object> content = new LinkedHashMap<>();
-        content.put("今日实时量：",nowCount);
-        content.put("昨日访问量：",oneCount);
-        content.put("昨日环比量：",hoopCountStr);
-        content.put("统计时间：",LocalDateTimeUtil.format(now, DateUtils.DATE_TIME_PATTERN));
+        Map<String,Object> variables = new LinkedHashMap<>();
+        variables.put("todayCount",nowCount);
+        variables.put("yesterdayCount",oneCount);
+        variables.put("ringRatio",hoopCountStr);
+        variables.put("statTime",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
 
-        MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-        messageSenderEntity.setTitle("Base-Api接口统计报表推送");
-        messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-        messageSender.sendAsyncMessage(MessageCodeEnums.SYSTEM_VISITS_NOTIFY.getMessageCode(),messageSenderEntity);
+        try {
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(MessageCodeEnums.SYSTEM_VISITS_NOTIFY.getMessageCode());
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
+        } catch (Exception e) {
+            log.warn("发送Base-Api接口统计报表通知失败", e);
+        }
     }
 
     private void appendTimeRange(LambdaQueryWrapper<OperLogEntity> wrapper, String startTime, String endTime) {

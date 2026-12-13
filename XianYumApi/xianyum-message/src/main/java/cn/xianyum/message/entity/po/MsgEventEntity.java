@@ -42,7 +42,7 @@ public class MsgEventEntity extends BaseEntity {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String defaultSummary;
 
-    /** 通用跳转模板，仅允许绝对地址，两端共用 */
+    /** 通用跳转模板，绝对地址或以 {变量} 提供完整地址，两端共用 */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String defaultJumpPath;
 

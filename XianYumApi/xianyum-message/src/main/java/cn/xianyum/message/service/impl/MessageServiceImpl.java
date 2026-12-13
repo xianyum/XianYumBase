@@ -5,12 +5,11 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.xianyum.common.utils.DateUtils;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.utils.SystemConstantUtils;
-import cn.xianyum.message.entity.po.MessageContent;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.entity.request.FnOsPushMessageRequest;
 import cn.xianyum.message.entity.request.GrafanaAlertWebhookRequest;
-import cn.xianyum.message.entity.request.MessageSenderRequest;
-import cn.xianyum.message.infra.sender.MessageSender;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.service.MessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +18,9 @@ import cn.hutool.core.collection.CollUtil;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -33,44 +33,29 @@ import java.util.Objects;
 public class MessageServiceImpl implements MessageService {
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
-    private static final String MESSAGE_CONTENT_PREFIX = "";
     /**
      * 发送简单消息
      *
-     * @param messageCode
-     * @param title
-     * @param content
+     * <p>渲染变量固定只包含 title 与 content，事件模板直接引用 {title}/{content} 即可。</p>
+     *
+     * @param messageCode 事件编码
+     * @param title       消息标题
+     * @param content     消息正文
      */
     @Override
     public void sendSimpleMessage(String messageCode, String title, String content) {
-        MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-        messageSenderEntity.setTitle(title);
-        List<MessageContent> messageContents = new ArrayList<>();
-        MessageContent messageContent = new MessageContent();
-        messageContent.setLabel(MESSAGE_CONTENT_PREFIX);
-        messageContent.setValue(content);
-        messageContents.add(messageContent);
-        messageSenderEntity.setMessageContents(messageContents);
-        messageSender.sendAsyncMessage(messageCode,messageSenderEntity);
+        Map<String,Object> variables = new LinkedHashMap<>();
+        variables.put("title",title);
+        variables.put("content",content);
+        NotifyCommand command = new NotifyCommand();
+        command.setEventCode(messageCode);
+        command.setVariables(variables);
+        command.setSource(MsgSourceEnum.SYSTEM.getCode());
+        messageFacade.notify(command);
     }
 
-    /**
-     * 发送标准消息
-     * @param messageSenderRequest
-     */
-    @Override
-    public void sendStandardMessage(MessageSenderRequest messageSenderRequest) {
-        MessageSenderEntity messageSenderEntity = BeanUtil.toBean(messageSenderRequest, MessageSenderEntity.class);
-        List<MessageContent> messageContents = new ArrayList<>();
-        MessageContent messageContent = new MessageContent();
-        messageContent.setLabel(MESSAGE_CONTENT_PREFIX);
-        messageContent.setValue(messageSenderRequest.getContent());
-        messageContents.add(messageContent);
-        messageSenderEntity.setMessageContents(messageContents);
-        messageSender.sendAsyncMessage(messageSenderRequest.getMessageCode(),messageSenderEntity);
-    }
 
     /**
      * 接收飞牛推送的消息
@@ -79,21 +64,26 @@ public class MessageServiceImpl implements MessageService {
      */
     @Override
     public void receiveFnOsPushMessage(FnOsPushMessageRequest request) {
-        MessageSenderEntity messageSenderEntity =new MessageSenderEntity();
-        List<MessageContent> messageContents = new ArrayList<>();
         if(StrUtil.isBlank(request.getContent())){
             return;
         }
-        List<String> contentList = Arrays.asList(request.getContent().split("\n\n"));
-        for (String content : contentList) {
-            MessageContent messageContent = new MessageContent();
-            messageContent.setLabel(MESSAGE_CONTENT_PREFIX);
-            messageContent.setValue(content);
-            messageContents.add(messageContent);
+        String eventCode = SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.FN_OS_MESSAGE_CODE);
+        if(StrUtil.isBlank(eventCode)){
+            log.warn("飞牛消息推送编码未配置, 忽略本次推送");
+            return;
         }
-        messageSenderEntity.setTitle(request.getTitle());
-        messageSenderEntity.setMessageContents(messageContents);
-        messageSender.sendAsyncMessage(SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.FN_OS_MESSAGE_CODE),messageSenderEntity);
+        try {
+            Map<String,Object> variables = new LinkedHashMap<>();
+            variables.put("title",StrUtil.blankToDefault(request.getTitle(), "飞牛NAS消息通知"));
+            variables.put("content",request.getContent());
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(eventCode);
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
+        } catch (Exception e) {
+            log.warn("发送飞牛NAS消息通知失败", e);
+        }
     }
 
     /**
@@ -115,28 +105,34 @@ public class MessageServiceImpl implements MessageService {
         }
         String summary = request.getCommonAnnotations().getSummary();
         String title = String.format("%s%s-%s", statusEmoji,summary,statusText);
-        String content = request.getCommonAnnotations().getDescription();
-        List<MessageContent> messageContents = new ArrayList<>();
-        MessageContent messageContent = new MessageContent();
-        messageContent.setLabel(MESSAGE_CONTENT_PREFIX);
-        messageContent.setValue(content);
-        messageContents.add(messageContent);
+        String content = StrUtil.blankToDefault(request.getCommonAnnotations().getDescription(), "无告警详情");
 
         // 判断恢复时间
         List<GrafanaAlertWebhookRequest.GrafanaAlerts> alerts = request.getAlerts();
         if(!CollUtil.isEmpty(alerts) && Objects.nonNull(alerts.get(0).getEndsAt()) && Objects.nonNull(alerts.get(0).getStartsAt())){
             long diffSecond = Duration.between(alerts.get(0).getStartsAt(), alerts.get(0).getEndsAt()).getSeconds();
             if("resolved".equals(status)){
-                MessageContent diffSecondContent = new MessageContent();
-                diffSecondContent.setLabel("持续时间：");
-                diffSecondContent.setValue(DateUtils.getDatePoor(diffSecond));
-                messageContents.add(diffSecondContent);
+                content = content + "\n持续时间：" + DateUtils.getDatePoor(diffSecond);
             }
         }
-        MessageSenderEntity messageSenderEntity =new MessageSenderEntity();
-        messageSenderEntity.setTitle(title);
-        messageSenderEntity.setMessageContents(messageContents);
-        messageSender.sendAsyncMessage(SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.GRAFANA_MESSAGE_CODE),messageSenderEntity);
+
+        String eventCode = SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.GRAFANA_MESSAGE_CODE);
+        if(StrUtil.isBlank(eventCode)){
+            log.warn("grafana消息推送编码未配置, 忽略本次推送");
+            return;
+        }
+        try {
+            Map<String,Object> variables = new LinkedHashMap<>();
+            variables.put("title",title);
+            variables.put("content",content);
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(eventCode);
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
+        } catch (Exception e) {
+            log.warn("发送Grafana告警通知失败", e);
+        }
     }
 
 }

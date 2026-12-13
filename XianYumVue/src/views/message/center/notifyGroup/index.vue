@@ -30,14 +30,14 @@
 
       <div class="mc-table-wrap">
         <el-table v-loading="loading" :data="list" size="small" row-key="id">
-          <el-table-column label="组编码" prop="groupCode" width="180" align="center" show-overflow-tooltip>
+          <el-table-column label="组编码" prop="groupCode" width="220" align="center" show-overflow-tooltip>
             <template #default="{ row }">
               <span class="mc-mono">{{ row.groupCode }}</span>
             </template>
           </el-table-column>
           <el-table-column label="名称" prop="groupName" min-width="140" align="center" show-overflow-tooltip />
-          <el-table-column label="成员" width="70" align="center">
-            <template #default="{ row }">{{ (row.members || []).length }} 个</template>
+          <el-table-column label="成员" width="50" align="center">
+            <template #default="{ row }">{{ row.memberCount || 0 }} 个</template>
           </el-table-column>
           <el-table-column label="渠道" min-width="170" align="center">
             <template #default="{ row }">
@@ -69,7 +69,7 @@
           </el-table-column>
           <el-table-column label="被事件引用" width="100" align="center">
             <template #default="{ row }">
-              <el-tag v-if="(row.bindings || []).length" size="small" type="info">{{ (row.bindings || []).length }} 个</el-tag>
+              <el-tag v-if="row.eventCount" size="small" type="info">{{ row.eventCount }} 个</el-tag>
               <span v-else class="mc-muted">0</span>
             </template>
           </el-table-column>
@@ -521,9 +521,7 @@ import {
   deleteGroupEvents,
   deleteGroupMembers,
   deleteNotifyGroup,
-  getGroupChannels,
   getGroupEvents,
-  getGroupMembers,
   getNotifyGroupPage,
   saveGroupChannel,
   saveGroupEvent,
@@ -773,25 +771,9 @@ async function getList() {
   loading.value = true
   try {
     const res = await getNotifyGroupPage(buildQueryParams())
-    const rows = (res.data || []).map(item => ({ ...item, members: [], channels: [], bindings: [] }))
-    list.value = rows
+    // 分页接口已批量返回成员数、渠道与事件引用数，无需逐组查询明细
+    list.value = (res.data || []).map(item => ({ ...item, channels: item.channels || [] }))
     total.value = Number(res.total || 0)
-    await Promise.all(rows.map(async row => {
-      try {
-        const [memberRes, channelRes, eventRes] = await Promise.all([
-          getGroupMembers(row.id),
-          getGroupChannels(row.id),
-          getGroupEvents(row.id)
-        ])
-        row.members = memberRes.data || []
-        row.channels = channelRes.data || []
-        row.bindings = eventRes.data || []
-      } catch {
-        row.members = []
-        row.channels = []
-        row.bindings = []
-      }
-    }))
   } finally {
     loading.value = false
   }
@@ -926,9 +908,9 @@ function syncRow() {
   if (!activeGroup.value) return
   const row = list.value.find(item => item.id === activeGroup.value.id)
   if (!row) return
-  row.members = members.value
+  row.memberCount = members.value.length
   row.channels = channels.value
-  row.bindings = bindings.value
+  row.eventCount = bindings.value.length
 }
 
 /** 是否为 Webhook 渠道：直接使用目标地址发送，无需发送账号 */

@@ -178,7 +178,14 @@
           <template v-if="snapshot">
             <div class="mc-content-preview">
               <h4>{{ snapshot.title }}</h4>
-              <p>{{ snapshot.content }}</p>
+              <iframe
+                v-if="isHtmlMessage(snapshot.contentFormat, snapshot.content)"
+                class="mc-content-iframe"
+                :srcdoc="snapshot.content"
+                sandbox="allow-same-origin"
+                @load="resizeSnapshotFrame"
+              />
+              <p v-else>{{ snapshot.content }}</p>
             </div>
             <div v-if="snapshot.summary" class="mc-form-tip" style="margin-top: 6px">
               摘要：{{ snapshot.summary }}
@@ -209,7 +216,7 @@ import { Refresh, RefreshLeft, RefreshRight, View } from '@element-plus/icons-vu
 import { getAdminMessageById, getDeliveryPage, retryDelivery } from '@/api/message/center'
 import { checkPermi } from '@/utils/permission'
 import useDict from '@/utils/dict/useDict'
-import { formatDateTime, loadAllAccounts, loadAllEvents } from '@/utils/messageCenter'
+import { formatDateTime, isHtmlMessage, loadAllAccounts, loadAllEvents } from '@/utils/messageCenter'
 
 defineOptions({ name: 'MessageCenterDelivery' })
 
@@ -394,6 +401,22 @@ async function loadSnapshot(messageId) {
     }
   } finally {
     snapshotLoading.value = false
+  }
+}
+
+/**
+ * 调整 HTML 快照 iframe 高度，避免内容被固定高度截断
+ * @param {Event} event iframe load 事件
+ */
+function resizeSnapshotFrame(event) {
+  const frame = event.target
+  try {
+    const height = frame.contentDocument?.documentElement?.scrollHeight || 0
+    if (height > 0) {
+      frame.style.height = `${Math.min(Math.max(height, 120), 640)}px`
+    }
+  } catch {
+    // 沙箱限制读取时保持默认高度
   }
 }
 

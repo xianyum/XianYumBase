@@ -1,7 +1,6 @@
 import {
   getChannelAccountPage,
   getEventPage,
-  getGroupEvents,
   getGroupMembers,
   getGroupChannels,
   getNotifyGroupPage
@@ -99,6 +98,12 @@ export function isRelativeRoute(value) {
   return String(value || '').startsWith('/')
 }
 
+/** 通用跳转模板校验：绝对地址，或以 {变量} 开头由变量提供完整地址 */
+export function isValidGeneralJump(value) {
+  const text = String(value || '')
+  return isAbsoluteUrl(text) || /^\{\w+\}/.test(text)
+}
+
 /** 仅做 {var} 变量替换，与服务端渲染规则保持一致（不执行表达式） */
 export function renderTemplate(template, variables) {
   return String(template || '').replace(/\{(\w+)\}/g, (match, key) => {
@@ -119,6 +124,21 @@ export function prettyJson(value) {
 export function formatDateTime(value) {
   if (!value) return '-'
   return String(value).replace('T', ' ').slice(0, 19)
+}
+
+/**
+ * 判断消息快照正文是否按 HTML 渲染
+ * 优先使用 contentFormat；历史数据未记录格式时，按正文是否为完整 HTML 文档兜底
+ * @param {string} contentFormat 正文格式快照
+ * @param {string} content 正文内容
+ * @returns {boolean} true 表示按 HTML 预览
+ */
+export function isHtmlMessage(contentFormat, content = '') {
+  if (String(contentFormat || '').toUpperCase() === 'HTML') return true
+  const text = String(content || '').trim()
+  if (!text.startsWith('<')) return false
+  return /^<(!doctype|html|body|div|p|h[1-6]|table|ul|ol|section|article)\b/i.test(text)
+    && /<\/[a-z][^>]*>\s*$/i.test(text)
 }
 
 /** 解析逗号/换行分隔的用户ID，始终按字符串处理 */
@@ -147,33 +167,6 @@ export async function loadAllGroups() {
 export async function loadAllAccounts() {
   const res = await getChannelAccountPage({ pageNum: 1, pageSize: 1000 })
   return res.data || []
-}
-
-/**
- * 加载事件 → 通知组绑定关系
- * 后端未提供按事件反查接口，这里按组遍历（组数量有限）。
- */
-export async function loadEventGroupBindings(groups) {
-  const groupList = groups || (await loadAllGroups())
-  const map = {}
-  await Promise.all(groupList.map(async group => {
-    try {
-      const res = await getGroupEvents(group.id)
-      ;(res.data || []).forEach(binding => {
-        if (!map[binding.eventCode]) {
-          map[binding.eventCode] = []
-        }
-        map[binding.eventCode].push({
-          id: binding.groupId,
-          name: group.groupName,
-          code: group.groupCode
-        })
-      })
-    } catch {
-      // 无权限或单组查询失败时不影响其它数据展示
-    }
-  }))
-  return map
 }
 
 /** 查询通知组成员与渠道 */

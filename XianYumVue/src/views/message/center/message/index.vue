@@ -158,7 +158,14 @@
           <div class="mc-drawer-section">消息内容（发送时快照）</div>
           <div class="mc-content-preview">
             <h4>{{ detail.title }}</h4>
-            <p>{{ detail.content }}</p>
+            <iframe
+              v-if="isHtmlMessage(detail.contentFormat, detail.content)"
+              class="mc-content-iframe"
+              :srcdoc="detail.content"
+              sandbox="allow-same-origin"
+              @load="resizeSnapshotFrame"
+            />
+            <p v-else>{{ detail.content }}</p>
           </div>
           <div v-if="detail.summary" class="mc-form-tip" style="margin-top: 6px">
             摘要：{{ detail.summary }}
@@ -229,7 +236,7 @@ import {
   recallAdminMessage
 } from '@/api/message/center'
 import useDict from '@/utils/dict/useDict'
-import { formatDateTime, loadAllEvents, prettyJson, toDictOptions } from '@/utils/messageCenter'
+import { formatDateTime, isHtmlMessage, loadAllEvents, prettyJson, toDictOptions } from '@/utils/messageCenter'
 
 defineOptions({ name: 'MessageCenterMessage' })
 
@@ -351,6 +358,22 @@ async function openDetail(row) {
     receiverSummary.value = receiverResult.status === 'fulfilled' ? receiverResult.value.data : null
   } finally {
     detailLoading.value = false
+  }
+}
+
+/**
+ * 调整 HTML 快照 iframe 高度，避免内容被固定高度截断
+ * @param {Event} event iframe load 事件
+ */
+function resizeSnapshotFrame(event) {
+  const frame = event.target
+  try {
+    const height = frame.contentDocument?.documentElement?.scrollHeight || 0
+    if (height > 0) {
+      frame.style.height = `${Math.min(Math.max(height, 120), 640)}px`
+    }
+  } catch {
+    // 沙箱限制读取时保持默认高度
   }
 }
 

@@ -1,5 +1,7 @@
 package cn.xianyum.message.entity.po;
 
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.message.constant.MsgConstants;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
 import lombok.Setter;
@@ -36,6 +38,48 @@ public class WxTextCardMessage {
     public WxTextCardMessage(String agentId) {
         this.setMsgtype("textcard");
         this.setAgentid(agentId);
+    }
+
+    /**
+     * 组装完整的企业微信应用文本卡片消息
+     *
+     * <p>收件人为空时兜底 @all，标题为空时兜底默认标题，正文按行包装成 div 保证文本卡片内分行，
+     * 跳转按钮文字固定为「详情」，组装方式与旧 WechatSupporter#generateMessage 保持一致。</p>
+     *
+     * @param agentId  企业应用 AgentId
+     * @param touser   收件人（userid/部门/标签/@all），为空时兜底 @all
+     * @param title    消息标题，为空时使用默认标题
+     * @param content  已归一化换行的正文，可为空
+     * @param jumpUrl  消息跳转地址，可为空
+     */
+    public WxTextCardMessage(Integer agentId, String touser, String title, String content, String jumpUrl) {
+        this(String.valueOf(agentId));
+        this.setTouser(StrUtil.blankToDefault(touser, MsgConstants.WECHAT_DEFAULT_TO_USER));
+        TextCard card = new TextCard();
+        card.setTitle(StrUtil.blankToDefault(title, MsgConstants.WECHAT_DEFAULT_TITLE));
+        card.setDescription(toDivHtml(content));
+        card.setUrl(jumpUrl);
+        card.setBtntxt(MsgConstants.WECHAT_TEXT_CARD_BUTTON);
+        this.setTextcard(card);
+    }
+
+    /**
+     * 把纯文本正文按行包装成 div 块，文本卡片描述靠 div 分行，避免 br 标签被原样展示
+     *
+     * @param content 已归一化换行的正文
+     * @return div 包装后的描述，正文为空时返回占行空 div
+     */
+    private static String toDivHtml(String content) {
+        if (StrUtil.isBlank(content)) {
+            return MsgConstants.WECHAT_DIV_OPEN + MsgConstants.WECHAT_NBSP + MsgConstants.WECHAT_DIV_CLOSE;
+        }
+        StringBuilder description = new StringBuilder();
+        for (String line : content.split(MsgConstants.LINE_BREAK, -1)) {
+            description.append(MsgConstants.WECHAT_DIV_OPEN)
+                    .append(StrUtil.isEmpty(line) ? MsgConstants.WECHAT_NBSP : line)
+                    .append(MsgConstants.WECHAT_DIV_CLOSE);
+        }
+        return description.toString();
     }
 
     @Getter

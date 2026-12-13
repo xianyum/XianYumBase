@@ -26,15 +26,22 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { CountTo } from 'vue3-count-to'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { getMqttFishTotalCount } from '@/api/mqtt/mqttFish'
-import { getMessageLogCount } from '@/api/message/monitor'
 import { getJobLogCount } from '@/api/job/jobLog'
 import { getOperLogCount } from '@/api/monitor/operlog'
 
 defineOptions({ name: 'PanelGroup' })
+
+const props = defineProps({
+  // 消息发送量由首页统计接口下发，避免重复请求
+  messageCount: {
+    type: Number,
+    default: 0
+  }
+})
 
 const emit = defineEmits(['handleSetLineChartData'])
 
@@ -44,6 +51,10 @@ const stats = ref({
   jobLogCount: 0,
   iotReportCount: 0
 })
+
+watch(() => props.messageCount, value => {
+  stats.value.messageLogCount = Number(value) || 0
+}, { immediate: true })
 
 const panels = ref([
   {
@@ -90,9 +101,6 @@ function refresh() {
     }),
     getOperLogCount().then(res => {
       stats.value.operLogCount = Number(res.data) || 0
-    }),
-    getMessageLogCount().then(res => {
-      stats.value.messageLogCount = Number(res.data) || 0
     }),
     getJobLogCount().then(res => {
       stats.value.jobLogCount = Number(res.data) || 0

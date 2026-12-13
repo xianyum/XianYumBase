@@ -177,7 +177,7 @@
 
         <el-form-item prop="defaultJumpPath">
           <template #label>
-            <span>通用跳转模板<help-tip content="仅支持 http(s):// 绝对地址；相对路由请填写下方 App/PC 字段" /></span>
+            <span>通用跳转模板<help-tip content="支持 http(s):// 绝对地址，或以 {变量} 提供完整地址；相对路由请填写下方 App/PC 字段" /></span>
           </template>
           <el-input v-model="eventForm.defaultJumpPath" placeholder="https://x.xianyum.cn/#/pages/order/detail?orderId={orderNo}" />
         </el-form-item>
@@ -258,6 +258,8 @@ import {
 import useDict from '@/utils/dict/useDict'
 import {
   isAbsoluteUrl,
+  isRelativeRoute,
+  isValidGeneralJump,
   parseVariableSchema,
   toDictOptions,
   toUpperCode
@@ -327,8 +329,8 @@ function validateGeneralJump(rule, value, callback) {
     callback()
     return
   }
-  if (!isAbsoluteUrl(value)) {
-    callback(new Error('通用跳转仅允许以 http:// 或 https:// 开头；相对路由请填写 uniapp / PC 端跳转'))
+  if (!isValidGeneralJump(value)) {
+    callback(new Error('通用跳转仅允许以 http:// 或 https:// 开头，或以 {变量} 提供完整地址；相对路由请填写 uniapp / PC 端跳转'))
     return
   }
   callback()
@@ -339,7 +341,7 @@ function validateEndJump(rule, value, callback) {
     callback()
     return
   }
-  if (!String(value).startsWith('/') && !isAbsoluteUrl(value)) {
+  if (!isRelativeRoute(value) && !isAbsoluteUrl(value)) {
     callback(new Error('请填写以 / 开头的相对路由，或 http(s):// 绝对地址'))
     return
   }

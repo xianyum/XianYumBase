@@ -59,6 +59,56 @@ public class MsgDeliveryTargetBuilder {
     }
 
     /**
+     * 构建显式联系方式的外发目标：目前仅支持邮箱，发送账号取事件关联通知组的邮件渠道账号
+     *
+     * @param eventCode 事件编码
+     * @param contacts  显式联系方式
+     * @return 去重后的渠道目标列表，非邮箱格式的联系方式直接忽略
+     */
+    public List<MsgDeliveryTarget> buildContacts(String eventCode, List<String> contacts) {
+        if (CollUtil.isEmpty(contacts)) {
+            return Collections.emptyList();
+        }
+        MsgGroupChannelEntity emailChannel = queryPrimaryEmailChannel(eventCode);
+        List<MsgDeliveryTarget> targets = new ArrayList<>(contacts.size());
+        for (String contact : contacts) {
+            if (StrUtil.isBlank(contact) || !contact.contains("@")) {
+                continue;
+            }
+            MsgDeliveryTarget target = new MsgDeliveryTarget();
+            target.setChannelType(MsgChannelTypeEnum.EMAIL);
+            target.setTargetType(MsgTargetTypeEnum.CONTACT);
+            target.setTargetValue(contact.trim());
+            if (emailChannel != null) {
+                target.setAccountId(emailChannel.getAccountId());
+                target.setGroupId(emailChannel.getGroupId());
+            }
+            targets.add(target);
+        }
+        return distinctTargets(targets);
+    }
+
+    /**
+     * 查询事件关联通知组中的邮件渠道账号，按优先级取第一个
+     *
+     * @param eventCode 事件编码
+     * @return 邮件组渠道，未配置时返回 null
+     */
+    private MsgGroupChannelEntity queryPrimaryEmailChannel(String eventCode) {
+        List<String> groupIds = queryEnabledGroupIds(eventCode);
+        if (CollUtil.isEmpty(groupIds)) {
+            return null;
+        }
+        List<MsgGroupChannelEntity> channels = msgGroupChannelMapper.selectList(
+                Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                        .in(MsgGroupChannelEntity::getGroupId, groupIds)
+                        .eq(MsgGroupChannelEntity::getChannelType, MsgChannelTypeEnum.EMAIL.getCode())
+                        .eq(MsgGroupChannelEntity::getStatus, MsgStatusEnum.ENABLED.getCode())
+                        .orderByAsc(MsgGroupChannelEntity::getPriority));
+        return CollUtil.isEmpty(channels) ? null : channels.get(0);
+    }
+
+    /**
      * 构建组渠道中的 Webhook 机器人目标，地址取自渠道账号配置
      *
      * @param groupIds 通知组ID列表

@@ -1,9 +1,10 @@
 package cn.xianyum.system.service.impl;
 
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.system.service.AliNetService;
 import com.alibaba.fastjson2.JSONObject;
 import com.alipay.api.AlipayApiException;
@@ -31,7 +32,7 @@ import java.util.Map;
 public class AliNetServiceImpl implements AliNetService {
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
     @Value("${ali.login.app_private_key}")
     private String APP_PRIVATE_KEY;
@@ -95,14 +96,21 @@ public class AliNetServiceImpl implements AliNetService {
         // 流水线url
         String pipelineUrl = taskObj.getString("pipelineUrl");
 
-        Map<String,Object> content = new LinkedHashMap<>();
-        content.put("流水线名称：",pipelineName);
-        content.put("任务名称：",taskName);
-        content.put("运行状态：",statusName);
-        content.put("流水线详情：",pipelineUrl);
-        MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-        messageSenderEntity.setFormUrl(pipelineUrl);
-        messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-        messageSender.sendAsyncMessage(MessageCodeEnums.ALI_YUN_XIAO_NOTIFY.getMessageCode(),messageSenderEntity);
+        Map<String,Object> variables = new LinkedHashMap<>();
+        variables.put("pipelineName",pipelineName);
+        variables.put("taskName",taskName);
+        variables.put("statusName",statusName);
+        variables.put("pipelineUrl",StrUtil.blankToDefault(pipelineUrl, StrUtil.EMPTY));
+
+        try {
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(MessageCodeEnums.ALI_YUN_XIAO_NOTIFY.getMessageCode());
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
+        } catch (Exception e) {
+            // 通知失败不影响云效回调结果
+            log.warn("发送云效流水线通知失败", e);
+        }
     }
 }

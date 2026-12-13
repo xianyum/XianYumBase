@@ -8,10 +8,10 @@ import cn.xianyum.common.enums.ReturnT;
 import cn.xianyum.common.handler.IJobHandler;
 import cn.xianyum.common.utils.FileUtils;
 import cn.xianyum.common.utils.SchedulerTool;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -29,7 +29,7 @@ public class MysqlBackupTask implements IJobHandler {
     private static final long MB_UNIT = 1024L * 1024L;
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
     @Override
     public ReturnT execute(Map<String, String> jobMapParams, SchedulerTool tool) throws Exception {
@@ -86,14 +86,19 @@ public class MysqlBackupTask implements IJobHandler {
      */
     private void sendMessage(String fileName, String status, long costMs, double fileSizeMb) {
         try {
-            Map<String, Object> content = new LinkedHashMap<>();
-            content.put("文件名：", fileName);
-            content.put("文件大小：", String.format("%.2f MB", fileSizeMb));
-            content.put("上传状态：", status);
-            content.put("耗时：", costMs + " ms");
-            MessageSenderEntity entity = new MessageSenderEntity();
-            entity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-            messageSender.sendAsyncMessage(MessageCodeEnums.MYSQL_BACKUP_TASK_NOTIFY.getMessageCode(), entity);
+            Map<String, Object> variables = new LinkedHashMap<>();
+            variables.put("fileName", fileName);
+            // 事件模板已带 MB 单位，此处只传数值
+            variables.put("fileSize", String.format("%.2f", fileSizeMb));
+            variables.put("uploadStatus", status);
+            // 事件模板已带 ms 单位，此处只传数值
+            variables.put("cost", String.valueOf(costMs));
+
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(MessageCodeEnums.MYSQL_BACKUP_TASK_NOTIFY.getMessageCode());
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
         } catch (Exception e) {
             log.error("发送MySQL备份消息失败, fileName={}", fileName, e);
         }

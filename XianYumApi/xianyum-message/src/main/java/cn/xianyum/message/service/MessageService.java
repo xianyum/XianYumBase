@@ -2,7 +2,6 @@ package cn.xianyum.message.service;
 
 import cn.xianyum.message.entity.request.FnOsPushMessageRequest;
 import cn.xianyum.message.entity.request.GrafanaAlertWebhookRequest;
-import cn.xianyum.message.entity.request.MessageSenderRequest;
 
 /**
  *
@@ -17,12 +16,6 @@ public interface MessageService {
      * @param content
      */
     void sendSimpleMessage(String messageCode, String title, String content);
-
-    /**
-     * 发送标准消息
-     * @param messageSenderRequest
-     */
-    void sendStandardMessage(MessageSenderRequest messageSenderRequest);
 
     /**
      * 接收飞牛推送的消息

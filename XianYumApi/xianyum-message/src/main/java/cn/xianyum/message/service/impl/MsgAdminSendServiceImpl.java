@@ -2,7 +2,6 @@ package cn.xianyum.message.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.exception.SoException;
-import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.entity.command.BroadcastCommand;
 import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.entity.po.MsgEventEntity;
@@ -30,7 +29,7 @@ public class MsgAdminSendServiceImpl implements MsgAdminSendService {
     private MsgConfigCache msgConfigCache;
 
     /**
-     * 人工发送消息，自由编辑走人工事件，按事件模板发送直接透传变量
+     * 人工发送消息，按事件模板渲染变量
      *
      * @param request 人工发送请求
      * @return 消息ID
@@ -40,12 +39,9 @@ public class MsgAdminSendServiceImpl implements MsgAdminSendService {
         if (request == null) {
             throw new SoException("请求不能为空");
         }
-        String eventCode = StrUtil.blankToDefault(request.getEventCode(), MsgConstants.ADMIN_MANUAL_NOTIFY_EVENT);
+        String eventCode = request.getEventCode();
         Map<String, Object> variables = request.getVariables() == null
                 ? new HashMap<>() : new HashMap<>(request.getVariables());
-        if (MsgConstants.ADMIN_MANUAL_NOTIFY_EVENT.equals(eventCode)) {
-            fillManualVariables(request, variables);
-        }
         String bizType = resolveBizType(request.getBizType(), eventCode);
         if (Boolean.TRUE.equals(request.getBroadcast())) {
             return messageFacade.publishBroadcast(buildBroadcastCommand(request, eventCode, variables, bizType));
@@ -66,33 +62,6 @@ public class MsgAdminSendServiceImpl implements MsgAdminSendService {
         }
         MsgEventEntity event = msgConfigCache.getEvent(eventCode);
         return event == null ? null : event.getBizType();
-    }
-
-    /**
-     * 自由编辑模式下填充并校验标题、正文变量
-     *
-     * @param request   人工发送请求
-     * @param variables 渲染变量
-     */
-    private void fillManualVariables(MsgManualSendRequest request, Map<String, Object> variables) {
-        if (StrUtil.isNotBlank(request.getTitle())) {
-            variables.put("title", request.getTitle());
-        }
-        if (StrUtil.isNotBlank(request.getContent())) {
-            variables.put("content", request.getContent());
-        }
-        if (StrUtil.isBlank(request.getTitle())) {
-            throw new SoException("标题不能为空");
-        }
-        if (StrUtil.isBlank(request.getContent())) {
-            throw new SoException("正文不能为空");
-        }
-        if (request.getTitle().length() > MsgConstants.MAX_TITLE_LENGTH) {
-            throw new SoException("标题长度不能超过" + MsgConstants.MAX_TITLE_LENGTH);
-        }
-        if (request.getContent().length() > MsgConstants.MAX_CONTENT_LENGTH) {
-            throw new SoException("正文长度不能超过" + MsgConstants.MAX_CONTENT_LENGTH);
-        }
     }
 
     /**

@@ -4,15 +4,15 @@ import cn.dev33.satoken.apikey.error.SaApiKeyErrorCode;
 import cn.dev33.satoken.apikey.exception.ApiKeyException;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
-import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.constant.Constants;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.Results;
 import cn.xianyum.common.utils.DateUtils;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ public class SystemExceptionHandler {
     private Logger logger = LoggerFactory.getLogger(getClass());
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
 
     /**
@@ -136,30 +136,40 @@ public class SystemExceptionHandler {
 
 
     /**
-     * 发送异常信息
-     * @param e
+     * 发送异常信息（按 SYSTEM_EXCEPTION_NOTIFY 事件模板渲染变量）
+     * @param e 异常对象
      */
     public void sendFailedExceptionMessage(Exception e){
-        String exceptionType = e.getClass().getName();
-        String exceptionMessage = e.getMessage();
-        Map<String,Object> exceptionPositionMap = new LinkedHashMap<>();
-        exceptionPositionMap.put("异常原因：",exceptionMessage);
-        exceptionPositionMap.put("异常类：",exceptionType);
-        exceptionPositionMap.put("发生时间：", LocalDateTimeUtil.format(LocalDateTime.now(), DateUtils.DATE_TIME_PATTERN));
-        StackTraceElement[] stackTrace = e.getStackTrace();
-        for(int i = 0;i<stackTrace.length;i++){
-            if(i < 3){
-                StackTraceElement stackTraceElement = stackTrace[i];
-                String key = "异常位置"+(i+1)+"：";
-                String exceptionPosition = stackTraceElement.getClassName()+"."+stackTraceElement.getMethodName()
-                        +"("+stackTraceElement.getFileName()+":"+stackTraceElement.getLineNumber()+")";
-                exceptionPositionMap.put(key,exceptionPosition);
-            }else{
-                break;
-            }
+        try {
+            Map<String,Object> variables = new LinkedHashMap<>();
+            variables.put("exceptionReason", StrUtil.blankToDefault(e.getMessage(), "无异常信息"));
+            variables.put("exceptionClass", e.getClass().getName());
+            variables.put("occurTime", DateUtils.format(LocalDateTime.now()));
+            variables.put("occurLocation", buildExceptionLocation(e));
+
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(MessageCodeEnums.SERVER_EXCEPTION_NOTIFY.getMessageCode());
+            command.setVariables(variables);
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            this.messageFacade.notify(command);
+        } catch (Exception ex) {
+            // 通知发送失败不能影响原始异常响应
+            logger.warn("发送系统异常通知失败", ex);
         }
-        MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-        messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(exceptionPositionMap));
-        this.messageSender.sendAsyncMessage(MessageCodeEnums.SYSTEM_EXCEPTION_NOTIFY.getMessageCode(),messageSenderEntity);
+    }
+
+    /**
+     * 组装异常位置：栈顶帧的类名.方法名(文件名:行号)
+     * @param e 异常对象
+     * @return 异常位置描述
+     */
+    private String buildExceptionLocation(Exception e){
+        StackTraceElement[] stackTrace = e.getStackTrace();
+        if (stackTrace.length == 0) {
+            return "未知位置";
+        }
+        StackTraceElement top = stackTrace[0];
+        return top.getClassName() + "." + top.getMethodName()
+                + "(" + top.getFileName() + ":" + top.getLineNumber() + ")";
     }
 }

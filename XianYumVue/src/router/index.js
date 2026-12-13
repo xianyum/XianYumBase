@@ -50,11 +50,6 @@ export const constantRoutes = [
     hidden: true
   },
   {
-    path: '/messageDetail',
-    component: () => import('@/views/message/detail'),
-    hidden: true
-  },
-  {
     path: '/gold',
     component: () => import('@/views/monitor/analysis/goldPriceDetail'),
     hidden: true
@@ -133,19 +128,6 @@ export const dynamicRoutes = [
         component: () => import('@/views/system/dict/data'),
         name: 'Data',
         meta: { title: '字典数据', activeMenu: '/system/dict' }
-      }
-    ]
-  },
-  {
-    path: '',
-    component: Layout,
-    hidden: true,
-    children: [
-      {
-        path: '/message/send-config/addOrUpdate',
-        component: () => import('@/views/message/sendConfigAddOrUpdate'),
-        name: 'SendConfigAddOrUpdate',
-        meta: { title: '消息发送配置', activeMenu: '/message/send-config' }
       }
     ]
   }

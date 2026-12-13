@@ -4,6 +4,7 @@ import cn.xianyum.common.entity.base.BaseResponse;
 import lombok.Data;
 
 import java.time.LocalTime;
+import java.util.List;
 
 /**
  * 通知组(msg_notify_group)
@@ -37,4 +38,13 @@ public class MsgNotifyGroupResponse extends BaseResponse {
 
     /** 状态：0-启用 1-禁用 */
     private Integer status;
+
+    /** 成员数量（分页列表批量填充，避免前端逐组查询） */
+    private Integer memberCount;
+
+    /** 渠道配置列表（分页列表批量填充，仅用于列表展示） */
+    private List<MsgGroupChannelResponse> channels;
+
+    /** 被事件引用数量（分页列表批量填充） */
+    private Integer eventCount;
 }

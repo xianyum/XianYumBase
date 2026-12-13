@@ -19,6 +19,9 @@ public class NotifyCommand {
     /** 渲染变量 */
     private Map<String, Object> variables;
 
+    /** 正文格式：TEXT/HTML/MARKDOWN/JSON，为空默认 TEXT；HTML 时邮件渠道按富文本原样发送 */
+    private String contentFormat;
+
     /** 显式收件人用户ID */
     private List<String> userIds;
 

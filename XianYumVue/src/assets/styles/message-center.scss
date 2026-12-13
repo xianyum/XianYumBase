@@ -248,6 +248,15 @@
   word-break: break-word;
 }
 
+.mc-content-iframe {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  background: #fff;
+}
+
 .mc-drawer-section {
   margin: 18px 0 8px;
   padding-bottom: 6px;

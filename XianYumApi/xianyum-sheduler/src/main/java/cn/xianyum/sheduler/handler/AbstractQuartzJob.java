@@ -5,9 +5,9 @@ import cn.xianyum.common.utils.*;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.core.bean.BeanUtil;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.entity.command.NotifyCommand;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.sheduler.common.constant.ScheduleConstants;
 import cn.xianyum.sheduler.dao.JobLogMapper;
 import cn.xianyum.sheduler.entity.po.JobEntity;
@@ -57,20 +57,27 @@ public abstract class AbstractQuartzJob implements Job {
     }
 
     /**
-     * 发送异常日志
-     * @param jobEntity
-     * @param e
+     * 发送任务调度异常日志（按任务配置的事件编码填充任务变量）
+     * @param jobEntity 任务实体
+     * @param e 异常对象
      */
     private void executeSendMessage(JobEntity jobEntity, Exception e) {
         if(jobEntity != null && StrUtil.isNotEmpty(jobEntity.getMessageCode())){
-            MessageSender bean = SpringUtil.getBean(MessageSender.class);
-            Map<String,Object> content = new LinkedHashMap<>();
-            content.put("任务名称：",jobEntity.getJobName());
-            content.put("JobHandler：",jobEntity.getJobHandler());
-            content.put("异常原因：",e.getMessage());
-            MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-            messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-            bean.sendAsyncMessage(jobEntity.getMessageCode(),messageSenderEntity);
+            try {
+                MessageFacade messageFacade = SpringUtil.getBean(MessageFacade.class);
+                Map<String,Object> variables = new LinkedHashMap<>();
+                variables.put("jobName", jobEntity.getJobName());
+                variables.put("jobHandler", jobEntity.getJobHandler());
+                variables.put("errorMessage", StrUtil.blankToDefault(e.getMessage(), "无异常信息"));
+                NotifyCommand command = new NotifyCommand();
+                command.setEventCode(jobEntity.getMessageCode());
+                command.setVariables(variables);
+                command.setSource(MsgSourceEnum.SYSTEM.getCode());
+                messageFacade.notify(command);
+            } catch (Exception ex) {
+                // 通知失败不影响任务执行结果落库
+                log.warn("发送任务调度异常通知失败, jobId={}", jobEntity.getJobId(), ex);
+            }
         }
     }
 

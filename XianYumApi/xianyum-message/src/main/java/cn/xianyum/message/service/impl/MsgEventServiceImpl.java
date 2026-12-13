@@ -212,8 +212,9 @@ public class MsgEventServiceImpl implements MsgEventService {
         if (StrUtil.isBlank(request.getDefaultContent())) {
             throw new SoException("默认正文不能为空");
         }
-        if (StrUtil.isNotBlank(request.getDefaultJumpPath()) && !isAbsoluteUrl(request.getDefaultJumpPath())) {
-            throw new SoException("通用跳转只允许绝对地址，相对路由请填 uniapp/PC 端");
+        if (StrUtil.isNotBlank(request.getDefaultJumpPath()) && !isAbsoluteUrl(request.getDefaultJumpPath())
+                && !MsgConstants.JUMP_VARIABLE_PREFIX_PATTERN.matcher(request.getDefaultJumpPath()).find()) {
+            throw new SoException("通用跳转只允许绝对地址，或以 {变量} 提供完整地址；相对路由请填 uniapp/PC 端");
         }
         if (StrUtil.isNotBlank(request.getVariableSchema())) {
             JSONArray array;

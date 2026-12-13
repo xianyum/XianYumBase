@@ -11,7 +11,7 @@
       </div>
     </div>
 
-    <panel-group ref="panelGroup" @handleSetLineChartData="handleSetLineChartData" />
+    <panel-group ref="panelGroup" :message-count="messageStats.totalCount" @handleSetLineChartData="handleSetLineChartData" />
 
     <el-row :gutter="16" class="dashboard-row">
       <el-col :xs="24" :lg="16">
@@ -30,10 +30,10 @@
         <section class="dashboard-card">
           <header class="card-header">
             <div>
-              <h3>消息类型分布</h3>
-              <p>各消息渠道累计发送量占比</p>
+              <h3>消息事件分布</h3>
+              <p>各消息事件累计发送量占比</p>
             </div>
-            <el-button link type="primary" size="small" @click="go('/message/message-monitor')">查看全部</el-button>
+            <el-button link type="primary" size="small" @click="go('/message/event')">查看全部</el-button>
           </header>
           <pie-chart :data="messagePieData" height="200px" />
         </section>
@@ -77,7 +77,7 @@ import PanelGroup from '@/views/dashboard/PanelGroup'
 const LineChart = defineAsyncComponent(() => import('@/views/dashboard/LineChart'))
 const PieChart = defineAsyncComponent(() => import('@/views/dashboard/PieChart'))
 import { getLogVisitCountCharts } from '@/api/monitor/operlog'
-import { getMessageTypeList } from '@/api/message/messageTypeConfig'
+import { getMessageStatsOverview } from '@/api/message/center'
 import { useUserStore } from '@/store/modules/user'
 import { usePermissionStore } from '@/store/modules/permission'
 import { Refresh } from '@element-plus/icons-vue'
@@ -89,7 +89,7 @@ defineOptions({ name: 'DashboardAdmin' })
 // 指标卡片点击后跳转的页面
 const PANEL_ROUTES = {
   operLog: '/monitor/operlog',
-  messages: '/message/message-monitor',
+  messages: '/message/event',
   job: '/job/log'
 }
 
@@ -105,7 +105,10 @@ const lineChartData = ref({
   xData: [],
   yData: []
 })
-const messageTypeList = ref([])
+const messageStats = ref({
+  totalCount: 0,
+  eventStats: []
+})
 
 const nickname = computed(() => {
   const userStore = useUserStore()
@@ -128,11 +131,10 @@ const todayText = computed(() => {
 })
 
 const messagePieData = computed(() => {
-  return messageTypeList.value
-    .filter(item => item.echartsTag === 1)
+  return (messageStats.value.eventStats || [])
     .map(item => ({
-      name: item.description || '未命名类型',
-      value: Number(item.sendCount) || 0
+      name: item.eventName || item.eventCode || '未命名事件',
+      value: Number(item.count) || 0
     }))
     .filter(item => item.value > 0)
 })
@@ -174,17 +176,17 @@ function loadTrend() {
     .catch(() => {})
 }
 
-function loadMessageTypes() {
-  return getMessageTypeList()
+function loadMessageStats() {
+  return getMessageStatsOverview()
     .then(res => {
-      messageTypeList.value = Array.isArray(res.data) ? res.data : []
+      messageStats.value = res.data || { totalCount: 0, eventStats: [] }
     })
     .catch(() => {})
 }
 
 function refreshAll() {
   refreshing.value = true
-  const tasks = [loadTrend(), loadMessageTypes()]
+  const tasks = [loadTrend(), loadMessageStats()]
   if (panelGroupRef.value) {
     tasks.push(panelGroupRef.value.refresh())
   }
@@ -215,7 +217,7 @@ function handleSetLineChartData(type) {
   go(PANEL_ROUTES[type])
 }
 
-Promise.allSettled([loadTrend(), loadMessageTypes()]).then(() => {
+Promise.allSettled([loadTrend(), loadMessageStats()]).then(() => {
   updatedAt.value = currentTime()
 })
 </script>

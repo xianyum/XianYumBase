@@ -45,6 +45,9 @@ public class MsgMessageEntity extends BaseEntity {
     /** 渲染后的正文 */
     private String content;
 
+    /** 渲染正文格式快照：TEXT/HTML/MARKDOWN/JSON，投递时决定渠道如何处理正文 */
+    private String contentFormat;
+
     /** 渲染后的通用跳转地址（绝对地址） */
     private String jumpPath;
 

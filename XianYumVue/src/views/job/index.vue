@@ -187,12 +187,12 @@
           </el-col>
           <el-col :span="24">
             <el-form-item label="告警通知" prop="messageCode">
-              <el-select v-model="form.messageCode" placeholder="请选择消息类型通知" filterable clearable>
+              <el-select v-model="form.messageCode" placeholder="请选择告警事件" filterable clearable>
                 <el-option
-                  v-for="item in messageTypeList"
-                  :key="item.messageCode"
-                  :label="`${item.messageCode}---${item.description}`"
-                  :value="item.messageCode"
+                  v-for="item in alertEventList"
+                  :key="item.eventCode"
+                  :label="`${item.eventCode} · ${item.eventName}`"
+                  :value="item.eventCode"
                 >
                 </el-option>
               </el-select>
@@ -300,7 +300,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } from "@/api/job/job";
 import Crontab from '@/components/Crontab'
-import { getMessageTypeList as fetchMessageTypeList } from '@/api/message/messageTypeConfig'
+import { getEventPage } from '@/api/message/center'
 import modal from '@/plugins/modal'
 import { parseTime } from '@/utils/ruoyi'
 import { Plus, Edit, Delete, DArrowRight, CaretRight, View, Operation, QuestionFilled, Timer } from '@element-plus/icons-vue'
@@ -310,7 +310,10 @@ defineOptions({ name: "Job" })
 const router = useRouter()
 const formRef = useTemplateRef('form')
 
-const messageTypeList = ref([])
+/** 定时任务告警通知所属业务域 */
+const JOB_ALERT_BIZ_TYPE = 'job'
+/** 告警通知可选事件（按业务域筛选） */
+const alertEventList = ref([])
 // 遮罩层
 const loading = ref(true)
 // 选中数组
@@ -363,9 +366,10 @@ const queryFields = computed(() => [
   { prop: 'jobHandler', label: 'JobHandler', placeholder: '请输入JobHandler' }
 ])
 
-function getMessageTypeList(){
-  fetchMessageTypeList().then(response => {
-    messageTypeList.value = response.data
+/** 查询告警通知可选事件，按业务域 job 筛选 */
+function getAlertEventList(){
+  getEventPage({ pageNum: 1, pageSize: 1000, bizType: JOB_ALERT_BIZ_TYPE }).then(response => {
+    alertEventList.value = response.data || []
   });
 }
 
@@ -545,7 +549,7 @@ function handleDelete(row) {
 }
 
 getList();
-getMessageTypeList();
+getAlertEventList();
 </script>
 
 <style scoped>

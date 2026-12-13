@@ -7,7 +7,6 @@ import cn.xianyum.common.enums.OperTypeEnum;
 import cn.xianyum.common.utils.Results;
 import cn.xianyum.message.entity.request.FnOsPushMessageRequest;
 import cn.xianyum.message.entity.request.GrafanaAlertWebhookRequest;
-import cn.xianyum.message.entity.request.MessageSenderRequest;
 import cn.xianyum.message.service.MessageService;
 import com.alibaba.fastjson2.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,15 +37,6 @@ public class MessageController {
     @OperLog(operType = OperTypeEnum.OTHER, desc = "发送简单消息")
     public Results<?> sendSimpleMessageByPost(@RequestParam() String messageCode, @RequestParam() String title, @RequestParam() String content){
         messageService.sendSimpleMessage(messageCode,title,content);
-        return Results.success();
-    }
-
-    @PostMapping("/sendStandardMessage")
-    @Operation(summary = "发送标准消息")
-    @SaIgnore
-    @OperLog(operType = OperTypeEnum.OTHER, desc = "发送标准消息")
-    public Results<?> sendStandardMessage(@RequestBody @Valid MessageSenderRequest messageSenderRequest){
-        messageService.sendStandardMessage(messageSenderRequest);
         return Results.success();
     }
 

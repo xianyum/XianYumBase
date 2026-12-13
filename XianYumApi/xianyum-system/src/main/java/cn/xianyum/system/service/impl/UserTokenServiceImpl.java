@@ -10,9 +10,11 @@ import cn.xianyum.common.enums.*;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.*;
 import cn.hutool.core.util.StrUtil;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
+import cn.xianyum.message.enums.MsgContentFormatEnum;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.system.entity.response.QrLoginTicketResponse;
 import cn.xianyum.system.infra.login.LoginStrategy;
 import cn.xianyum.system.entity.request.UserLoginRequest;
@@ -24,8 +26,11 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -37,7 +42,10 @@ public class UserTokenServiceImpl implements UserTokenService {
     private RedisUtils redisUtils;
 
     @Resource
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
+
+    @Resource
+    private TemplateEngine templateEngine;
 
     @Resource
     private ImageCaptchaApplication imageCaptchaApplication;
@@ -75,15 +83,33 @@ public class UserTokenServiceImpl implements UserTokenService {
         redisUtils.setMin(String.format(RedisKeyEnum.TOKEN_CREDENTIALS_PREFIX.getKey(), request.getUsername()), code, 3);
     }
 
+    /**
+     * 发送登录验证码邮件
+     *
+     * <p>沿用 codeMail 模板渲染 HTML 正文，通过消息中心显式联系方式（仅外发）投递。</p>
+     *
+     * @param request 登录请求，username 即收件邮箱
+     * @param code    验证码
+     */
     @Override
     public void sendLoginCredentialsByEmail(UserLoginRequest request, String code) {
         Context context = new Context();
         context.setVariable("emailCode", code);
-        MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-        messageSenderEntity.setTitle("XianYum验证码通知");
-        messageSenderEntity.setEmailHtmlPath("codeMail");
-        messageSenderEntity.setEmailToUser(request.getUsername());
-        messageSender.sendAsyncEmailTemplateMessage(MessageCodeEnums.XIANYU_CONFIG_DETAIL_NOTIFY.getMessageCode(), messageSenderEntity, context);
+        String htmlContent = templateEngine.process("codeMail", context);
+        Map<String,Object> variables = new LinkedHashMap<>();
+        variables.put("title", "XianYum验证码通知");
+        variables.put("content", htmlContent);
+        try {
+            NotifyCommand command = new NotifyCommand();
+            command.setEventCode(MessageCodeEnums.COMMON_HTML_EMAIL_NOTIFY.getMessageCode());
+            command.setVariables(variables);
+            command.setContentFormat(MsgContentFormatEnum.HTML.getCode());
+            command.setContacts(List.of(request.getUsername()));
+            command.setSource(MsgSourceEnum.SYSTEM.getCode());
+            messageFacade.notify(command);
+        } catch (Exception e) {
+            log.warn("发送登录验证码邮件失败, username={}", request.getUsername(), e);
+        }
     }
 
     @Override

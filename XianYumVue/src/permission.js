@@ -10,7 +10,7 @@ import { useSettingsStore } from '@/store/modules/settings'
 
 NProgress.configure({ showSpinner: false })
 
-const whiteList = ['/login', '/register', '/thirdLogin', '/messageDetail', '/gold']
+const whiteList = ['/login', '/register', '/thirdLogin', '/gold']
 
 router.beforeEach((to, from, next) => {
   NProgress.start()

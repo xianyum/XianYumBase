@@ -140,8 +140,8 @@ public class WechatChannelSender extends AbstractChannelSender {
     }
 
     /**
-     * 调用 message/send 发送应用文本卡片消息，复用 {@link WxTextCardMessage} 组装报文，
-     * 描述按行包装成 div（与旧 WechatSupporter 的发送方式一致）
+     * 调用 message/send 发送应用文本卡片消息，报文组装收敛在 {@link WxTextCardMessage} 构造内，
+     * 本方法只负责正文换行归一化与 HTTP 发送（组装方式与旧 WechatSupporter#generateMessage 一致）
      *
      * @param accessToken access_token
      * @param agentId     应用 AgentId
@@ -153,36 +153,12 @@ public class WechatChannelSender extends AbstractChannelSender {
     private WxMessageSendResponse sendMessage(String accessToken, Integer agentId, String target,
                                               ChannelSendContext context) throws Exception {
         MsgMessageEntity message = context.getMessage();
-        WxTextCardMessage.TextCard card = new WxTextCardMessage.TextCard();
-        card.setTitle(StrUtil.blankToDefault(message.getTitle(), "通知"));
-        card.setDescription(toDivHtml(MessageUtils.normalizeLineBreaks(message.getContent())));
-        card.setUrl(MessageUtils.getJumpUrl(message));
-        card.setBtntxt(MsgConstants.WECHAT_TEXT_CARD_BUTTON);
-        WxTextCardMessage textCardMessage = new WxTextCardMessage(String.valueOf(agentId));
-        textCardMessage.setTouser(StrUtil.blankToDefault(target, MsgConstants.WECHAT_DEFAULT_TO_USER));
-        textCardMessage.setTextcard(card);
+        String content = MessageUtils.normalizeLineBreaks(message.getContent());
+        WxTextCardMessage payload = new WxTextCardMessage(agentId, target, message.getTitle(), content,
+                MessageUtils.getJumpUrl(message));
         String url = MsgConstants.WECHAT_MESSAGE_SEND_URL + "?access_token="
                 + URLEncoder.encode(accessToken, StandardCharsets.UTF_8);
-        return HttpUtils.postJson(url, textCardMessage, WxMessageSendResponse.class);
-    }
-
-    /**
-     * 把纯文本正文按行包装成 div 块，文本卡片描述靠 div 分行，避免 br 标签被原样展示
-     *
-     * @param content 已归一化换行的正文
-     * @return div 包装后的描述
-     */
-    private String toDivHtml(String content) {
-        if (StrUtil.isBlank(content)) {
-            return "<div>&nbsp;</div>";
-        }
-        StringBuilder description = new StringBuilder();
-        for (String line : content.split(MsgConstants.LINE_BREAK, -1)) {
-            description.append("<div>")
-                    .append(StrUtil.isEmpty(line) ? "&nbsp;" : line)
-                    .append("</div>");
-        }
-        return description.toString();
+        return HttpUtils.postJson(url, payload, WxMessageSendResponse.class);
     }
 
     /**

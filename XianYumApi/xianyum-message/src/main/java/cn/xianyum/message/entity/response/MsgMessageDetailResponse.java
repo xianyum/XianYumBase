@@ -15,6 +15,9 @@ public class MsgMessageDetailResponse extends MsgMessageSummaryResponse {
     /** 渲染后的正文 */
     private String content;
 
+    /** 渲染正文格式快照：TEXT/HTML/MARKDOWN/JSON，管理端据此决定预览方式 */
+    private String contentFormat;
+
     /** 渲染入参原文，JSON 字符串 */
     private String variables;
 

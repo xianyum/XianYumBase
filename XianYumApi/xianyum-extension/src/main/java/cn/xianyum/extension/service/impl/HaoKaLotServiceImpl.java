@@ -12,10 +12,10 @@ import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.*;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.utils.ai.BaiDuAiUtils;
-import cn.xianyum.message.entity.po.MessageSenderEntity;
+import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.enums.MessageCodeEnums;
-import cn.xianyum.message.infra.sender.MessageSender;
-import cn.xianyum.message.infra.utils.MessageUtils;
+import cn.xianyum.message.enums.MsgSourceEnum;
+import cn.xianyum.message.facade.MessageFacade;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
@@ -44,7 +44,6 @@ public class HaoKaLotServiceImpl implements HaoKaLotService {
     private final String ARTICLE_URL = "https://haokaapi.lot-ml.com/api/Article/QueryList?page=1&limit=10";
 
     private final String PRODUCT_URL = "https://haokaapi.lot-ml.com/api/Products/Query";
-    private final String HAO_KA_LOT_HOME_URL = "https://haokawx.lot-ml.com/Product/Index/134856";
 
     @Autowired
     private RedisUtils redisUtils;
@@ -53,7 +52,7 @@ public class HaoKaLotServiceImpl implements HaoKaLotService {
     private BaiDuAiUtils baiDuAiUtils;
 
     @Autowired
-    private MessageSender messageSender;
+    private MessageFacade messageFacade;
 
 
 
@@ -73,13 +72,18 @@ public class HaoKaLotServiceImpl implements HaoKaLotService {
             if(articleId > articleIndex){
                 articleIndex = articleId;
             }
-            Map<String,Object> content = new LinkedHashMap<>();
-            content.put("消息内容：",haoKaLotArticleEntity.getInfo());
-            content.put("原始Id：",haoKaLotArticleEntity.getArticleID());
-            MessageSenderEntity messageSenderEntity = new MessageSenderEntity();
-            messageSenderEntity.setFormUrl(HAO_KA_LOT_HOME_URL);
-            messageSenderEntity.setMessageContents(MessageUtils.mapConvertMessageContentEntity(content));
-            messageSender.sendAsyncMessage(MessageCodeEnums.HAO_KA_LOT_ARTICLE_NOTIFY.getMessageCode(),messageSenderEntity);
+            Map<String,Object> variables = new LinkedHashMap<>();
+            variables.put("info",StrUtil.blankToDefault(haoKaLotArticleEntity.getInfo(), "无文章内容"));
+            variables.put("articleId",String.valueOf(haoKaLotArticleEntity.getArticleID()));
+            try {
+                NotifyCommand command = new NotifyCommand();
+                command.setEventCode(MessageCodeEnums.HAO_KA_LOT_ARTICLE_NOTIFY.getMessageCode());
+                command.setVariables(variables);
+                command.setSource(MsgSourceEnum.SYSTEM.getCode());
+                messageFacade.notify(command);
+            } catch (Exception e) {
+                log.warn("发送172号卡文章通知失败, articleId={}", articleId, e);
+            }
         }
         redisUtils.set(RedisKeyEnum.ANALYSIS_HAO_KAO_LOT_ARTICLE_INDEX.getKey(),String.valueOf(articleIndex));
         return ReturnT.SUCCESS;

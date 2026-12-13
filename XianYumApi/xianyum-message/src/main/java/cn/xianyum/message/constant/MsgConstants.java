@@ -19,6 +19,9 @@ public final class MsgConstants {
     /** HTTPS 协议前缀 */
     public static final String HTTPS_PREFIX = "https://";
 
+    /** 通用跳转模板的变量前缀模式（{var}），允许由变量提供完整 URL */
+    public static final Pattern JUMP_VARIABLE_PREFIX_PATTERN = Pattern.compile("^\\{\\w+\\}");
+
     /** 默认优先级 */
     public static final int DEFAULT_PRIORITY = 0;
 
@@ -48,15 +51,6 @@ public final class MsgConstants {
 
     /** 收件记录已读 */
     public static final int READ_FLAG_READ = 1;
-
-    /** 管理端人工自由编辑消息的事件编码 */
-    public static final String ADMIN_MANUAL_NOTIFY_EVENT = "ADMIN_MANUAL_NOTIFY";
-
-    /** 消息标题最大长度（字符） */
-    public static final int MAX_TITLE_LENGTH = 255;
-
-    /** 消息正文最大长度（字符） */
-    public static final int MAX_CONTENT_LENGTH = 5000;
 
     /** 广播收件概况说明：读扩散不记录逐人已读 */
     public static final String BROADCAST_READ_NOTE = "广播采用读扩散，不记录逐人已读";
@@ -117,6 +111,23 @@ public final class MsgConstants {
 
     /** 企业微信失效错误码，命中后清缓存重试一次 */
     public static final Set<String> WECHAT_INVALID_TOKEN_ERROR_CODES = Set.of("40014", "41001", "42001");
+
+    /** 企业微信文本卡片标题为空时的默认标题 */
+    public static final String WECHAT_DEFAULT_TITLE = "通知";
+
+    /**
+     * 企业微信文本卡片描述的 div 开始标签，文本卡片靠 div 分行
+     *
+     * <p>企微官方仅内置三种文字颜色 class：gray 灰色、normal 默认黑、highlight 高亮橙，
+     * 切换样式只需替换本常量中的 class 值。</p>
+     */
+    public static final String WECHAT_DIV_OPEN = "<div class=\"normal\">";
+
+    /** 企业微信文本卡片描述的 div 结束标签 */
+    public static final String WECHAT_DIV_CLOSE = "</div>";
+
+    /** 企业微信文本卡片空行占位，避免空 div 不占行高 */
+    public static final String WECHAT_NBSP = "&nbsp;";
 
     /** 换行标签（<br> / <br/> / <br style="...">），纯文本渠道发送前转为真实换行 */
     public static final Pattern BR_TAG_PATTERN = Pattern.compile("(?i)<br\\s*/?[^>]*>");

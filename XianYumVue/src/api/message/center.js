@@ -2,6 +2,14 @@ import request from '@/utils/request'
 
 const BASE = '/xym-message/v1'
 
+/* ---------------- 首页统计 ---------------- */
+export function getMessageStatsOverview() {
+  return request({
+    url: `${BASE}/stats/overview`,
+    method: 'get'
+  })
+}
+
 /* ---------------- 事件定义 ---------------- */
 export function getEventPage(params) {
   return request({
