@@ -34,6 +34,7 @@ import cn.xianyum.message.infra.delivery.ChannelSender;
 import cn.xianyum.message.infra.delivery.ChannelSenderFactory;
 import cn.xianyum.message.infra.utils.MsgMaskUtils;
 import cn.xianyum.message.service.MsgDeliveryService;
+import cn.xianyum.message.service.MsgDeliveryTargetBuilder;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -53,6 +54,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 投递记录服务实现
@@ -72,6 +74,9 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
 
     @Autowired
     private MsgConfigCache msgConfigCache;
+
+    @Autowired
+    private MsgDeliveryTargetBuilder msgDeliveryTargetBuilder;
 
     @Autowired
     private ChannelSenderFactory channelSenderFactory;
@@ -172,6 +177,8 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
                 && Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
         if (recalled) {
             retry.setErrorCode(MsgErrorCodeEnum.RECALL_SKIPPED.getCode());
+        } else {
+            backfillLegacyTarget(retry);
         }
         try {
             msgDeliveryMapper.insert(retry);
@@ -182,6 +189,62 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             dispatchAfterCommit(List.of(retry.getId()));
         }
         return retry.getId();
+    }
+
+    /**
+     * 回填历史记录缺失的投递目标
+     *
+     * <p>未配置加密密钥的旧实例写出的投递记录没有 target_cipher，直接重试只会得到
+     * CONTACT_MISSING；此处按事件当前通知组配置匹配唯一目标后重新加密，
+     * 无法唯一匹配时直接拒绝重试，避免产生注定失败的重试记录。</p>
+     *
+     * @param retry 复制出的重试投递记录
+     */
+    private void backfillLegacyTarget(MsgDeliveryEntity retry) {
+        if (StrUtil.isNotBlank(retry.getTargetCipher())) {
+            return;
+        }
+        MsgChannelTypeEnum channelType = MsgChannelTypeEnum.getByCode(retry.getChannelType());
+        ChannelSender sender = channelType == null ? null : channelSenderFactory.get(channelType);
+        // Webhook 类渠道的地址来自账号配置，允许目标为空，无需回填
+        if (sender != null && !sender.isTargetRequired()) {
+            return;
+        }
+        String targetValue = matchLegacyTargetValue(retry, channelType);
+        if (StrUtil.isBlank(targetValue)) {
+            throw new SoException("原投递记录缺少目标地址（由未配置加密密钥的旧实例产生），无法重试，请重新触发消息发送");
+        }
+        String key = msgCryptoProperties.getKey();
+        if (StrUtil.isBlank(key)) {
+            throw new SoException("消息中心加密密钥未配置，无法重试");
+        }
+        retry.setTargetCipher(AesUtils.encrypt(targetValue, key));
+        retry.setTargetMask(MsgMaskUtils.maskTarget(targetValue));
+    }
+
+    /**
+     * 按事件、渠道、账号、通知组与脱敏值从当前通知组配置中匹配唯一的目标地址
+     *
+     * @param delivery    重试的投递记录
+     * @param channelType 渠道类型，可为空
+     * @return 唯一匹配到的目标明文；无法匹配或存在多个候选时返回 null
+     */
+    private String matchLegacyTargetValue(MsgDeliveryEntity delivery, MsgChannelTypeEnum channelType) {
+        if (channelType == null || StrUtil.isBlank(delivery.getGroupId())
+                || StrUtil.isBlank(delivery.getTargetMask())) {
+            return null;
+        }
+        List<String> candidates = msgDeliveryTargetBuilder.build(delivery.getEventCode()).stream()
+                .filter(target -> target.getChannelType() == channelType)
+                .filter(target -> StrUtil.equals(StrUtil.blankToDefault(target.getAccountId(), StrUtil.EMPTY),
+                        StrUtil.blankToDefault(delivery.getAccountId(), StrUtil.EMPTY)))
+                .filter(target -> StrUtil.equals(target.getGroupId(), delivery.getGroupId()))
+                .map(MsgDeliveryTarget::getTargetValue)
+                .filter(StrUtil::isNotBlank)
+                .filter(value -> StrUtil.equals(MsgMaskUtils.maskTarget(value), delivery.getTargetMask()))
+                .distinct()
+                .collect(Collectors.toList());
+        return candidates.size() == 1 ? candidates.get(0) : null;
     }
 
     /**
@@ -260,6 +323,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             }
         }
         if (StrUtil.isBlank(msgCryptoProperties.getKey())) {
+            log.error("消息中心加密密钥未配置，无法投递，deliveryId={}", deliveryId);
             markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return;
         }
@@ -271,6 +335,9 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         String targetValue = decryptTarget(delivery);
         // Webhook 机器人地址来自账号配置，允许目标地址为空
         if (StrUtil.isBlank(targetValue) && sender.isTargetRequired()) {
+            log.warn("投递目标缺失，channelType={}, targetMask={}, errorCode={}",
+                    delivery.getChannelType(), delivery.getTargetMask(),
+                    MsgErrorCodeEnum.CONTACT_MISSING.getCode());
             markFailed(deliveryId, MsgErrorCodeEnum.CONTACT_MISSING.getCode());
             return;
         }
@@ -370,6 +437,8 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         }
         String key = msgCryptoProperties.getKey();
         if (StrUtil.isBlank(key)) {
+            log.error("消息中心加密密钥未配置，渠道账号配置无法解密，accountId={}, deliveryId={}",
+                    account.getId(), deliveryId);
             markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return null;
         }
