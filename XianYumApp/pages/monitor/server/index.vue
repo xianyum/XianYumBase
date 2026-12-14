@@ -268,6 +268,9 @@ const cpuUsage = computed(() => {
   return clampPercent(toNumber(cpu.value.used) + toNumber(cpu.value.sys))
 })
 
+// 交换区总量为 0 表示服务器未启用 Swap
+const swapEnabled = computed(() => toNumber(mem.value.swapTotal) > 0)
+
 const resources = computed(() => [
   {
     key: 'cpu',
@@ -288,6 +291,15 @@ const resources = computed(() => [
     name: '物理内存',
     ...usageMetric(mem.value.usage),
     detail: `已用 ${formatNumber(mem.value.used)} / 共 ${formatNumber(mem.value.total)} GB · 剩余 ${formatNumber(mem.value.free)} GB`
+  },
+  {
+    key: 'swap',
+    icon: 'neicun-copy',
+    name: swapEnabled.value ? 'Swap 交换区' : 'Swap 交换区（未启用）',
+    ...(swapEnabled.value ? usageMetric(mem.value.swapUsage) : { percent: -1, bar: 0 }),
+    detail: swapEnabled.value
+      ? `已用 ${formatNumber(mem.value.swapUsed)} / 共 ${formatNumber(mem.value.swapTotal)} GB · 剩余 ${formatNumber(mem.value.swapFree)} GB`
+      : '服务器未启用交换区'
   },
   {
     key: 'jvm',
