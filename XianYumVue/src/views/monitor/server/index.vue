@@ -59,7 +59,7 @@
         <header class="panel-header">
           <div>
             <h3>内存使用</h3>
-            <p>物理内存与 JVM 堆内存占用</p>
+            <p>物理内存、Swap 交换区与 JVM 堆内存占用</p>
           </div>
         </header>
         <div class="memory-body">
@@ -188,6 +188,8 @@ const cpuUsageText = computed(() => (cpuUsage.value == null ? '--' : `${cpuUsage
 
 const memUsage = computed(() => toNullableNumber(mem.value.usage))
 const jvmUsage = computed(() => toNullableNumber(jvm.value.usage))
+// 交换区总量为 0 表示服务器未启用 Swap
+const swapEnabled = computed(() => toNumber(mem.value.swapTotal) > 0)
 const diskUsage = computed(() => {
   const list = sysFiles.value.map(item => toNumber(item.usage))
   return list.length ? Math.max(...list) : null
@@ -268,6 +270,14 @@ const memoryBars = computed(() => [
     used: mem.value.used ?? '--',
     total: mem.value.total ?? '--',
     free: mem.value.free ?? '--',
+    unit: 'G'
+  },
+  {
+    name: swapEnabled.value ? 'Swap 交换区' : 'Swap 交换区（未启用）',
+    usage: swapEnabled.value ? toNullableNumber(mem.value.swapUsage) ?? 0 : 0,
+    used: mem.value.swapUsed ?? '--',
+    total: mem.value.swapTotal ?? '--',
+    free: mem.value.swapFree ?? '--',
     unit: 'G'
   },
   {
