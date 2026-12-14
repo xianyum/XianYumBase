@@ -9,6 +9,7 @@ import oshi.hardware.CentralProcessor;
 import oshi.hardware.CentralProcessor.TickType;
 import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
+import oshi.hardware.VirtualMemory;
 import oshi.software.os.FileSystem;
 import oshi.software.os.OSFileStore;
 import oshi.software.os.OperatingSystem;
@@ -151,6 +152,11 @@ public class Server {
         mem.setTotal(memory.getTotal());
         mem.setUsed(memory.getTotal() - memory.getAvailable());
         mem.setFree(memory.getAvailable());
+        // 交换区信息（Windows 为页面文件，Linux 为 swap 分区/文件）
+        VirtualMemory virtualMemory = memory.getVirtualMemory();
+        mem.setSwapTotal(virtualMemory.getSwapTotal());
+        mem.setSwapUsed(virtualMemory.getSwapUsed());
+        mem.setSwapFree(virtualMemory.getSwapTotal() - virtualMemory.getSwapUsed());
     }
 
     /**
