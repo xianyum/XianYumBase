@@ -19,11 +19,4 @@ EXPOSE 9190
 WORKDIR ${API_ROOT_PATH}
 
 # 配置容器启动后执行的命令
-ENTRYPOINT ["java",
-"-Duser.timezone=GMT+08",
-"-Djava.timezone=GMT+08",
-"-Xms256M",
-"-Xmx384M",
-"-XX:MetaspaceSize=128M",
-"-XX:MaxMetaspaceSize=192M",
-"-jar", "/tmp/app.jar"]
+ENTRYPOINT ["java","-Duser.timezone=GMT+08","-Djava.timezone=GMT+08","-Xms256M","-Xmx384M","-XX:MetaspaceSize=128M","-XX:MaxMetaspaceSize=192M","-jar","/tmp/app.jar"]
