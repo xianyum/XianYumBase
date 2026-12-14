@@ -59,7 +59,7 @@
         <header class="panel-header">
           <div>
             <h3>内存使用</h3>
-            <p>物理内存、Swap 交换区与 JVM 堆内存占用</p>
+            <p>物理内存与 JVM 堆内存占用</p>
           </div>
         </header>
         <div class="memory-body">
@@ -265,6 +265,7 @@ const cpuDonutData = computed(() => {
 
 const memoryBars = computed(() => [
   {
+    key: 'mem',
     name: '物理内存',
     usage: memUsage.value ?? 0,
     used: mem.value.used ?? '--',
@@ -273,14 +274,16 @@ const memoryBars = computed(() => [
     unit: 'G'
   },
   {
-    name: swapEnabled.value ? 'Swap 交换区' : 'Swap 交换区（未启用）',
-    usage: swapEnabled.value ? toNullableNumber(mem.value.swapUsage) ?? 0 : 0,
+    key: 'swap',
+    name: 'Swap 交换区',
+    usage: toNullableNumber(mem.value.swapUsage) ?? 0,
     used: mem.value.swapUsed ?? '--',
     total: mem.value.swapTotal ?? '--',
     free: mem.value.swapFree ?? '--',
     unit: 'G'
   },
   {
+    key: 'jvm',
     name: 'JVM 内存',
     usage: jvmUsage.value ?? 0,
     used: jvm.value.used ?? '--',
@@ -288,7 +291,7 @@ const memoryBars = computed(() => [
     free: jvm.value.free ?? '--',
     unit: 'M'
   }
-])
+].filter(item => item.key !== 'swap' || swapEnabled.value))
 
 const serverInfo = computed(() => {
   const source = sys.value

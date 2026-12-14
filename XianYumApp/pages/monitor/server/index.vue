@@ -295,11 +295,9 @@ const resources = computed(() => [
   {
     key: 'swap',
     icon: 'neicun-copy',
-    name: swapEnabled.value ? 'Swap 交换区' : 'Swap 交换区（未启用）',
-    ...(swapEnabled.value ? usageMetric(mem.value.swapUsage) : { percent: -1, bar: 0 }),
-    detail: swapEnabled.value
-      ? `已用 ${formatNumber(mem.value.swapUsed)} / 共 ${formatNumber(mem.value.swapTotal)} GB · 剩余 ${formatNumber(mem.value.swapFree)} GB`
-      : '服务器未启用交换区'
+    name: 'Swap 交换区',
+    ...usageMetric(mem.value.swapUsage),
+    detail: `已用 ${formatNumber(mem.value.swapUsed)} / 共 ${formatNumber(mem.value.swapTotal)} GB · 剩余 ${formatNumber(mem.value.swapFree)} GB`
   },
   {
     key: 'jvm',
@@ -308,7 +306,7 @@ const resources = computed(() => [
     ...usageMetric(jvm.value.usage),
     detail: `已用 ${formatNumber(jvm.value.used, 0)} / 共 ${formatNumber(jvm.value.total, 0)} MB · 剩余 ${formatNumber(jvm.value.free, 0)} MB`
   }
-])
+].filter(item => item.key !== 'swap' || swapEnabled.value))
 
 // 运行时长去掉多余单位，保证概览里单行展示
 const runTimeText = computed(() => {
