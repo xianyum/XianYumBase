@@ -53,7 +53,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -147,7 +149,31 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
                 .eq(StrUtil.isNotBlank(request.getMessageId()), MsgDeliveryEntity::getMessageId, request.getMessageId())
                 .orderByDesc(MsgDeliveryEntity::getId);
         IPage<MsgDeliveryEntity> pageResult = msgDeliveryMapper.selectPage(page, queryWrapper);
-        return PageResponse.of(pageResult, MsgDeliveryResponse.class);
+        PageResponse<MsgDeliveryResponse> response = PageResponse.of(pageResult, MsgDeliveryResponse.class);
+        fillEventName(response.getDataList());
+        return response;
+    }
+
+    /**
+     * 填充事件名称：按事件编码查询事件定义缓存，未配置或名称为空时回退事件编码
+     *
+     * @param responses 投递记录列表
+     */
+    private void fillEventName(List<MsgDeliveryResponse> responses) {
+        if (CollUtil.isEmpty(responses)) {
+            return;
+        }
+        Map<String, String> eventNameMap = new HashMap<>(responses.size());
+        for (MsgDeliveryResponse response : responses) {
+            if (StrUtil.isBlank(response.getEventCode())) {
+                continue;
+            }
+            String eventName = eventNameMap.computeIfAbsent(response.getEventCode(), code -> {
+                MsgEventEntity event = msgConfigCache.getEvent(code);
+                return event == null || StrUtil.isBlank(event.getEventName()) ? code : event.getEventName();
+            });
+            response.setEventName(eventName);
+        }
     }
 
     /**

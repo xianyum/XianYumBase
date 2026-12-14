@@ -2,7 +2,7 @@
   import config from './config'
 
   // globalData 是 uni-app 应用实例的约定字段，getApp().globalData 依赖它；
-  // <script setup> 内无法声明组件选项，故只在此普通 <script> 块中保留 globalData
+  // 组合式 API 脚本内无法声明组件选项，故只在此普通脚本块中保留 globalData
   export default {
     globalData: {
       config
@@ -11,13 +11,21 @@
 </script>
 
 <script setup>
-  import { onLaunch } from '@dcloudio/uni-app'
+  import { onLaunch, onShow } from '@dcloudio/uni-app'
   import { getToken } from '@/utils/auth'
+  import { syncMessageBadge } from '@/utils/messageBadge'
 
   onLaunch(() => {
     // 检查用户登录状态
     if (!getToken()) {
       uni.reLaunch({ url: '/pages/login' })
+    }
+  })
+
+  onShow(() => {
+    // 应用回到前台时同步消息角标，未登录不请求，避免与登录跳转冲突
+    if (getToken()) {
+      syncMessageBadge()
     }
   })
 </script>

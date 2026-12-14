@@ -50,7 +50,7 @@
           </el-table-column>
           <el-table-column label="事件" min-width="200" align="center" show-overflow-tooltip>
             <template #default="{ row }">
-              <span class="mc-mono">{{ row.eventCode || '-' }}</span>
+              <span>{{ eventLabel(row) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="渠道" width="120" align="center">
@@ -132,7 +132,12 @@
             <span class="mc-mono">{{ detail.messageId }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="事件">
-            <span class="mc-mono">{{ detail.eventCode || '-' }}</span>
+            {{ eventLabel(detail) }}
+            <span
+              v-if="detail.eventCode && detail.eventName && detail.eventName !== detail.eventCode"
+              class="mc-muted mc-mono"
+              style="margin-left: 8px"
+            >{{ detail.eventCode }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="通知组ID">
             <span class="mc-mono">{{ detail.groupId || '-' }}</span>
@@ -271,6 +276,14 @@ const detail = ref(null)
 const snapshotLoading = ref(false)
 const snapshot = ref(null)
 const snapshotDenied = ref(false)
+
+/** 事件名称：后端已按事件定义回填，缺失时用事件列表兜底，最后回退事件编码 */
+function eventLabel(row) {
+  if (!row) return '-'
+  if (row.eventName) return row.eventName
+  const matched = events.value.find(item => item.eventCode === row.eventCode)
+  return matched?.eventName || row.eventCode || '-'
+}
 
 /** 渠道名称：字典缺失时回退显示原始编码 */
 function channelLabel(channelType) {

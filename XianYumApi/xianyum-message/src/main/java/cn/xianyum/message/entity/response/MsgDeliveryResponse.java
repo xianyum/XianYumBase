@@ -24,6 +24,9 @@ public class MsgDeliveryResponse extends BaseResponse {
     /** 事件编码 */
     private String eventCode;
 
+    /** 事件名称，未配置时回退为事件编码 */
+    private String eventName;
+
     /** 命中的通知组ID */
     private String groupId;
 

@@ -84,6 +84,7 @@
         <h3 class="mb-detail-title">{{ detail.title }}</h3>
         <div class="mb-detail-meta">
           <span>{{ typeLabel(detail.msgType) }}</span>
+          <span v-if="detail.bizType">{{ bizTypeLabel }}</span>
           <span>{{ formatDateTime(detail.createTime) }}</span>
           <el-tag v-if="detail.recalled" size="small" type="info">已撤回</el-tag>
           <el-tag v-else-if="detail.readFlag === 0" size="small" type="warning">未读</el-tag>
@@ -98,14 +99,6 @@
           title="该消息已撤回，内容仅供参考"
         />
         <div class="mb-detail-content">{{ detail.content || '暂无正文' }}</div>
-        <dl v-if="detail.summary" class="mb-detail-line">
-          <dt>摘要</dt>
-          <dd>{{ detail.summary }}</dd>
-        </dl>
-        <dl v-if="detail.bizType" class="mb-detail-line">
-          <dt>业务域</dt>
-          <dd>{{ bizTypeLabel }}</dd>
-        </dl>
         <dl v-if="detail.bizId" class="mb-detail-line">
           <dt>业务ID</dt>
           <dd>{{ detail.bizId }}</dd>

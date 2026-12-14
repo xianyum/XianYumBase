@@ -49,8 +49,11 @@
                     <help-tip v-if="variable.description" :content="variable.description" />
                   </span>
                 </template>
+                <!-- content 多为正文内容，默认使用多行文本输入 -->
                 <el-input
                   v-model="form.variables[variable.name]"
+                  :type="variable.name === 'content' ? 'textarea' : 'text'"
+                  :rows="variable.name === 'content' ? 4 : undefined"
                   :placeholder="variable.example || variable.description || '请输入'"
                 />
               </el-form-item>
