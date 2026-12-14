@@ -45,14 +45,6 @@
       }
     },
     {
-      "path": "pages/message/detail",
-      "style": {
-        "navigationBarTitleText": "消息详情",
-        "backgroundColor": "#f5f7fb",
-        "backgroundTextStyle": "dark"
-      }
-    },
-    {
       "path": "pages/mine/index",
       "style": {
         "navigationBarTitleText": "我的"

@@ -1,5 +1,9 @@
 <template>
-  <view class="message-page">
+  <view
+    class="message-page"
+    :class="{ 'page-locked': pageLocked }"
+    :style="pageLocked ? { top: -pageScrollTop + 'px' } : null"
+  >
     <!-- 渐变 Hero -->
     <view class="hero" :style="{ paddingTop: statusBarHeight + 6 + 'px' }">
       <view class="hero-nav">
@@ -198,13 +202,84 @@
       </block>
     </view>
 
+    <!-- 消息详情弹层：进入自动标记已读，撤回消息只展示提示 -->
+    <wd-popup
+      v-model="messageDetailVisible"
+      position="bottom"
+      round
+      :z-index="3000"
+      custom-style="max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain;"
+      @after-leave="unlockPageScrollIfIdle"
+    >
+      <view class="message-sheet">
+        <view class="sheet-header">
+          <text class="sheet-title">消息详情</text>
+          <wd-icon name="close" size="20px" color="#909399" @click="messageDetailVisible = false" />
+        </view>
+        <scroll-view scroll-y class="sheet-body message-sheet-body">
+          <view v-if="messageDetailLoading" class="sheet-loading">
+            <wd-loading size="34rpx" color="#667eea" />
+            <text class="sheet-loading-text">加载中…</text>
+          </view>
+          <block v-else-if="messageDetail.id">
+            <view class="detail-head-card">
+              <view class="detail-tags">
+                <text class="dtag" :class="messageDetail.msgType === 'BROADCAST' ? 'broadcast' : 'direct'">
+                  {{ getMsgTypeLabel(messageDetail.msgType) }}
+                </text>
+                <text v-if="messageDetail.recalled" class="dtag warn">已撤回</text>
+                <text v-else class="dtag read">已读</text>
+              </view>
+              <text class="detail-title" :class="{ recalled: messageDetail.recalled }">{{ messageDetail.title }}</text>
+              <view class="detail-meta">
+                <text>{{ formatMessageFullTime(messageDetail.createTime) }}</text>
+              </view>
+            </view>
+
+            <view v-if="messageDetail.recalled" class="recall-banner">
+              <wd-icon name="info-circle" size="15px" color="#b3791a" />
+              <text class="recall-text">该消息已被发送方撤回，正文与关联内容均不可查看。</text>
+            </view>
+
+            <view v-else class="msg-content-card">
+              <rich-text v-if="isDetailHtml" class="content-rich" :nodes="messageDetail.content" />
+              <text v-else class="content-text">{{ messageDetail.content || '暂无正文' }}</text>
+            </view>
+
+            <view v-if="messageDetail.jumpPath && !messageDetail.recalled" class="biz-card" @tap="handleDetailJump">
+              <view class="biz-icon">
+                <wd-icon name="link" size="18px" color="#667eea" />
+              </view>
+              <view class="biz-main">
+                <text class="biz-title">关联内容</text>
+                <text class="biz-path">{{ messageDetail.jumpPath }}</text>
+              </view>
+              <wd-icon name="right" size="15px" color="#c3c8d6" />
+            </view>
+          </block>
+          <view v-else class="sheet-empty">
+            <wd-empty tip="消息不存在或已被删除" />
+          </view>
+        </scroll-view>
+        <view class="sheet-footer">
+          <view
+            v-if="messageDetail.jumpPath && !messageDetail.recalled"
+            class="sheet-primary-btn"
+            @tap="handleDetailJump"
+          >查看关联内容</view>
+          <view v-else class="sheet-btn" @tap="messageDetailVisible = false">关 闭</view>
+        </view>
+      </view>
+    </wd-popup>
+
     <!-- 投递详情弹层：列表接口已返回全部字段，无需详情接口 -->
     <wd-popup
       v-model="deliveryPopupVisible"
       position="bottom"
       round
       :z-index="3000"
-      custom-style="max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;"
+      custom-style="max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain;"
+      @after-leave="unlockPageScrollIfIdle"
     >
       <view class="delivery-sheet">
         <view class="sheet-header">
@@ -267,9 +342,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, getCurrentInstance } from 'vue'
-import { onLoad, onShow, onUnload, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
-import { listInbox, listBroadcast, listDelivery, markMessageRead, getAdminMessageDetail } from '@/api/message/appMessage'
+import { ref, reactive, computed, getCurrentInstance, watch } from 'vue'
+import { onLoad, onShow, onPullDownRefresh, onReachBottom, onPageScroll } from '@dcloudio/uni-app'
+import {
+  listInbox,
+  listBroadcast,
+  listDelivery,
+  markMessageRead,
+  getMessageDetail,
+  getAdminMessageDetail
+} from '@/api/message/appMessage'
 import { syncMessageBadge } from '@/utils/messageBadge'
 import { checkPermi } from '@/utils/permission'
 import {
@@ -314,16 +396,28 @@ const marking = ref(false)
 const refreshedAt = ref('')
 const deliveryPopupVisible = ref(false)
 const deliveryDetail = ref({})
+// 消息详情弹层
+const messageDetailVisible = ref(false)
+const messageDetail = ref({})
+const messageDetailLoading = ref(false)
 // 消息快照：与 PC 一致，需 message:message:query 权限
 const canViewSnapshot = ref(false)
 const snapshot = ref(null)
 const snapshotLoading = ref(false)
 
-// 快照请求序号：切换记录时丢弃过期响应
+// 详情/快照请求序号：切换记录时丢弃过期响应
 let snapshotSeq = 0
+let messageSeq = 0
+
+// tabBar 页面：必须用 switchTab 跳转，其余页面用 navigateTo
+const TAB_PAGES = ['/pages/index', '/pages/work/index', '/pages/message/index', '/pages/mine/index']
 
 // 首次 onShow 由 onLoad 负责加载，后续 onShow 只刷新未读汇总
 let pageReady = false
+
+// 弹层滚动锁：记录锁定前的页面滚动位置，避免关闭后列表跳回顶部
+const pageScrollTop = ref(0)
+const pageLocked = ref(false)
 
 /** Tab 配置：投递记录需权限，且不展示未读数量 */
 const tabs = computed(() => {
@@ -553,7 +647,7 @@ const toggleOnlyUnread = () => {
   loadList(true)
 }
 
-/** 打开消息详情：已撤回消息不可进入 */
+/** 打开消息详情弹层，已撤回消息不可进入 */
 const handleMessageTap = (item) => {
   if (item.recalled) {
     toast.info('该消息已被撤回，无法查看')
@@ -564,7 +658,70 @@ const handleMessageTap = (item) => {
     toast.info('消息ID缺失')
     return
   }
-  uni.navigateTo({ url: '/pages/message/detail?messageId=' + encodeURIComponent(messageId) })
+  messageDetail.value = {}
+  messageDetailVisible.value = true
+  loadMessageDetail(messageId)
+}
+
+/** 加载消息详情，未读时自动标记已读并同步列表与角标 */
+const loadMessageDetail = async (messageId) => {
+  const seq = ++messageSeq
+  messageDetailLoading.value = true
+  try {
+    const res = await getMessageDetail(messageId)
+    if (seq !== messageSeq) return
+    if (res && res.code === 200 && res.data) {
+      messageDetail.value = res.data
+      handleDetailAutoRead(res.data)
+    }
+  } catch (e) {
+    // 异常提示已由 request 拦截器统一处理
+  } finally {
+    if (seq === messageSeq) messageDetailLoading.value = false
+  }
+}
+
+/** 详情弹层内自动标记已读，并同步本地列表与角标 */
+const handleDetailAutoRead = async (detail) => {
+  if (!detail || detail.recalled || detail.readFlag === 1) return
+  try {
+    const res = await markMessageRead({ type: detail.msgType || 'DIRECT', messageIds: [detail.id] })
+    if (res && res.code === 200) {
+      detail.readFlag = 1
+      const list = detail.msgType === 'BROADCAST' ? broadcastList.value : directList.value
+      const target = list.find((item) => (item.messageId || item.id) === detail.id)
+      if (target) target.readFlag = 1
+      loadSummary()
+    }
+  } catch (e) {
+    // 异常提示已由 request 拦截器统一处理
+  }
+}
+
+/** 详情正文是否为 HTML */
+const isDetailHtml = computed(() => /<[a-z][\s\S]*>/i.test(String(messageDetail.value.content || '')))
+
+/** 跳转消息关联页面：tabBar 页面走 switchTab，其余走 navigateTo */
+const handleDetailJump = () => {
+  const rawPath = messageDetail.value.jumpPath
+  if (!rawPath) return
+  if (/^https?:/i.test(rawPath)) {
+    toast.info('暂不支持打开外部链接')
+    return
+  }
+  // 后端配置可能省略前导斜杠，这里统一补齐
+  const path = rawPath.charAt(0) === '/' ? rawPath : '/' + rawPath
+  messageDetailVisible.value = false
+  if (TAB_PAGES.indexOf(path) > -1) {
+    uni.switchTab({ url: path })
+    return
+  }
+  uni.navigateTo({
+    url: path,
+    fail: () => {
+      toast.info('关联页面暂不可用')
+    }
+  })
 }
 
 /** 打开投递详情弹层，并加载对应消息快照 */
@@ -573,6 +730,33 @@ const openDeliveryDetail = (item) => {
   deliveryPopupVisible.value = true
   loadSnapshot(item.messageId)
 }
+
+/** 锁定页面滚动：App 端页面脱离文档流，防止弹层内滑动穿透到底层列表；H5 由 wd-overlay 锁定 body */
+const lockPageScroll = () => {
+  // #ifdef APP-PLUS
+  pageLocked.value = true
+  // #endif
+}
+
+/** 关闭弹层动画结束后恢复页面滚动位置，两个弹层都关闭才解锁 */
+const unlockPageScrollIfIdle = () => {
+  // #ifdef APP-PLUS
+  if (deliveryPopupVisible.value || messageDetailVisible.value) return
+  if (!pageLocked.value) return
+  pageLocked.value = false
+  uni.pageScrollTo({ scrollTop: pageScrollTop.value, duration: 0 })
+  // #endif
+}
+
+// 任一弹层打开立即锁定滚动，关闭动画结束后（@after-leave）再解锁
+watch([deliveryPopupVisible, messageDetailVisible], ([deliveryVisible, messageVisible]) => {
+  if (deliveryVisible || messageVisible) lockPageScroll()
+})
+
+onPageScroll((e) => {
+  // 锁定期间页面已脱离文档流，忽略此时的滚动值，避免恢复时跳回顶部
+  if (!pageLocked.value) pageScrollTop.value = e.scrollTop
+})
 
 /** 按消息ID加载消息快照，无权限或未关联消息时只展示提示 */
 const loadSnapshot = async (messageId) => {
@@ -615,17 +799,6 @@ const handleReadAll = async () => {
   }
 }
 
-/** 详情页标记已读后同步本地列表与角标 */
-const handleMessageRead = async (payload) => {
-  const messageId = payload && payload.messageId
-  if (messageId) {
-    const list = activeTab.value === 'broadcast' ? broadcastList.value : directList.value
-    const target = list.find((item) => (item.messageId || item.id) === messageId)
-    if (target && target.readFlag === 0) target.readFlag = 1
-  }
-  await loadSummary()
-}
-
 onLoad((options) => {
   pageReady = false
   // 兼容不同基座：优先 getWindowInfo，降级 getSystemInfoSync
@@ -635,7 +808,6 @@ onLoad((options) => {
   canViewDelivery.value = checkPermi(['message:delivery:page'])
   canViewSnapshot.value = checkPermi(['message:message:query'])
   loadMessageDicts()
-  uni.$on('message:read', handleMessageRead)
   loadSummary()
   loadList(true)
 })
@@ -653,10 +825,6 @@ onShow(() => {
   })
 })
 
-onUnload(() => {
-  uni.$off('message:read', handleMessageRead)
-})
-
 onPullDownRefresh(() => {
   refreshData(true)
 })
@@ -671,6 +839,15 @@ onReachBottom(() => {
   min-height: 100vh;
   padding-bottom: 30rpx;
   background: #f5f7fb;
+
+  // 弹层打开时页面脱离文档流并保持原滚动位置，避免滑动穿透
+  &.page-locked {
+    position: fixed;
+    right: 0;
+    left: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
 }
 
 /* ============ 渐变 Hero ============ */
@@ -1292,6 +1469,9 @@ onReachBottom(() => {
   box-sizing: border-box;
   height: 56vh;
   padding: 24rpx 32rpx;
+  // 阻断滚动链：内部滑到边界时不再带动底层页面
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .sheet-footer {
@@ -1309,6 +1489,43 @@ onReachBottom(() => {
   background: #f2f4f9;
   color: #5f6677;
   font-size: 28rpx;
+}
+
+.sheet-primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #667eea 0%, #9a7ce8 100%);
+  box-shadow: 0 16rpx 36rpx rgba(102, 126, 234, 0.26);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 600;
+  letter-spacing: 0.6rpx;
+}
+
+.message-sheet {
+  display: flex;
+  flex-direction: column;
+  background: #f5f7fb;
+}
+
+.sheet-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 120rpx 0;
+}
+
+.sheet-loading-text {
+  font-size: 24rpx;
+  color: #a2a8ba;
+}
+
+.sheet-empty {
+  padding: 80rpx 0;
 }
 
 .detail-head-card {
@@ -1334,6 +1551,21 @@ onReachBottom(() => {
   background: rgba(102, 126, 234, 0.1);
   color: #5b6bdd;
   font-size: 21rpx;
+
+  &.broadcast {
+    background: rgba(154, 124, 232, 0.13);
+    color: #8b6fe0;
+  }
+
+  &.read {
+    background: rgba(147, 154, 172, 0.12);
+    color: #939aac;
+  }
+
+  &.warn {
+    background: rgba(255, 153, 0, 0.1);
+    color: #d68a00;
+  }
 }
 
 .detail-title {
@@ -1467,6 +1699,101 @@ onReachBottom(() => {
 .snapshot-state-text {
   font-size: 23rpx;
   color: #a2a8ba;
+}
+
+/* ============ 消息详情内容 ============ */
+.detail-title.recalled {
+  color: #6f7688;
+}
+
+.msg-content-card {
+  margin-top: 20rpx;
+  padding: 28rpx;
+  border: 1px solid rgba(102, 126, 234, 0.1);
+  border-radius: 28rpx;
+  background: #fff;
+}
+
+.content-text {
+  display: block;
+  font-size: 27rpx;
+  line-height: 1.9;
+  color: #4c5263;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.content-rich {
+  display: block;
+  font-size: 27rpx;
+  line-height: 1.9;
+  color: #4c5263;
+}
+
+.recall-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border: 1px solid rgba(255, 153, 0, 0.18);
+  border-radius: 20rpx;
+  background: rgba(255, 153, 0, 0.08);
+}
+
+.recall-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #b3791a;
+}
+
+.biz-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding: 24rpx 26rpx;
+  border: 1px solid rgba(102, 126, 234, 0.1);
+  border-radius: 24rpx;
+  background: #fff;
+
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+.biz-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: rgba(102, 126, 234, 0.09);
+}
+
+.biz-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.biz-title {
+  display: block;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #5f6677;
+}
+
+.biz-path {
+  display: block;
+  margin-top: 6rpx;
+  overflow: hidden;
+  font-size: 22rpx;
+  color: #a2a8ba;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes message-spin {
