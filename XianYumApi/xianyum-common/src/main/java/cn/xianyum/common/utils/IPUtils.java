@@ -7,8 +7,11 @@ import cn.xianyum.common.utils.ip.IpSearcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.UnknownHostException;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -175,18 +178,62 @@ public class IPUtils {
         return bytes;
     }
 
+    /**
+     * 获取本机主机名。
+     * <p>
+     * 优先通过 InetAddress.getLocalHost() 获取；当主机名无法通过 hosts 或 DNS 解析时
+     * （如 Docker 使用 host 网络模式，容器复用宿主机 hosts 且无自身主机名映射），
+     * 回退读取 Docker/K8s 默认注入的 HOSTNAME 环境变量。
+     *
+     * @return 本机主机名，均取不到时返回“未知”
+     */
     public static String getHostName() {
         try {
             return InetAddress.getLocalHost().getHostName();
         } catch (UnknownHostException e) {
+            logger.warn("Failed to resolve local hostname, fallback to HOSTNAME environment variable");
+        }
+        String hostName = System.getenv("HOSTNAME");
+        if (StrUtil.isNotBlank(hostName)) {
+            return hostName;
         }
         return "未知";
     }
 
+    /**
+     * 获取本机 IP 地址。
+     * <p>
+     * 优先通过 InetAddress.getLocalHost() 获取；主机名无法通过 hosts 或 DNS 解析时
+     * （如 Docker 使用 host 网络模式），遍历网卡取第一个非回环 IPv4 地址，仍取不到则回退为 127.0.0.1。
+     *
+     * @return 本机 IP 地址
+     */
     public static String getHostIp() {
         try {
             return InetAddress.getLocalHost().getHostAddress();
         } catch (UnknownHostException e) {
+            logger.warn("Failed to resolve local hostname, fallback to network interface address");
+        }
+        try {
+            Enumeration<NetworkInterface> networkInterfaces = NetworkInterface.getNetworkInterfaces();
+            while (networkInterfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = networkInterfaces.nextElement();
+                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+                    continue;
+                }
+                Enumeration<InetAddress> inetAddresses = networkInterface.getInetAddresses();
+                while (inetAddresses.hasMoreElements()) {
+                    InetAddress inetAddress = inetAddresses.nextElement();
+                    if (inetAddress instanceof Inet4Address
+                            && !inetAddress.isLoopbackAddress()
+                            && !inetAddress.isAnyLocalAddress()
+                            && !inetAddress.isLinkLocalAddress()) {
+                        return inetAddress.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("Failed to read network interface address, fallback to 127.0.0.1", e);
         }
         return "127.0.0.1";
     }

@@ -29,6 +29,12 @@
             <scope>compile</scope>
         </dependency>
 
+        <!-- CosId 机器标识（自定义 HostAddressSupplier） -->
+        <dependency>
+            <groupId>me.ahoo.cosid</groupId>
+            <artifactId>cosid-core</artifactId>
+        </dependency>
+
         <!-- 验证码 -->
         <dependency>
             <groupId>cloud.tianai.captcha</groupId>
