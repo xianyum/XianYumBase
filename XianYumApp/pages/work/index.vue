@@ -31,6 +31,8 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getRouters, reportMenuClick } from "@/api/system/menu/menu";
+import { getToken } from '@/utils/auth'
+import { syncMessageBadge } from '@/utils/messageBadge'
 
 // 存储从后端获取的动态菜单模块
 const dynamicMenuModules = ref([])
@@ -44,9 +46,8 @@ function toIconName(icon) {
 
 // 从后端获取菜单数据并格式化
 async function getMenus() {
-  const queryParams = { "platformType": "APP" };
   try { // 增加错误处理
-    const res = await getRouters(queryParams);
+    const res = await getRouters();
     if (res.code === 200 && res.data) {
       // 格式化菜单数据
       formatMenuData(res.data);
@@ -117,6 +118,8 @@ async function handleMenu(item) {
 }
 
 onShow(() => {
+  // 切到工作台 Tab 时同步消息未读角标
+  if (getToken()) syncMessageBadge()
   getMenus();
 })
 </script>

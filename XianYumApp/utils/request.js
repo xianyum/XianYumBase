@@ -1,11 +1,11 @@
 import store from '@/store'
-import config from '@/config'
+import appConfig from '@/config'
 import { getToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { showErrorToast, showConfirm, tansParams } from '@/utils/common'
 
 let timeout = 10000
-const baseUrl = config.baseUrl
+const baseUrl = appConfig.baseUrl
 // 新增：全局锁，标记是否已经弹出登录过期确认框
 let isShowingLoginExpireConfirm = false
 
@@ -13,6 +13,8 @@ const request = config => {
   // 是否需要设置 token
   const isToken = (config.headers || {}).isToken === false
   config.header = config.header || {}
+  // 公共请求头：客户端类型固定标识
+  config.header['X-Client-Type'] = appConfig.clientType
   if (getToken() && !isToken) {
     config.header['Authorization'] = 'Bearer ' + getToken()
   }

@@ -1,9 +1,6 @@
 <template>
-  <view
-    class="message-page"
-    :class="{ 'page-locked': pageLocked }"
-    :style="pageLocked ? { top: -pageScrollTop + 'px' } : null"
-  >
+  <page-meta :page-style="pageLocked ? 'overflow: hidden;' : ''" />
+  <view class="message-page">
     <!-- 渐变 Hero -->
     <view class="hero" :style="{ paddingTop: statusBarHeight + 6 + 'px' }">
       <view class="hero-nav">
@@ -62,7 +59,7 @@
           @tap="switchTab(tab.key)"
         >
           <text class="tab-label">{{ tab.label }}</text>
-          <text v-if="tab.countKey" class="tab-count" :class="{ zero: !summary[tab.countKey] }">
+          <text v-if="tab.countKey && summary[tab.countKey] > 0" class="tab-count">
             {{ summary[tab.countKey] }}
           </text>
           <view class="tab-underline"></view>
@@ -70,10 +67,9 @@
       </view>
     </view>
 
-    <!-- 筛选行 -->
-    <view class="filter-bar">
+    <!-- 筛选行：投递记录不需要未读筛选与统计文案，整行隐藏 -->
+    <view v-if="activeTab !== 'delivery'" class="filter-bar">
       <view
-        v-if="activeTab !== 'delivery'"
         class="filter-chip"
         :class="{ on: onlyUnread }"
         @tap="toggleOnlyUnread"
@@ -343,7 +339,7 @@
 
 <script setup>
 import { ref, reactive, computed, getCurrentInstance, watch } from 'vue'
-import { onLoad, onShow, onPullDownRefresh, onReachBottom, onPageScroll } from '@dcloudio/uni-app'
+import { onLoad, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import {
   listInbox,
   listBroadcast,
@@ -415,8 +411,7 @@ const TAB_PAGES = ['/pages/index', '/pages/work/index', '/pages/message/index', 
 // 首次 onShow 由 onLoad 负责加载，后续 onShow 只刷新未读汇总
 let pageReady = false
 
-// 弹层滚动锁：记录锁定前的页面滚动位置，避免关闭后列表跳回顶部
-const pageScrollTop = ref(0)
+// 弹层滚动锁：通过 page-meta 禁用页面根节点滚动，避免弹层滑动穿透到页面
 const pageLocked = ref(false)
 
 /** Tab 配置：投递记录需权限，且不展示未读数量 */
@@ -464,9 +459,6 @@ const groupedList = computed(() => {
 
 /** 筛选行右侧文案 */
 const filterMetaText = computed(() => {
-  if (activeTab.value === 'delivery') {
-    return '共 ' + deliveryList.value.length + ' 条 · 按发送时间倒序'
-  }
   return onlyUnread.value ? '未读 ' + displayList.value.length + ' 条' : '共 ' + displayList.value.length + ' 条'
 })
 
@@ -731,31 +723,24 @@ const openDeliveryDetail = (item) => {
   loadSnapshot(item.messageId)
 }
 
-/** 锁定页面滚动：App 端页面脱离文档流，防止弹层内滑动穿透到底层列表；H5 由 wd-overlay 锁定 body */
+/** 锁定页面滚动：仅 App 端需要，H5 由 wd-overlay 锁定 body */
 const lockPageScroll = () => {
   // #ifdef APP-PLUS
   pageLocked.value = true
   // #endif
 }
 
-/** 关闭弹层动画结束后恢复页面滚动位置，两个弹层都关闭才解锁 */
+/** 关闭弹层动画结束后解锁，两个弹层都关闭才恢复页面滚动 */
 const unlockPageScrollIfIdle = () => {
   // #ifdef APP-PLUS
   if (deliveryPopupVisible.value || messageDetailVisible.value) return
-  if (!pageLocked.value) return
   pageLocked.value = false
-  uni.pageScrollTo({ scrollTop: pageScrollTop.value, duration: 0 })
   // #endif
 }
 
 // 任一弹层打开立即锁定滚动，关闭动画结束后（@after-leave）再解锁
 watch([deliveryPopupVisible, messageDetailVisible], ([deliveryVisible, messageVisible]) => {
   if (deliveryVisible || messageVisible) lockPageScroll()
-})
-
-onPageScroll((e) => {
-  // 锁定期间页面已脱离文档流，忽略此时的滚动值，避免恢复时跳回顶部
-  if (!pageLocked.value) pageScrollTop.value = e.scrollTop
 })
 
 /** 按消息ID加载消息快照，无权限或未关联消息时只展示提示 */
@@ -839,15 +824,6 @@ onReachBottom(() => {
   min-height: 100vh;
   padding-bottom: 30rpx;
   background: #f5f7fb;
-
-  // 弹层打开时页面脱离文档流并保持原滚动位置，避免滑动穿透
-  &.page-locked {
-    position: fixed;
-    right: 0;
-    left: 0;
-    height: 100vh;
-    overflow: hidden;
-  }
 }
 
 /* ============ 渐变 Hero ============ */
@@ -1084,11 +1060,6 @@ onReachBottom(() => {
   font-weight: 600;
   line-height: 32rpx;
   text-align: center;
-
-  &.zero {
-    background: rgba(147, 154, 172, 0.12);
-    color: #a2a8ba;
-  }
 }
 
 .tab-underline {

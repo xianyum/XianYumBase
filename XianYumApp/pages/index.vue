@@ -107,8 +107,7 @@
             </view>
 
             <view class="no-data" v-if="versionList.length === 0 && !loading">
-              <image class="no-data-icon" src="https://a0ai.marscode.cn/api/ide/v1/text_to_image?prompt=no%20data%20empty%20state%20illustration%20minimalist%20soft%20colors&image_size=square" mode="aspectFit"></image>
-              <text class="no-data-text">暂无版本更新记录</text>
+              <wd-empty tip="暂无版本更新记录" icon-size="120rpx" />
             </view>
 
             <view class="page-indicator" v-if="total > 0 && !loading">
@@ -196,6 +195,8 @@ import { queryMqttTotalCount} from '@/api/iot/fish'
 import UpdatePopup from '@/components/update-popup/update-popup.vue';
 import {getLastAppVersion, getAppVersionControlPage} from "@/api/app/appVersionControl";
 import {getMenuClickRank, reportMenuClick} from "@/api/system/menu/menu";
+import { getToken } from '@/utils/auth'
+import { syncMessageBadge } from '@/utils/messageBadge'
 
 const toast = useToast()
 
@@ -477,6 +478,8 @@ onLoad(() => {
 })
 
 onShow(async () => {
+  // 切回首页 Tab 时同步消息未读角标
+  if (getToken()) syncMessageBadge()
   const windowInfo = uni.getWindowInfo()
   statusBarHeight.value = windowInfo.statusBarHeight
   await getUser()
@@ -854,19 +857,11 @@ onPageScroll((e) => {
           }
 
           .no-data {
-            padding: 60rpx 0;
-            text-align: center;
-
-            .no-data-icon {
-              width: 160rpx;
-              height: 160rpx;
-              margin-bottom: 20rpx;
-            }
-
-            .no-data-text {
-              font-size: 26rpx;
-              color: #c0c4cc;
-            }
+            /* 横向 scroll-view 的内容层会带 nowrap，这里复位，避免空态文案与图标错行 */
+            white-space: normal;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 30rpx 0 0;
           }
 
           .page-indicator {

@@ -99,7 +99,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { useStore } from 'vuex'
 import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 import { useDialog } from '@/uni_modules/wot-ui/components/wd-dialog'
@@ -107,6 +107,8 @@ import tab from '@/plugins/tab'
 import defaultAvatar from '@/static/images/profile.jpg'
 import { getUserProfile } from "@/api/system/user";
 import {confirmQrCode, scanQrCode} from "@/api/login";
+import { getToken } from '@/utils/auth'
+import { syncMessageBadge } from '@/utils/messageBadge'
 
 const store = useStore()
 const toast = useToast()
@@ -251,6 +253,11 @@ function handleLogout() {
 onLoad((options) => {
   getUser()
   uni.$on('refreshAvatar', getUser)
+})
+
+onShow(() => {
+  // 切到我的 Tab 时同步消息未读角标
+  if (getToken()) syncMessageBadge()
 })
 
 onUnload(() => {

@@ -359,12 +359,35 @@ const handleRefresh = () => {
 }
 
 const handleCopy = (value) => {
-  uni.setClipboardData({
-    data: value,
-    success: () => {
-      toast.success('已复制')
+  if (!value) return
+  // #ifdef H5
+  // H5 端自行写入剪贴板，避免 uni.setClipboardData 的默认提示与自定义提示重复
+  const showCopied = () => toast.success({ msg: '已复制', zIndex: 3000 })
+  const fallbackCopy = () => {
+    const textarea = document.createElement('textarea')
+    textarea.value = value
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      showCopied()
+    } catch (e) {
+      toast.error({ msg: '复制失败', zIndex: 3000 })
     }
-  })
+    document.body.removeChild(textarea)
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(value).then(showCopied).catch(fallbackCopy)
+  } else {
+    fallbackCopy()
+  }
+  // #endif
+  // #ifndef H5
+  // 非 H5 端由系统自带提示反馈，无需额外 toast
+  uni.setClipboardData({ data: value })
+  // #endif
 }
 
 onLoad((options) => {
