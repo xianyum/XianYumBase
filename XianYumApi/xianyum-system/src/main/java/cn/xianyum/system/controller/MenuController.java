@@ -6,6 +6,7 @@ import cn.xianyum.common.annotation.OperLog;
 import cn.xianyum.common.enums.OperTypeEnum;
 import cn.xianyum.common.enums.PlatformTypeEnum;
 import cn.xianyum.common.utils.Results;
+import cn.xianyum.common.utils.UserContextHolder;
 import cn.xianyum.system.entity.po.MenuEntity;
 import cn.xianyum.system.entity.request.MenuRequest;
 import cn.xianyum.system.entity.response.MenuResponse;
@@ -38,7 +39,9 @@ public class MenuController {
     @GetMapping("/nav")
     @Operation(summary = "获取导航菜单以及权限")
     @OperLog(operType = OperTypeEnum.QUERY, desc = "获取导航菜单以及权限")
-    public Results<List<MenuResponse>> nav(@RequestParam PlatformTypeEnum platformType) {
+    public Results<List<MenuResponse>> nav() {
+        // 客户端类型取自请求头 X-Client-Type，未传时按 PC 处理
+        PlatformTypeEnum platformType = PlatformTypeEnum.getByValue(UserContextHolder.getClientType());
         List<MenuResponse> menuResponses = menuService.getUserMenuList(platformType.getCode());
         return Results.success(menuResponses);
     }

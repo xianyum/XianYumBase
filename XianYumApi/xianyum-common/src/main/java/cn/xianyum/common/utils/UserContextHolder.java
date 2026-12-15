@@ -3,6 +3,7 @@ package cn.xianyum.common.utils;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.constant.Constants;
 import cn.xianyum.common.entity.LoginUser;
+import cn.xianyum.common.enums.PlatformTypeEnum;
 import java.util.Objects;
 
 public class UserContextHolder {
@@ -32,7 +33,7 @@ public class UserContextHolder {
      * @param clientType 请求头 X-Client-Type 的值
      */
     public static void setClientType(String clientType) {
-        CLIENT_TYPE_THREAD_LOCAL.set(StrUtil.blankToDefault(clientType, Constants.CLIENT_PC));
+        CLIENT_TYPE_THREAD_LOCAL.set(StrUtil.blankToDefault(clientType, PlatformTypeEnum.PC.getValue()));
     }
 
     /**
@@ -41,7 +42,7 @@ public class UserContextHolder {
      * @return 客户端类型，未设置时返回 PC
      */
     public static String getClientType() {
-        return StrUtil.blankToDefault(CLIENT_TYPE_THREAD_LOCAL.get(), Constants.CLIENT_PC);
+        return StrUtil.blankToDefault(CLIENT_TYPE_THREAD_LOCAL.get(), PlatformTypeEnum.PC.getValue());
     }
 
     /**
@@ -50,7 +51,7 @@ public class UserContextHolder {
      * @return true 表示 PC 端
      */
     public static boolean isPcClient() {
-        return Constants.CLIENT_PC.equalsIgnoreCase(getClientType());
+        return PlatformTypeEnum.PC.getValue().equalsIgnoreCase(getClientType());
     }
 
     /**

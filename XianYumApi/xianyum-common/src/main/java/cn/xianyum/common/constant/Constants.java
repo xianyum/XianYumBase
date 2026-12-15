@@ -118,10 +118,4 @@ public class Constants {
     /** 客户端类型请求头 */
     public static final String HEADER_CLIENT_TYPE = "X-Client-Type";
 
-    /** 客户端类型：APP */
-    public static final String CLIENT_APP = "APP";
-
-    /** 客户端类型：PC */
-    public static final String CLIENT_PC = "PC";
-
 }

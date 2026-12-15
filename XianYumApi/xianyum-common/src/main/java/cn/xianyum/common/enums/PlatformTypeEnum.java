@@ -39,4 +39,19 @@ public enum PlatformTypeEnum {
     public String getValue() {
         return value;
     }
+
+    /**
+     * 根据客户端类型值解析枚举
+     *
+     * @param value 客户端类型值（pc/app，忽略大小写）
+     * @return 匹配的枚举，未匹配时默认 PC
+     */
+    public static PlatformTypeEnum getByValue(String value) {
+        for (PlatformTypeEnum item : values()) {
+            if (item.value.equalsIgnoreCase(value)) {
+                return item;
+            }
+        }
+        return PC;
+    }
 }

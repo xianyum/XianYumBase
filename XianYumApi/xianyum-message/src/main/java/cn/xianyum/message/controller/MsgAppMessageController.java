@@ -48,8 +48,7 @@ public class MsgAppMessageController {
             @RequestParam(required = false) String cursor,
             @RequestParam int size,
             @RequestParam(required = false) Integer readFlag) {
-        return Results.success(msgAppMessageService.pageInbox(
-                getUserId(), cursor, size, readFlag, UserContextHolder.isPcClient()));
+        return Results.success(msgAppMessageService.pageInbox(getUserId(), cursor, size, readFlag, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "广播消息列表")
@@ -57,15 +56,13 @@ public class MsgAppMessageController {
     public Results<MsgCursorPage<MsgBroadcastItemResponse>> broadcast(
             @RequestParam(required = false) Long cursor,
             @RequestParam int size) {
-        return Results.success(msgAppMessageService.pageBroadcast(
-                getUserId(), cursor, size, UserContextHolder.isPcClient()));
+        return Results.success(msgAppMessageService.pageBroadcast(getUserId(), cursor, size, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "消息详情")
     @GetMapping(value = "/detail/{messageId}")
     public Results<MsgDetailResponse> detail(@PathVariable String messageId) {
-        return Results.success(msgAppMessageService.getDetail(
-                getUserId(), messageId, UserContextHolder.isPcClient()));
+        return Results.success(msgAppMessageService.getDetail(getUserId(), messageId, UserContextHolder.isPcClient()));
     }
 
     @Operation(summary = "标记消息已读")
