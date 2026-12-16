@@ -1,102 +1,114 @@
 <template>
   <view class="env-monitor-page">
-    <!-- 顶部标题 -->
+    <!-- 顶部信息栏：无卡片样式，右侧为记录换水胶囊按钮 -->
     <view class="page-header">
-      <text class="header-title" @click="recordWaterChange">环境监测中心</text>
-      <view class="header-info-row">
-        <text class="update-time">数据更新于 · {{ updateTime }}</text>
-        <text class="water-change-time" v-if="waterChangeLastTime">最近换水 · {{ formatRelativeTime(waterChangeLastTime) }}</text>
+      <view class="header-main">
+        <text class="header-title">环境监测中心</text>
+        <view class="header-info">
+          <text class="info-item">更新于 {{ updateTime || '--' }}</text>
+          <text class="info-dot" v-if="waterChangeLastTime">·</text>
+          <text class="info-item" v-if="waterChangeLastTime">最近换水 {{ formatRelativeTime(waterChangeLastTime) }}</text>
+        </view>
+      </view>
+      <view class="water-change-btn" @click="recordWaterChange">
+        <wd-icon name="plus" size="22rpx" color="#667eea" />
+        <text class="water-change-text">记录换水</text>
       </view>
     </view>
-    <!-- 实时数据卡片 -->
-    <wd-row :gutter="15">
-      <wd-col :span="12" v-for="(item, index) in realTimeData" :key="index">
-        <view class="data-card">
-          <text class="data-label">{{ item.label }}</text>
-          <view class="value-wrap">
-            <text class="data-value">{{ item.value }}{{ item.unit }}</text>
-            <view class="data-trend" :class="item.trend === 'up' ? 'trend-up' : item.trend === 'down' ? 'trend-down' : 'trend-stable'">
-              <text>{{ item.trend === 'up' ? '↑' : item.trend === 'down' ? '↓' : '—' }}</text>
-            </view>
-          </view>
-        </view>
-      </wd-col>
-    </wd-row>
 
-    <!-- 折线图：拆分两组 + 切换按钮 -->
-    <wd-row :gutter="15" class="mt-20">
-      <wd-col :span="24">
-        <view class="chart-section">
-          <!-- 标题 + 切换按钮 -->
-          <view class="section-header">
-            <text class="section-title">环境趋势对比</text>
-            <view class="chart-tabs">
-              <text
-                  class="tab-item"
-                  :class="{active: chartType === '0'}"
-                  @click="switchChartType('0')"
-              >
-                温度数据
-              </text>
-              <text
-                  class="tab-item"
-                  :class="{active: chartType === '1'}"
-                  @click="switchChartType('1')"
-              >
-                湿度&TDS
-              </text>
-              <!-- 保留原有时间范围切换 -->
-              <view class="chart-tabs time-tabs">
-                <text
-                    class="tab-item"
-                    :class="{active: timeRange === '0'}"
-                    @click="switchTimeRange('0')"
-                >
-                  近24小时
-                </text>
-                <text
-                    class="tab-item"
-                    :class="{active: timeRange === '1'}"
-                    @click="switchTimeRange('1')"
-                >
-                  近31天
-                </text>
+    <!-- 实时数据卡片：2×2 布局 -->
+    <view class="data-grid">
+      <view class="data-grid-item" v-for="(item, index) in realTimeData" :key="index">
+        <view class="data-card">
+          <view class="icon-box" :style="{ backgroundColor: item.iconBg }">
+            <wd-icon :name="item.icon" size="30rpx" :color="item.iconColor" />
+          </view>
+          <view class="card-main">
+            <view class="label-row">
+              <text class="data-label">{{ item.label }}</text>
+              <view class="trend-tag" :class="getTrendClass(item.trend)">
+                <wd-icon :name="getTrendIcon(item.trend)" size="16rpx" />
               </view>
             </view>
-          </view>
-
-          <!-- 第一组：室内温度 + 鱼缸温度 -->
-          <view class="charts-box line-box" v-if="chartType === '0'">
-            <qiun-data-charts
-                type="line"
-                :opts="tempLineOpts"
-                :chartData="tempLineChartData"
-                :ontouch="true"
-                @touchstart.stop="handleChartTouch"
-                ref="tempLineChartRef"
-            />
-          </view>
-
-          <!-- 第二组：室内湿度 + 鱼缸TDS -->
-          <view class="charts-box line-box" v-if="chartType === '1'">
-            <qiun-data-charts
-                type="line"
-                :opts="humTdsLineOpts"
-                :chartData="humTdsLineChartData"
-                :ontouch="true"
-                @touchstart.stop="handleChartTouch"
-                ref="humTdsLineChartRef"
-            />
+            <view class="value-wrap">
+              <text class="data-value">{{ item.value ?? '--' }}</text>
+              <text class="data-unit">{{ item.unit }}</text>
+            </view>
           </view>
         </view>
-      </wd-col>
-    </wd-row>
+      </view>
+    </view>
 
-    <!-- 环形图 -->
-    <wd-row :gutter="15" class="mt-15">
-      <wd-col :span="12">
-        <view class="arcbar-item">
-          <text class="arcbar-title">室内湿度</text>
+    <!-- 环境趋势 -->
+    <view class="chart-card mt-20">
+      <view class="section-header">
+        <text class="section-title">环境趋势</text>
+        <view class="seg-control">
+          <view
+              class="seg-item"
+              :class="{ active: timeRange === '0' }"
+              @click="switchTimeRange('0')"
+          >
+            近24小时
+          </view>
+          <view
+              class="seg-item"
+              :class="{ active: timeRange === '1' }"
+              @click="switchTimeRange('1')"
+          >
+            近31天
+          </view>
+        </view>
+      </view>
+      <view class="seg-control seg-type">
+        <view
+            class="seg-item"
+            :class="{ active: chartType === '0' }"
+            @click="switchChartType('0')"
+        >
+          温度数据
+        </view>
+        <view
+            class="seg-item"
+            :class="{ active: chartType === '1' }"
+            @click="switchChartType('1')"
+        >
+          湿度 & TDS
+        </view>
+      </view>
+
+      <!-- 第一组：室内温度 + 鱼缸水温 -->
+      <view class="charts-box line-box" v-if="chartType === '0'">
+        <qiun-data-charts
+            type="line"
+            :opts="tempLineOpts"
+            :chartData="tempLineChartData"
+            :ontouch="true"
+            @touchstart.stop="handleChartTouch"
+            ref="tempLineChartRef"
+        />
+      </view>
+
+      <!-- 第二组：室内湿度 + 鱼缸TDS -->
+      <view class="charts-box line-box" v-if="chartType === '1'">
+        <qiun-data-charts
+            type="line"
+            :opts="humTdsLineOpts"
+            :chartData="humTdsLineChartData"
+            :ontouch="true"
+            @touchstart.stop="handleChartTouch"
+            ref="humTdsLineChartRef"
+        />
+      </view>
+    </view>
+
+    <!-- 水质概览 -->
+    <view class="quality-card mt-20">
+      <view class="section-header">
+        <text class="section-title">水质概览</text>
+      </view>
+      <view class="quality-grid">
+        <view class="quality-item">
           <view class="charts-box arcbar-box">
             <qiun-data-charts
                 type="arcbar"
@@ -105,10 +117,7 @@
             />
           </view>
         </view>
-      </wd-col>
-      <wd-col :span="12">
-        <view class="arcbar-item">
-          <text class="arcbar-title">TDS值</text>
+        <view class="quality-item">
           <view class="charts-box arcbar-box">
             <qiun-data-charts
                 type="arcbar"
@@ -117,8 +126,8 @@
             />
           </view>
         </view>
-      </wd-col>
-    </wd-row>
+      </view>
+    </view>
 
     <liu-drag-button
         @clickBtn="goToAiReport"
@@ -145,7 +154,15 @@ const { proxy } = getCurrentInstance()
 const toast = useToast()
 const dialog = useDialog()
 
-const realTimeData = ref([])
+// 实时数据卡片的静态配置（标题、单位、图标与配色），数据值由接口填充
+const realTimeMeta = [
+  { label: '室内温度', unit: '℃', icon: 'sun', iconColor: '#f59e0b', iconBg: '#fef5e6' },
+  { label: '室内湿度', unit: '%RH', icon: 'cloud', iconColor: '#409eff', iconBg: '#ecf5ff' },
+  { label: '鱼缸水温', unit: '℃', icon: 'Fire', iconColor: '#f56c6c', iconBg: '#fef0f0' },
+  { label: 'TDS值', unit: 'ppm', icon: 'experiment', iconColor: '#22c55e', iconBg: '#eef9f1' }
+]
+
+const realTimeData = ref(realTimeMeta.map(meta => ({ ...meta, value: '--', trend: '' })))
 const chartType = ref('0')
 const timeRange = ref('0')
 const backendLineData = ref({
@@ -158,7 +175,7 @@ const backendLineData = ref({
 const tempLineChartData = ref({})
 const tempLineChartRef = ref(null)
 const tempLineOpts = ref({
-  color: ["#1890FF", "#91CB74"],
+  color: ["#f59e0b", "#f56c6c"],
   padding: [15, 0, 0, 0],
   enableScroll: true,
   legend: {
@@ -169,7 +186,7 @@ const tempLineOpts = ref({
     itemGap: 8,
     textStyle: {
       fontSize: 11,
-      color: "#666"
+      color: "#909399"
     }
   },
   xAxis: {
@@ -193,7 +210,7 @@ const tempLineOpts = ref({
 const humTdsLineChartData = ref({})
 const humTdsLineChartRef = ref(null)
 const humTdsLineOpts = ref({
-  color: ["#FAC858", "#EE6666"],
+  color: ["#409eff", "#22c55e"],
   padding: [15, 0, 0, 0],
   enableScroll: true,
   legend: {
@@ -204,7 +221,7 @@ const humTdsLineOpts = ref({
     itemGap: 8,
     textStyle: {
       fontSize: 11,
-      color: "#666"
+      color: "#909399"
     }
   },
   xAxis: {
@@ -227,42 +244,43 @@ const humTdsLineOpts = ref({
 })
 const humArcbarData = ref({})
 const tdsArcbarData = ref({})
+// TDS 五档水质等级配色配置
 const tdsColorConfig = [
-  { min: 0, max: 50, mainColor: "#1890FF", gradientColor: "#40a9ff", desc: "优质" },
-  { min: 51, max: 100, mainColor: "#91CB74", gradientColor: "#2fc25b", desc: "良好" },
-  { min: 101, max: 200, mainColor: "#FAC858", gradientColor: "#ffab91", desc: "一般" },
-  { min: 201, max: 300, mainColor: "#EE6666", gradientColor: "#4d6bff", desc: "较差" },
-  { min: 301, max: Infinity, mainColor: "#9A60B4", gradientColor: "#d12e2e", desc: "极差" }
+  { min: 0, max: 50, mainColor: "#22c55e", gradientColor: "#6ee7a0", desc: "优质" },
+  { min: 51, max: 100, mainColor: "#3b82f6", gradientColor: "#7aa9ff", desc: "良好" },
+  { min: 101, max: 200, mainColor: "#f59e0b", gradientColor: "#fcd34d", desc: "一般" },
+  { min: 201, max: 300, mainColor: "#f97316", gradientColor: "#fdba74", desc: "较差" },
+  { min: 301, max: Infinity, mainColor: "#ef4444", gradientColor: "#fca5a5", desc: "极差" }
 ]
 const humArcbarOpts = ref({
-  color: ["#91CB74"],
-  title: { name: "0%", fontSize: 28, color: "#91CB74" },
-  subtitle: { name: "室内湿度", fontSize: 20, color: "#666" },
+  color: ["#2fb8a0"],
+  title: { name: "0%", fontSize: 28, color: "#2fb8a0" },
+  subtitle: { name: "室内湿度", fontSize: 13, color: "#909399" },
   extra: {
     arcbar: {
-      width: 10,
-      backgroundColor: "#E9E9E9",
+      width: 12,
+      backgroundColor: "#eef1f5",
       startAngle: 0.75,
       endAngle: 0.25,
       gap: 2,
       linearType: "custom",
-      linearColor: [[0, "#91CB74"], [1, "#2fc25b"]]
+      linearColor: [[0, "#2fb8a0"], [1, "#6fd6c0"]]
     }
   }
 })
 const tdsArcbarOpts = ref({
-  color: ["#EE6666"],
-  title: { name: "0ppm", fontSize: 28, color: "#EE6666" },
-  subtitle: { name: "TDS值", fontSize: 20, color: "#666" },
+  color: ["#22c55e"],
+  title: { name: "0ppm", fontSize: 28, color: "#22c55e" },
+  subtitle: { name: "--", fontSize: 13, color: "#909399" },
   extra: {
     arcbar: {
-      width: 10,
-      backgroundColor: "#E9E9E9",
+      width: 12,
+      backgroundColor: "#eef1f5",
       startAngle: 0.75,
       endAngle: 0.25,
       gap: 2,
       linearType: "custom",
-      linearColor: [[0, "#EE6666"], [1, "#FA7D8D"]]
+      linearColor: [[0, "#22c55e"], [1, "#6ee7a0"]]
     }
   }
 })
@@ -290,6 +308,9 @@ onLoad((options) => {
   proxy.$setPageTitle(options.pageTitle)
 })
 
+/**
+ * 将时间戳格式化为「刚刚 / x分钟前 / x小时前 / x天前」的相对时间描述
+ */
 function formatRelativeTime(timestamp) {
   if (!timestamp) return '';
 
@@ -311,6 +332,27 @@ function formatRelativeTime(timestamp) {
   }
 }
 
+/**
+ * 获取趋势方向对应的图标名称
+ */
+function getTrendIcon(trend) {
+  if (trend === 'up') return 'arrow-up';
+  if (trend === 'down') return 'arrow-down';
+  return 'minus';
+}
+
+/**
+ * 获取趋势标签对应的样式类名
+ */
+function getTrendClass(trend) {
+  if (trend === 'up') return 'trend-up';
+  if (trend === 'down') return 'trend-down';
+  return 'trend-stable';
+}
+
+/**
+ * 点击「记录换水」按钮，二次确认后调用接口记录并刷新数据
+ */
 async function recordWaterChange() {
   dialog.confirm({ msg: '确认记录换水吗？' }).then(async () => {
     const response = await recordWaterChangeApi();
@@ -321,10 +363,16 @@ async function recordWaterChange() {
   }).catch(() => {})
 }
 
+/**
+ * 拦截图表区域触摸事件，避免与页面滚动冲突
+ */
 function handleChartTouch() {
   return false;
 }
 
+/**
+ * 切换折线图展示的数据分组（温度 / 湿度&TDS）
+ */
 function switchChartType(type) {
   chartType.value = type;
   nextTick(() => {
@@ -332,11 +380,17 @@ function switchChartType(type) {
   });
 }
 
+/**
+ * 切换折线图的时间范围（近24小时 / 近31天）并重新拉取趋势数据
+ */
 function switchTimeRange(range) {
   timeRange.value = range;
   getLineData();
 }
 
+/**
+ * 将后端返回的 X 轴时间标签格式化为精简展示文本
+ */
 function formatXAxisLabel(label, range) {
   if (!label) return '';
   if (range === '0') {
@@ -357,6 +411,9 @@ function formatXAxisLabel(label, range) {
   return label;
 }
 
+/**
+ * 根据多组数据计算 Y 轴的最大最小值范围（含 5% 边距）
+ */
 function calculateYAxisRange(dataLists) {
   const allData = dataLists.flat().filter(item => {
     return item !== null && item !== undefined && !isNaN(Number(item));
@@ -383,16 +440,19 @@ function calculateYAxisRange(dataLists) {
   };
 }
 
+/**
+ * 查询最新环境监测数据，更新实时数据卡片、换水信息与水质环形图
+ */
 async function fetchEnvData() {
   try {
     const response = await queryLatestData();
     if (response.code === 200 && response.data) {
       const data = response.data;
       realTimeData.value = [
-        { label: '室内温度', value: data.indoorTemp, unit: '℃', trend: data.indoorTempTrend },
-        { label: '室内湿度', value: data.indoorHumidity, unit: '%RH', trend: data.indoorHumidityTrend },
-        { label: '鱼缸水温', value: data.fishTankTemp, unit: '℃', trend: data.fishTankTempTrend },
-        { label: 'TDS值', value: data.fishTankTds, unit: 'ppm', trend: data.fishTankTdsTrend }
+        { ...realTimeMeta[0], value: data.indoorTemp, trend: data.indoorTempTrend },
+        { ...realTimeMeta[1], value: data.indoorHumidity, trend: data.indoorHumidityTrend },
+        { ...realTimeMeta[2], value: data.fishTankTemp, trend: data.fishTankTempTrend },
+        { ...realTimeMeta[3], value: data.fishTankTds, trend: data.fishTankTdsTrend }
       ];
       waterChangeLastTime.value = data.waterChangeLastTime
       const createTime = new Date(data.createTime);
@@ -404,11 +464,14 @@ async function fetchEnvData() {
   }
 }
 
+/**
+ * 根据实时数据更新湿度与 TDS 两个环形图的配置与数据
+ */
 function updateArcbarData() {
   const humValue = realTimeData.value[1].value;
   humArcbarOpts.value.title.name = `${humValue}%`;
   humArcbarData.value = {
-    series: [{ name: "室内湿度", color: "#91CB74", data: humValue / 100 }]
+    series: [{ name: "室内湿度", color: "#2fb8a0", data: humValue / 100 }]
   };
 
   const tdsValue = realTimeData.value[3].value;
@@ -425,6 +488,9 @@ function updateArcbarData() {
   };
 }
 
+/**
+ * 根据 TDS 数值匹配对应的水质等级配置
+ */
 function getTdsConfigByValue(value) {
   for (const config of tdsColorConfig) {
     if (value >= config.min && value <= config.max) {
@@ -434,6 +500,9 @@ function getTdsConfigByValue(value) {
   return tdsColorConfig[tdsColorConfig.length - 1];
 }
 
+/**
+ * 拉取环境趋势折线图数据，并同步更新两组图表数据与 Y 轴范围
+ */
 async function getLineData() {
   try {
     const response = await getReportLineData({ dateType: timeRange.value });
@@ -480,6 +549,9 @@ async function getLineData() {
   }
 }
 
+/**
+ * 将当前展示的折线图滚动到最新数据位置
+ */
 function scrollToLatestData() {
   nextTick(() => {
     const categoryLength = backendLineData.value.xaxisDataList.length;
@@ -499,6 +571,9 @@ function scrollToLatestData() {
   });
 }
 
+/**
+ * 调用 AI 分析接口，有结果时跳转到 Markdown 报告页
+ */
 async function goToAiReport() {
   try {
     const response = await doAiAnalysis();
@@ -520,74 +595,129 @@ async function goToAiReport() {
 <style scoped lang="scss">
 .env-monitor-page {
   min-height: 100vh;
-  background-color: #f5f7fa;
-  padding: 15rpx;
+  background-color: #f5f6fa;
+  padding: 24rpx 24rpx 200rpx;
   box-sizing: border-box;
 }
 
-.mt-15 { margin-top: 15rpx; }
-.mt-20 { margin-top: 20rpx; }
+.mt-20 {
+  margin-top: 20rpx;
+}
 
+/* 顶部信息栏 */
 .page-header {
-  margin-bottom: 15rpx;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 4rpx 20rpx;
+  box-sizing: border-box;
+
+  .header-main {
+    flex: 1;
+    min-width: 0;
+  }
 
   .header-title {
-    font-size: 32rpx;
+    font-size: 40rpx;
     font-weight: 600;
-    color: #303133;
+    color: #1f2329;
+    line-height: 1.3;
   }
 
-  .header-info-row {
-    margin-top: 8rpx;
+  .header-info {
+    margin-top: 12rpx;
     display: flex;
     align-items: center;
-    gap: 30rpx;
+    flex-wrap: wrap;
+    row-gap: 6rpx;
   }
 
-  .update-time {
-    font-size: 20rpx;
+  .info-item {
+    font-size: 22rpx;
     color: #909399;
+    line-height: 1.4;
   }
 
-  .water-change-time {
-    font-size: 20rpx;
-    color: #909399;
+  .info-dot {
+    margin: 0 12rpx;
+    font-size: 22rpx;
+    color: #c0c4cc;
+    line-height: 1.4;
   }
+}
+
+/* 记录换水胶囊按钮 */
+.water-change-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  height: 60rpx;
+  padding: 0 24rpx;
+  margin-left: 20rpx;
+  border-radius: 30rpx;
+  background-color: #f4f5fe;
+  border: 1rpx solid #e6e9fc;
+  box-sizing: border-box;
+  flex-shrink: 0;
+
+  .water-change-text {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #667eea;
+    line-height: 1;
+  }
+}
+
+/* 实时数据 2×2 卡片 */
+.data-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.data-grid-item {
+  width: calc((100% - 16rpx) / 2);
+  margin-bottom: 16rpx;
+  box-sizing: border-box;
 }
 
 .data-card {
   background-color: #fff;
-  border-radius: 10rpx;
-  padding: 20rpx 15rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
-  height: 120rpx;
+  border-radius: 20rpx;
+  padding: 20rpx;
+  border: 1rpx solid #f0f1f5;
+  box-shadow: 0 4rpx 16rpx rgba(31, 35, 41, 0.03);
+  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
 
-  .data-label {
-    font-size: 24rpx;
-    color: #606266;
-    line-height: 1.2;
+  .icon-box {
+    width: 56rpx;
+    height: 56rpx;
+    border-radius: 16rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
-  .value-wrap {
+  .card-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .label-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8rpx;
   }
 
-  .data-value {
-    font-size: 34rpx;
-    font-weight: 600;
-    color: #303133;
-    line-height: 1;
-  }
-
-  .data-trend {
-    font-size: 22rpx;
-    width: 36rpx;
-    height: 36rpx;
+  .trend-tag {
+    width: 32rpx;
+    height: 32rpx;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -595,116 +725,158 @@ async function goToAiReport() {
     flex-shrink: 0;
   }
 
-  .trend-up { background-color: #fef0f0; color: #f56c6c; }
-  .trend-down { background-color: #f0f9ff; color: #409eff; }
-  .trend-stable { background-color: #f5f5f5; color: #909399; }
+  .data-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 22rpx;
+    color: #8a9099;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .value-wrap {
+    margin-top: 8rpx;
+    display: flex;
+    align-items: baseline;
+    gap: 6rpx;
+  }
+
+  .data-value {
+    font-size: 36rpx;
+    font-weight: 600;
+    color: #1f2329;
+    line-height: 1.1;
+  }
+
+  .data-unit {
+    font-size: 20rpx;
+    color: #909399;
+    line-height: 1;
+  }
 }
 
-.chart-section {
+.trend-up {
+  background-color: #fef0f0;
+  color: #f56c6c;
+}
+
+.trend-down {
+  background-color: #ecf5ff;
+  color: #409eff;
+}
+
+.trend-stable {
+  background-color: #f5f6fa;
+  color: #909399;
+}
+
+/* 内容卡片通用样式 */
+.chart-card,
+.quality-card {
   background-color: #fff;
-  border-radius: 10rpx;
-  padding: 15rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
+  border-radius: 20rpx;
+  padding: 20rpx;
+  border: 1rpx solid #f0f1f5;
+  box-shadow: 0 4rpx 16rpx rgba(31, 35, 41, 0.03);
+  box-sizing: border-box;
 }
 
 .section-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 10rpx;
-  > .chart-tabs {
-    display: flex;
-    align-items: center;
-    height: 28px;
-  }
+  justify-content: space-between;
+  margin-bottom: 16rpx;
 }
 
 .section-title {
-  font-size: 26rpx;
-  color: #303133;
-  font-weight: 500;
-  display: block;
-  line-height: 28px;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2329;
+  line-height: 1.3;
 }
 
-.chart-tabs {
+/* 分段控件：浅灰容器 + 纯白选中滑块 + 淡主色细边 */
+.seg-control {
   display: flex;
-  gap: 4px;
-  background: #f5f5f5;
-  border-radius: 16px;
-  padding: 2px;
-  box-sizing: border-box;
   align-items: center;
+  background-color: #f5f6fa;
+  border-radius: 999rpx;
+  padding: 4rpx;
+  box-sizing: border-box;
   flex-shrink: 0;
-
-  &.time-tabs {
-    margin-left: 8px;
-  }
 }
 
-.tab-item {
-  padding: 0 8px;
-  font-size: 10px;
-  color: #606266;
-  border-radius: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.seg-item {
+  height: 48rpx;
+  padding: 0 20rpx;
+  font-size: 22rpx;
+  color: #8a9099;
+  line-height: 48rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid transparent;
+  box-sizing: border-box;
   white-space: nowrap;
-  height: 24px;
-  line-height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  flex-shrink: 0;
+  transition: all 0.2s ease;
 
   &.active {
-    color: #fff;
-    background-color: #1890FF;
-    box-shadow: 0 1px 2px rgba(24, 144, 255, 0.2);
+    color: #667eea;
+    font-weight: 500;
+    background-color: #fff;
+    border-color: #e6e9fc;
+    box-shadow: 0 2rpx 8rpx rgba(102, 126, 234, 0.12);
   }
 }
 
-.line-box {
+.seg-type {
+  display: flex;
   width: 100%;
-  height: 300px;
+  margin-bottom: 12rpx;
+
+  .seg-item {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+.charts-box {
+  width: 100%;
   user-select: none;
   -webkit-user-select: none;
   box-sizing: border-box;
 }
 
-.arcbar-item {
-  background-color: #fff;
-  border-radius: 10rpx;
-  padding: 15rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.03);
-  text-align: center;
+.line-box {
+  height: 240px;
+}
+
+/* 水质概览 */
+.quality-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quality-item {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.arcbar-title {
-  font-size: 26rpx;
-  color: #303133;
-  font-weight: 500;
-  display: block;
-  margin-bottom: 10rpx;
-  line-height: 1;
-}
-
 .arcbar-box {
   width: 100%;
-  height: 200px;
-  box-sizing: border-box;
+  height: 160px;
 }
 
 /* 只当前页面生效的AI悬浮按钮样式 */
 ::v-deep .ai-drag-btn .movable-view {
   width: 100rpx !important;
   height: 100rpx !important;
-  background: linear-gradient(360deg, #cb28f8 0%, #6EA8FF 100%) !important;
-  box-shadow: 0px 4rpx 12rpx 0px #ADC3F8 !important;
+  background: linear-gradient(360deg, #667eea 0%, #764ba2 100%) !important;
+  box-shadow: 0px 4rpx 12rpx 0px rgba(102, 126, 234, 0.35) !important;
   border-radius: 50rpx !important;
   color: #FFFFFF !important;
   font-size: 26rpx !important;
@@ -712,5 +884,4 @@ async function goToAiReport() {
   align-items: center !important;
   justify-content: center !important;
 }
-
 </style>

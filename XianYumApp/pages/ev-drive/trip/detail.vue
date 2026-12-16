@@ -417,7 +417,8 @@ const toggleSpeed = () => {
 
 const seekProgress = (e) => {
   if (trackList.value.length <= 1) return
-  const query = uni.createSelectorQuery().in(proxy)
+  // Vue3 App 端页面使用 <script setup> 时，.in(proxy) 会把 _page 解析成页面暴露代理（无 $page）导致读取 meta 报错
+  const query = uni.createSelectorQuery()
   query.select('.progress-bar').boundingClientRect()
   query.exec((res) => {
     if (res && res[0]) {

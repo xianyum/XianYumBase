@@ -825,7 +825,7 @@ export default {
       if (duration < 1000) return;
       let chartdom = uni
         .createSelectorQuery()
-        // #ifndef MP-ALIPAY
+        // #ifndef MP-ALIPAY || APP-VUE
         .in(this)
         // #endif
         .select('#ChartBoxId'+this.cid)
@@ -877,7 +877,7 @@ export default {
       let cid = this.cid
       let chartdom = uni
         .createSelectorQuery()
-        // #ifndef MP-ALIPAY
+        // #ifndef MP-ALIPAY || APP-VUE
         .in(this)
         // #endif
         .select('#ChartBoxId'+cid)
@@ -1018,7 +1018,10 @@ export default {
           }
         },this);
       }else{
-        const query = uni.createSelectorQuery().in(this)
+        const query = uni.createSelectorQuery()
+        // #ifndef APP-VUE
+        query.in(this)
+        // #endif
         query
           .select('#' + this.cid)
           .fields({ node: true, size: true })
@@ -1105,8 +1108,10 @@ export default {
       if (this.inScrollView === true || this.inAli) {
         let chartdom = uni
           .createSelectorQuery()
-          // #ifndef MP-ALIPAY
+          // #ifndef MP-ALIPAY || APP-VUE
           .in(this)
+          // #endif
+          // #ifndef MP-ALIPAY
           .select('#ChartBoxId'+cid)
           // #endif
           // #ifdef MP-ALIPAY
@@ -1520,7 +1525,9 @@ export default {
     },
     touchStart(e) {
       let cid = this.rid
-      let ontouch = cfu.option[cid].ontouch
+      let opt = cfu.option[cid]
+      if(!opt) return;
+      let ontouch = opt.ontouch
       if(ontouch == false) return;
       if(cfu.option[cid].enableScroll === true && e.touches.length == 1){
         cfu.instance[cid].scrollStart(e);
@@ -1529,7 +1536,9 @@ export default {
     },
     touchMove(e) {
       let cid = this.rid
-      let ontouch = cfu.option[cid].ontouch
+      let opt = cfu.option[cid]
+      if(!opt) return;
+      let ontouch = opt.ontouch
       if(ontouch == false) return;
       if(cfu.option[cid].enableScroll === true && e.changedTouches.length == 1){
         cfu.instance[cid].scroll(e);
@@ -1549,7 +1558,9 @@ export default {
     },
     touchEnd(e) {
       let cid = this.rid
-      let ontouch = cfu.option[cid].ontouch
+      let opt = cfu.option[cid]
+      if(!opt) return;
+      let ontouch = opt.ontouch
       if(ontouch == false) return;
       if(cfu.option[cid].enableScroll === true && e.touches.length == 0){
         cfu.instance[cid].scrollEnd(e);

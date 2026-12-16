@@ -59,10 +59,12 @@
 				let sysInfo = uni.getSystemInfoSync()
 				this.windowWidth = sysInfo.windowWidth
 				this.windowHeight = sysInfo.windowHeight
-				let view = uni.createSelectorQuery().in(this).select(".movable-view")
-				view.boundingClientRect(rect => {
-					this.btnWidth = rect.width
-					this.btnHeight = rect.height
+				// Vue3 App 端页面使用 <script setup> 时，组件 $root 是页面暴露代理（无 $page），
+				// 调用 .in(this) 会触发运行时读取 $page.meta 报错，这里改用页面级查询
+				let fallbackSize = uni.upx2px(100)
+				uni.createSelectorQuery().select(".movable-view").boundingClientRect(rect => {
+					this.btnWidth = (rect && rect.width) || fallbackSize
+					this.btnHeight = (rect && rect.height) || fallbackSize
 					this.x = this.old.x
 					this.y = this.old.y
 					this.$nextTick(res => {
