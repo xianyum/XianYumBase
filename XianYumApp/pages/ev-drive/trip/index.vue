@@ -440,7 +440,6 @@ $color-border: #ebeef5;
   align-items: center;
   gap: 20rpx;
   padding: 20rpx 24rpx;
-  padding-top: calc(20rpx + env(safe-area-inset-top));
   background-color: $bg-card;
   box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
 

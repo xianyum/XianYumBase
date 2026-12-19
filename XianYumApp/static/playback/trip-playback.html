@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>轨迹回放</title>
+  <link rel="stylesheet" href="./leaflet.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #eef0f3;
+    }
+    /* 轨迹起点/终点标记 */
+    .pin {
+      position: relative;
+      width: 48px;
+      height: 48px;
+    }
+    .pin img {
+      width: 48px;
+      height: 48px;
+      display: block;
+    }
+    .pin-label {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 11px;
+      line-height: 1;
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+    .pin-label.start { background: #409eff; }
+    .pin-label.end { background: #f56c6c; }
+    /* 小车标记 */
+    .car-wrap {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .car-rot {
+      width: 44px;
+      height: 44px;
+      transform-origin: center center;
+      will-change: transform;
+    }
+    .car-rot img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+    }
+    /* 底部控制面板 */
+    .panel {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 1000;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 14px 16px 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+      box-sizing: border-box;
+    }
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .time-text {
+      font-size: 13px;
+      color: #606266;
+      font-variant-numeric: tabular-nums;
+      font-family: SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #909399;
+    }
+    .legend-line {
+      width: 16px;
+      height: 4px;
+      border-radius: 2px;
+      background: #667eea;
+    }
+    /* 进度条 */
+    .progress {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      outline: none;
+      margin: 6px 0 10px;
+      background: #e8e8e8;
+    }
+    .progress::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #667eea;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(102, 126, 234, 0.5);
+    }
+    .progress::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #667eea;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(102, 126, 234, 0.5);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ctrl-side {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+    .ctrl-side.right {
+      justify-content: flex-end;
+    }
+    .speed-btn {
+      min-width: 58px;
+      height: 34px;
+      padding: 0 14px;
+      border: 1px solid #dcdfe6;
+      border-radius: 999px;
+      background: #f5f6ff;
+      color: #667eea;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .speed-btn:active {
+      opacity: 0.8;
+    }
+    .play-btn {
+      width: 52px;
+      height: 52px;
+      border: none;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .play-btn:active {
+      transform: scale(0.95);
+    }
+    .play-btn svg {
+      width: 24px;
+      height: 24px;
+      fill: #ffffff;
+    }
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      border-radius: 50%;
+      background: #f5f5f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .icon-btn:active {
+      opacity: 0.8;
+    }
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: #606266;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    /* 异常提示 */
+    .tip {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2000;
+      padding: 12px 20px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #ffffff;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="panel">
+    <div class="info-row">
+      <span class="time-text" id="timeText">--:--:--</span>
+      <span class="legend"><span class="legend-line"></span>行驶轨迹</span>
+    </div>
+    <input class="progress" id="progress" type="range" min="0" max="1000" step="1" value="0" />
+    <div class="controls">
+      <div class="ctrl-side">
+        <button class="speed-btn" id="speedBtn" type="button">1x</button>
+      </div>
+      <button class="play-btn" id="playBtn" type="button" aria-label="播放">
+        <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+      </button>
+      <div class="ctrl-side right">
+        <button class="icon-btn" id="resetBtn" type="button" aria-label="重置">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tip" id="tip"></div>
+
+  <script src="./leaflet.js"></script>
+  <script>
+    (function () {
+      var tipEl = document.getElementById('tip')
+      // 显示提示信息
+      function showTip(msg) {
+        tipEl.textContent = msg
+        tipEl.style.display = 'block'
+      }
+
+      // 解析 URL 参数：st 为行程开始时间戳（毫秒），d 为压缩后的轨迹点串
+      var params = new URLSearchParams(window.location.search)
+      var startMs = Number(params.get('st')) || 0
+      var raw = params.get('d') || ''
+      if (!raw) {
+        showTip('暂无轨迹数据')
+        return
+      }
+
+      // 轨迹点格式：lat,lng,t;lat,lng,t;...
+      var points = []
+      raw.split(';').forEach(function (item) {
+        var arr = item.split(',')
+        if (arr.length < 3) return
+        var lat = Number(arr[0])
+        var lng = Number(arr[1])
+        if (!isFinite(lat) || !isFinite(lng)) return
+        points.push({
+          lat: lat,
+          lng: lng,
+          t: Number(arr[2]) || 0
+        })
+      })
+      if (points.length < 2) {
+        showTip('轨迹点不足，无法回放')
+        return
+      }
+      if (typeof L === 'undefined') {
+        showTip('地图组件加载失败')
+        return
+      }
+
+      // 初始化地图：使用高德底图瓦片（GCJ-02 坐标，与轨迹坐标一致）
+      var map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false,
+        minZoom: 3,
+        maxZoom: 19
+      })
+      L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+        subdomains: ['1', '2', '3', '4'],
+        minZoom: 3,
+        maxZoom: 19
+      }).addTo(map)
+
+      var latLngs = points.map(function (p) {
+        return [p.lat, p.lng]
+      })
+
+      // 轨迹线：白色描边 + 主题蓝紫
+      L.polyline(latLngs, {
+        color: '#ffffff',
+        weight: 9,
+        opacity: 0.9,
+        lineJoin: 'round',
+        lineCap: 'round'
+      }).addTo(map)
+      L.polyline(latLngs, {
+        color: '#667eea',
+        weight: 5,
+        opacity: 1,
+        lineJoin: 'round',
+        lineCap: 'round'
+      }).addTo(map)
+
+      // 起点/终点标记
+      function createPin(icon, label, cls) {
+        return L.divIcon({
+          className: '',
+          html: '<div class="pin"><img src="' + icon + '" /><div class="pin-label ' + cls + '">' + label + '</div></div>',
+          iconSize: [48, 48],
+          iconAnchor: [24, 24]
+        })
+      }
+      var start = points[0]
+      var end = points[points.length - 1]
+      L.marker([start.lat, start.lng], {
+        icon: createPin('../images/map/start.png', '起点', 'start'),
+        interactive: false
+      }).addTo(map)
+      L.marker([end.lat, end.lng], {
+        icon: createPin('../images/map/end.png', '终点', 'end'),
+        interactive: false
+      }).addTo(map)
+
+      // 小车标记：仅负责位置平移，图标为侧视造型不做旋转
+      var carIcon = L.divIcon({
+        className: '',
+        html: '<div class="car-wrap"><div class="car-rot"><img src="../images/map/car.png" /></div></div>',
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      })
+      var carMarker = L.marker([start.lat, start.lng], {
+        icon: carIcon,
+        interactive: false,
+        zIndexOffset: 1000
+      }).addTo(map)
+
+      // 地图视野适配整条路线，底部预留控制面板高度
+      map.fitBounds(L.latLngBounds(latLngs), {
+        paddingTopLeft: [30, 30],
+        paddingBottomRight: [30, 160],
+        maxZoom: 17
+      })
+
+      // 格式化时间：时间戳存在时按真实时间显示，否则按偏移秒数显示
+      function formatClock(tSec) {
+        if (startMs > 0) {
+          var d = new Date(startMs + tSec * 1000)
+          return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) {
+            return n < 10 ? '0' + n : '' + n
+          }).join(':')
+        }
+        var total = Math.floor(tSec)
+        var h = Math.floor(total / 3600)
+        var m = Math.floor((total % 3600) / 60)
+        var s = total % 60
+        return [h, m, s].map(function (n) {
+          return n < 10 ? '0' + n : '' + n
+        }).join(':')
+      }
+
+      var speedOptions = [1, 2, 4, 8, 16, 32, 64]
+      var speedIndex = 0
+      var speed = speedOptions[0]
+      // 1 倍速下每个轨迹点耗时 500ms，与行程详情页原有回放节奏保持一致
+      var MS_PER_POINT = 500
+      var totalBase = (points.length - 1) * (MS_PER_POINT / 1000)
+      var elapsed = 0
+      var playing = false
+      var rafId = null
+      var lastTime = 0
+      var isSeeking = false
+
+      var progressEl = document.getElementById('progress')
+      var timeTextEl = document.getElementById('timeText')
+      var speedBtn = document.getElementById('speedBtn')
+      var playBtn = document.getElementById('playBtn')
+      var playIcon = document.getElementById('playIcon')
+      var resetBtn = document.getElementById('resetBtn')
+
+      var PLAY_SVG = '<path d="M8 5v14l11-7z"></path>'
+      var PAUSE_SVG = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"></path>'
+
+      // 按当前进度更新小车位置、朝向、进度条与时间文本
+      function render() {
+        var ratio = totalBase > 0 ? Math.max(0, Math.min(1, elapsed / totalBase)) : 0
+        var maxIndex = points.length - 1
+        var pos = ratio * maxIndex
+        var i = Math.floor(pos)
+        var j = Math.min(i + 1, maxIndex)
+        var t = pos - i
+        var a = points[i]
+        var b = points[j]
+        var lat = a.lat + (b.lat - a.lat) * t
+        var lng = a.lng + (b.lng - a.lng) * t
+
+        // 小车图标为侧视卡通造型，不做旋转朝向处理，保持正立展示
+        carMarker.setLatLng([lat, lng])
+
+        if (!isSeeking) {
+          var sliderVal = Math.round(ratio * 1000)
+          progressEl.value = sliderVal
+        }
+        progressEl.style.background = 'linear-gradient(to right, #667eea ' + (ratio * 100).toFixed(1) + '%, #e8e8e8 ' + (ratio * 100).toFixed(1) + '%)'
+        timeTextEl.textContent = formatClock(a.t + (b.t - a.t) * t)
+      }
+
+      // 切换播放/暂停图标
+      function updatePlayIcon() {
+        playIcon.innerHTML = playing ? PAUSE_SVG : PLAY_SVG
+      }
+
+      // 动画主循环：基于真实时间差推进，保证不同倍速下速度准确
+      function tick(now) {
+        if (!playing) return
+        var dt = Math.min((now - lastTime) / 1000, 0.1)
+        lastTime = now
+        elapsed += dt * speed
+        if (elapsed >= totalBase) {
+          elapsed = totalBase
+          playing = false
+          updatePlayIcon()
+          render()
+          return
+        }
+        render()
+        rafId = requestAnimationFrame(tick)
+      }
+
+      // 开始播放
+      function play() {
+        if (elapsed >= totalBase) {
+          elapsed = 0
+        }
+        playing = true
+        updatePlayIcon()
+        lastTime = performance.now()
+        if (rafId) cancelAnimationFrame(rafId)
+        rafId = requestAnimationFrame(tick)
+      }
+
+      // 暂停播放
+      function pause() {
+        playing = false
+        updatePlayIcon()
+        if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = null
+        }
+      }
+
+      // 播放/暂停按钮
+      playBtn.addEventListener('click', function () {
+        if (playing) {
+          pause()
+        } else {
+          play()
+        }
+      })
+
+      // 倍速循环切换
+      speedBtn.addEventListener('click', function () {
+        speedIndex = (speedIndex + 1) % speedOptions.length
+        speed = speedOptions[speedIndex]
+        speedBtn.textContent = speed + 'x'
+      })
+
+      // 重置到起点
+      resetBtn.addEventListener('click', function () {
+        pause()
+        elapsed = 0
+        render()
+      })
+
+      // 进度条拖动
+      progressEl.addEventListener('input', function () {
+        isSeeking = true
+        elapsed = (Number(progressEl.value) / 1000) * totalBase
+        lastTime = performance.now()
+        render()
+      })
+      progressEl.addEventListener('change', function () {
+        isSeeking = false
+        if (playing) {
+          lastTime = performance.now()
+        }
+      })
+      progressEl.addEventListener('pointerdown', function () {
+        isSeeking = true
+      })
+      progressEl.addEventListener('pointerup', function () {
+        isSeeking = false
+        if (playing) {
+          lastTime = performance.now()
+        }
+      })
+
+      render()
+    })()
+  </script>
+</body>
+</html>

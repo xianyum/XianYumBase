@@ -371,7 +371,7 @@ page {
 
 // 分组标题
 .section-title {
-  margin: 40rpx 10rpx 18rpx;
+  margin: 34rpx 10rpx 16rpx;
   font-size: 26rpx;
   color: #8a93a6;
   letter-spacing: 1rpx;
@@ -389,7 +389,7 @@ page {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 26rpx 30rpx;
+  padding: 23rpx 28rpx;
   border-bottom: 1rpx solid #f1f3f8;
 
   &:last-child {
@@ -402,10 +402,10 @@ page {
   }
 
   .menu-icon-box {
-    width: 68rpx;
-    height: 68rpx;
-    border-radius: 20rpx;
-    margin-right: 24rpx;
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 19rpx;
+    margin-right: 22rpx;
     display: flex;
     align-items: center;
     justify-content: center;

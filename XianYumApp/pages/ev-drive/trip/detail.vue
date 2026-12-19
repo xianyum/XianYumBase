@@ -106,27 +106,10 @@
       <view class="bottom-space"></view>
     </view>
 
-    <view class="playback-bar" v-if="trackList.length > 0">
-      <view class="progress-container">
-        <view class="progress-bar" @tap="seekProgress">
-          <view class="progress-fill" :style="{ width: progressPercent + '%' }"></view>
-          <view class="progress-thumb" :style="{ left: progressPercent + '%' }"></view>
-        </view>
-      </view>
-      <view class="playback-controls">
-        <view class="control-item" @tap="toggleSpeed">
-          <text class="speed-text">{{ playbackSpeed }}x</text>
-        </view>
-        <view class="control-item play-btn" @tap="togglePlay">
-          <image class="play-icon" src="/static/images/map/play.png" v-if="!isPlaying"></image>
-          <image class="play-icon" src="/static/images/map/pause.png" v-else></image>
-        </view>
-        <view class="control-item" @tap="resetPlayback">
-          <wd-icon name="refresh" size="40rpx" color="#666" />
-        </view>
-      </view>
-      <view class="time-display">
-        <text class="time-label">{{ currentPlaybackTime }}</text>
+    <view class="playback-entry" v-if="trackList.length > 1">
+      <view class="entry-btn" @tap="goPlayback">
+        <wd-icon name="play-arrow-fill" size="32rpx" color="#fff" />
+        <text class="entry-text">轨迹回放</text>
       </view>
     </view>
 
@@ -136,7 +119,7 @@
 
 <script setup>
 import { ref, computed, getCurrentInstance } from 'vue'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { onLoad } from '@dcloudio/uni-app'
 import { getTripById } from '@/api/ev-drive/list'
 import { useToast } from '@/uni_modules/wot-ui/components/wd-toast'
 
@@ -150,22 +133,17 @@ const mapCenter = ref({ latitude: 34.24, longitude: 108.90 })
 const mapScale = ref(13)
 const polyline = ref([])
 const allTrackPoints = ref([])
-const isPlaying = ref(false)
-const currentIndex = ref(0)
-const playbackSpeed = ref(1)
+const tripId = ref('')
 const distanceKm = ref('0.0')
 const durationText = ref('-')
 const avgSpeed = ref(0)
-const playbackSpeedOptions = [1, 4, 16, 32]
-const showCarMarker = ref(false)
-let playTimer = null
 
+// 起点/终点标记
 const markers = computed(() => {
   if (trackList.value.length === 0) return []
   const start = trackList.value[0]
   const end = trackList.value[trackList.value.length - 1]
-  const curPoint = trackList.value[currentIndex.value] || start
-  const list = [
+  return [
     {
       id: 1,
       latitude: Number(start.lat),
@@ -201,29 +179,6 @@ const markers = computed(() => {
       }
     }
   ]
-  if (showCarMarker.value) {
-    list.push({
-      id: 3,
-      latitude: Number(curPoint.lat),
-      longitude: Number(curPoint.lon),
-      width: 56,
-      height: 56,
-      iconPath: '/static/images/map/car.png',
-      rotate: curPoint.heading || 0
-    })
-  }
-  return list
-})
-
-const progressPercent = computed(() => {
-  if (trackList.value.length <= 1) return 0
-  return (currentIndex.value / (trackList.value.length - 1)) * 100
-})
-
-const currentPlaybackTime = computed(() => {
-  if (trackList.value.length === 0) return ''
-  const point = trackList.value[currentIndex.value]
-  return point ? formatTimeOnly(point.reportTime) : ''
 })
 
 const getDurationMs = (startStr, endStr) => {
@@ -250,15 +205,6 @@ const formatDateTime = (dateStr) => {
   const h = String(d.getHours()).padStart(2, '0')
   const mi = String(d.getMinutes()).padStart(2, '0')
   return `${y}-${m}-${day} ${h}:${mi}`
-}
-
-const formatTimeOnly = (dateStr) => {
-  if (!dateStr) return ''
-  const d = new Date(dateStr)
-  const h = String(d.getHours()).padStart(2, '0')
-  const mi = String(d.getMinutes()).padStart(2, '0')
-  const s = String(d.getSeconds()).padStart(2, '0')
-  return `${h}:${mi}:${s}`
 }
 
 const stripProvince = (address) => {
@@ -302,9 +248,9 @@ const calcMapBounds = (points) => {
   const windowInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
   const mapWidth = windowInfo.windowWidth || 375
   const mapHeight = uni.upx2px(600)
-  // 预留边距：上下各 56px 给起终点标记与气泡，左右各 28px
-  const availWidth = Math.max(mapWidth - 56, 80)
-  const availHeight = Math.max(mapHeight - 112, 80)
+  // 预留边距：上下各 40px 给起终点标记与气泡，左右各 16px，避免留白过大导致缩放级别偏小
+  const availWidth = Math.max(mapWidth - 32, 80)
+  const availHeight = Math.max(mapHeight - 80, 80)
 
   const cosLat = Math.cos(centerLat * Math.PI / 180)
   // 经纬度跨度换算成地面米数
@@ -314,7 +260,14 @@ const calcMapBounds = (points) => {
   const base = 156543.03392 * cosLat
   const zoomForLat = Math.log2(base * availHeight / latMeters)
   const zoomForLon = Math.log2(base * availWidth / lonMeters)
-  const scale = Math.max(3, Math.min(18, Math.floor(Math.min(zoomForLat, zoomForLon))))
+  let scale = Math.floor(Math.min(zoomForLat, zoomForLon))
+  // 缩放级别向下取整后路线可能明显偏小，若提升一级仍能落在紧凑边距内则取更高一级，让路线尽量铺满视野
+  const nextScale = scale + 1
+  const pxPerMeterNext = Math.pow(2, nextScale) / base
+  if (latMeters * pxPerMeterNext <= mapHeight - 24 && lonMeters * pxPerMeterNext <= mapWidth - 12) {
+    scale = nextScale
+  }
+  scale = Math.max(3, Math.min(18, scale))
 
   return {
     center: { latitude: centerLat, longitude: centerLon },
@@ -362,86 +315,17 @@ const moveToTrack = () => {
   }
 }
 
-const updateCarMarker = () => {
-  if (trackList.value.length === 0) return
-  const point = trackList.value[currentIndex.value]
-  mapCenter.value = {
-    latitude: Number(point.lat),
-    longitude: Number(point.lon)
-  }
+/**
+ * 跳转到独立轨迹回放页面
+ */
+const goPlayback = () => {
+  if (!tripId.value) return
+  uni.navigateTo({ url: `/pages/ev-drive/trip/playback?id=${tripId.value}` })
 }
 
-const stopPlayback = () => {
-  isPlaying.value = false
-  if (playTimer) {
-    clearTimeout(playTimer)
-    playTimer = null
-  }
-}
-
-const scheduleNextFrame = () => {
-  if (!isPlaying.value) return
-  if (currentIndex.value >= trackList.value.length - 1) {
-    isPlaying.value = false
-    return
-  }
-  const frameInterval = Math.max(30, 500 / playbackSpeed.value)
-  playTimer = setTimeout(() => {
-    currentIndex.value++
-    updateCarMarker()
-    scheduleNextFrame()
-  }, frameInterval)
-}
-
-const startPlayback = () => {
-  if (trackList.value.length === 0) return
-  if (currentIndex.value >= trackList.value.length - 1) {
-    currentIndex.value = 0
-  }
-  isPlaying.value = true
-  showCarMarker.value = true
-  updateCarMarker()
-  scheduleNextFrame()
-}
-
-const togglePlay = () => {
-  if (isPlaying.value) {
-    stopPlayback()
-  } else {
-    startPlayback()
-  }
-}
-
-const resetPlayback = () => {
-  stopPlayback()
-  currentIndex.value = 0
-  showCarMarker.value = true
-  updateCarMarker()
-  moveToTrack()
-}
-
-const toggleSpeed = () => {
-  const currentIdx = playbackSpeedOptions.indexOf(playbackSpeed.value)
-  playbackSpeed.value = playbackSpeedOptions[(currentIdx + 1) % playbackSpeedOptions.length]
-}
-
-const seekProgress = (e) => {
-  if (trackList.value.length <= 1) return
-  // Vue3 App 端页面使用 <script setup> 时，.in(proxy) 会把 _page 解析成页面暴露代理（无 $page）导致读取 meta 报错
-  const query = uni.createSelectorQuery()
-  query.select('.progress-bar').boundingClientRect()
-  query.exec((res) => {
-    if (res && res[0]) {
-      const rect = res[0]
-      const tapX = e.detail.x - rect.left
-      const ratio = Math.max(0, Math.min(1, tapX / rect.width))
-      currentIndex.value = Math.floor(ratio * (trackList.value.length - 1))
-      showCarMarker.value = true
-      updateCarMarker()
-    }
-  })
-}
-
+/**
+ * 加载行程详情数据并初始化地图
+ */
 const loadDetail = async (id) => {
   try {
     const response = await getTripById(id)
@@ -458,13 +342,10 @@ const loadDetail = async (id) => {
 
 onLoad((options) => {
   if (options.id) {
+    tripId.value = options.id
     loadDetail(options.id)
   }
   proxy.$setPageTitle('行程详情')
-})
-
-onUnload(() => {
-  stopPlayback()
 })
 </script>
 
@@ -677,95 +558,34 @@ onUnload(() => {
   height: 40rpx;
 }
 
-.playback-bar {
+.playback-entry {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  background-color: #fff;
-  padding: 20rpx 24rpx;
+  padding: 20rpx 32rpx;
   padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -2rpx 20rpx rgba(0, 0, 0, 0.08);
+  background-color: #f5f5f5;
   z-index: 100;
 
-  .progress-container {
-    margin-bottom: 16rpx;
-  }
-
-  .progress-bar {
-    position: relative;
-    height: 8rpx;
-    background-color: #e8e8e8;
-    border-radius: 4rpx;
-
-    .progress-fill {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      background-color: #409eff;
-      border-radius: 4rpx;
-      transition: width 0.2s ease;
-    }
-
-    .progress-thumb {
-      position: absolute;
-      top: 50%;
-      width: 24rpx;
-      height: 24rpx;
-      background-color: #409eff;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      box-shadow: 0 2rpx 8rpx rgba(64, 158, 255, 0.4);
-      transition: left 0.2s ease;
-    }
-  }
-
-  .playback-controls {
+  .entry-btn {
+    height: 88rpx;
+    border-radius: 44rpx;
+    background: linear-gradient(135deg, #667eea, #764ba2);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 80rpx;
+    gap: 12rpx;
+    box-shadow: 0 8rpx 20rpx rgba(102, 126, 234, 0.35);
 
-    .control-item {
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    &:active {
+      opacity: 0.85;
     }
 
-    .speed-text {
-      font-size: 26rpx;
-      font-weight: 700;
-      color: #409eff;
-    }
-
-    .play-btn {
-      position: relative;
-      width: 112rpx;
-      height: 112rpx;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      &:active {
-        transform: scale(0.95);
-      }
-
-      .play-icon {
-        width: 80rpx;
-        height: 80rpx;
-      }
-    }
-  }
-
-  .time-display {
-    text-align: center;
-    margin-top: 12rpx;
-
-    .time-label {
-      font-size: 24rpx;
-      color: #999;
-      font-family: monospace;
+    .entry-text {
+      font-size: 30rpx;
+      font-weight: 600;
+      color: #fff;
     }
   }
 }

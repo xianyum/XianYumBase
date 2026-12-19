@@ -41,39 +41,42 @@
 
     <!-- 环境趋势 -->
     <view class="chart-card mt-20">
+      <!-- 标题与两组切换控件合并为一行，节省纵向空间 -->
       <view class="section-header">
         <text class="section-title">环境趋势</text>
-        <view class="seg-control">
-          <view
-              class="seg-item"
-              :class="{ active: timeRange === '0' }"
-              @click="switchTimeRange('0')"
-          >
-            近24小时
+        <view class="header-controls">
+          <view class="seg-control">
+            <view
+                class="seg-item"
+                :class="{ active: chartType === '0' }"
+                @click="switchChartType('0')"
+            >
+              温度
+            </view>
+            <view
+                class="seg-item"
+                :class="{ active: chartType === '1' }"
+                @click="switchChartType('1')"
+            >
+              湿度&TDS
+            </view>
           </view>
-          <view
-              class="seg-item"
-              :class="{ active: timeRange === '1' }"
-              @click="switchTimeRange('1')"
-          >
-            近31天
+          <view class="seg-control">
+            <view
+                class="seg-item"
+                :class="{ active: timeRange === '0' }"
+                @click="switchTimeRange('0')"
+            >
+              24小时
+            </view>
+            <view
+                class="seg-item"
+                :class="{ active: timeRange === '1' }"
+                @click="switchTimeRange('1')"
+            >
+              31天
+            </view>
           </view>
-        </view>
-      </view>
-      <view class="seg-control seg-type">
-        <view
-            class="seg-item"
-            :class="{ active: chartType === '0' }"
-            @click="switchChartType('0')"
-        >
-          温度数据
-        </view>
-        <view
-            class="seg-item"
-            :class="{ active: chartType === '1' }"
-            @click="switchChartType('1')"
-        >
-          湿度 & TDS
         </view>
       </view>
 
@@ -795,6 +798,15 @@ async function goToAiReport() {
   font-weight: 600;
   color: #1f2329;
   line-height: 1.3;
+  flex-shrink: 0;
+}
+
+/* 标题右侧的两组切换控件 */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
 }
 
 /* 分段控件：浅灰容器 + 纯白选中滑块 + 淡主色细边 */
@@ -810,7 +822,7 @@ async function goToAiReport() {
 
 .seg-item {
   height: 48rpx;
-  padding: 0 20rpx;
+  padding: 0 16rpx;
   font-size: 22rpx;
   color: #8a9099;
   line-height: 48rpx;
@@ -826,17 +838,6 @@ async function goToAiReport() {
     background-color: #fff;
     border-color: #e6e9fc;
     box-shadow: 0 2rpx 8rpx rgba(102, 126, 234, 0.12);
-  }
-}
-
-.seg-type {
-  display: flex;
-  width: 100%;
-  margin-bottom: 12rpx;
-
-  .seg-item {
-    flex: 1;
-    text-align: center;
   }
 }
 
