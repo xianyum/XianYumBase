@@ -11,7 +11,6 @@
         :markers="markers"
         :polyline="polyline"
         :show-location="false"
-        @updated="onMapUpdated"
       ></map>
       <view class="map-loading" v-if="!mapReady">
         <wd-loading size="48rpx" color="#409eff" />
@@ -277,7 +276,11 @@ const calcTripStats = () => {
   avgSpeed.value = dMs > 0 ? Math.round((parseFloat(distanceKm.value) / (dMs / 3600000))) : 0
 }
 
-// 一进来初始化地图中心和缩放比例
+/**
+ * 按地图实际像素尺寸与墨卡托投影计算中心点和缩放级别
+ * 旧逻辑只按经纬度最大跨度查表，忽略了地图宽大于高以及纬度方向实际距离更长的问题，
+ * 导致纵向跨度较大的行程估算出的缩放级别偏大、终点被裁切在视野外
+ */
 const calcMapBounds = (points) => {
   if (!points || points.length === 0) return null
   let minLat = Infinity, maxLat = -Infinity
@@ -285,26 +288,34 @@ const calcMapBounds = (points) => {
   points.forEach(p => {
     const lat = Number(p.lat)
     const lon = Number(p.lon)
+    if (!isFinite(lat) || !isFinite(lon)) return
     if (lat < minLat) minLat = lat
     if (lat > maxLat) maxLat = lat
     if (lon < minLon) minLon = lon
     if (lon > maxLon) maxLon = lon
   })
-  const latSpan = maxLat - minLat
-  const lonSpan = maxLon - minLon
-  const maxSpan = Math.max(latSpan, lonSpan)
+  if (!isFinite(minLat) || !isFinite(minLon)) return null
   const centerLat = (minLat + maxLat) / 2
   const centerLon = (minLon + maxLon) / 2
-  let scale = 13
-  if (maxSpan > 10) scale = 3
-  else if (maxSpan > 5) scale = 4
-  else if (maxSpan > 2) scale = 6
-  else if (maxSpan > 1) scale = 7
-  else if (maxSpan > 0.5) scale = 9
-  else if (maxSpan > 0.2) scale = 10
-  else if (maxSpan > 0.1) scale = 11
-  else if (maxSpan > 0.05) scale = 12
-  else if (maxSpan > 0.01) scale = 13
+
+  // 地图区域像素尺寸：宽度取屏幕宽度，高度对应样式中的 600rpx
+  const windowInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
+  const mapWidth = windowInfo.windowWidth || 375
+  const mapHeight = uni.upx2px(600)
+  // 预留边距：上下各 56px 给起终点标记与气泡，左右各 28px
+  const availWidth = Math.max(mapWidth - 56, 80)
+  const availHeight = Math.max(mapHeight - 112, 80)
+
+  const cosLat = Math.cos(centerLat * Math.PI / 180)
+  // 经纬度跨度换算成地面米数
+  const latMeters = Math.max((maxLat - minLat) * 111320, 1)
+  const lonMeters = Math.max((maxLon - minLon) * 111320 * cosLat, 1)
+  // 墨卡托投影下每像素地面距离 = 156543.03392 * cos(lat) / 2^zoom，分别算出纵横向可容纳的最大 zoom
+  const base = 156543.03392 * cosLat
+  const zoomForLat = Math.log2(base * availHeight / latMeters)
+  const zoomForLon = Math.log2(base * availWidth / lonMeters)
+  const scale = Math.max(3, Math.min(18, Math.floor(Math.min(zoomForLat, zoomForLon))))
+
   return {
     center: { latitude: centerLat, longitude: centerLon },
     scale
@@ -327,8 +338,10 @@ const initMap = () => {
     if (allTrackPoints.value.length >= 2) {
       polyline.value = [{
         points: allTrackPoints.value,
-        color: '#5a77d7',
-        width: 15
+        color: '#667eea',
+        width: 15,
+        borderWidth: 2,
+        borderColor: '#ffffff'
       }]
     }
   } else if (trip.value.startLat) {
@@ -338,9 +351,6 @@ const initMap = () => {
     }
   }
   mapReady.value = true
-}
-
-const onMapUpdated = () => {
 }
 
 const moveToTrack = () => {
@@ -531,7 +541,7 @@ onUnload(() => {
     .legend-line {
       width: 24rpx;
       height: 4rpx;
-      background-color: #409eff;
+      background-color: #667eea;
       border-radius: 2rpx;
     }
   }
