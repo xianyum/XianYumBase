@@ -1,5 +1,5 @@
 <template>
-  <page-meta :page-style="pageLocked ? 'overflow: hidden;' : ''" />
+  <page-meta :page-style="pageStyle" />
   <view class="message-page">
     <!-- 渐变 Hero -->
     <view class="hero" :style="{ paddingTop: statusBarHeight + 6 + 'px' }">
@@ -413,6 +413,21 @@ let pageReady = false
 
 // 弹层滚动锁：通过 page-meta 禁用页面根节点滚动，避免弹层滑动穿透到页面
 const pageLocked = ref(false)
+
+/**
+ * 页面根节点样式：弹层打开时锁定滚动，关闭后恢复
+ * App 端 page-meta 运行时只在样式值为真值时才写入，空串无法清除已写入的 overflow: hidden，
+ * 因此 App 端解锁时必须显式写回 overflow: visible，否则页面会一直无法滚动
+ */
+const pageStyle = computed(() => {
+  if (pageLocked.value) return 'overflow: hidden;'
+  // #ifdef APP-PLUS
+  return 'overflow: visible;'
+  // #endif
+  // #ifndef APP-PLUS
+  return ''
+  // #endif
+})
 
 /** Tab 配置：投递记录需权限，且不展示未读数量 */
 const tabs = computed(() => {
