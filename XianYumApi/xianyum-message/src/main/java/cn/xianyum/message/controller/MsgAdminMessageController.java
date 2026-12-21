@@ -12,9 +12,11 @@ import cn.xianyum.message.service.MsgAdminMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -84,6 +86,21 @@ public class MsgAdminMessageController {
     @OperLog(operType = OperTypeEnum.OTHER, desc = "撤回消息")
     public Results<?> recall(@PathVariable String id) {
         msgAdminMessageService.recall(id);
+        return Results.success();
+    }
+
+    /**
+     * 删除消息（物理删除，同时删除投递记录）
+     *
+     * @param ids 消息ID数组
+     * @return 操作结果
+     */
+    @Operation(summary = "删除消息")
+    @DeleteMapping(value = "/delete")
+    @SaCheckPermission("message:message:delete")
+    @OperLog(operType = OperTypeEnum.DELETE, desc = "删除消息")
+    public Results<?> delete(@RequestBody String[] ids) {
+        msgAdminMessageService.deleteByIds(ids);
         return Results.success();
     }
 }

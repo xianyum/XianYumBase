@@ -1,13 +1,16 @@
 package cn.xianyum.message.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.message.constant.MsgConstants;
+import cn.xianyum.message.dao.MsgDeliveryMapper;
 import cn.xianyum.message.dao.MsgInboxMapper;
 import cn.xianyum.message.dao.MsgMessageMapper;
+import cn.xianyum.message.entity.po.MsgDeliveryEntity;
 import cn.xianyum.message.entity.po.MsgInboxEntity;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
 import cn.xianyum.message.entity.request.MsgMessagePageRequest;
@@ -17,14 +20,21 @@ import cn.xianyum.message.entity.response.MsgReceiverSummaryResponse;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.service.MsgAdminMessageService;
+import cn.xianyum.message.service.MsgUnreadService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 管理端消息管理服务实现
@@ -37,6 +47,12 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
 
     @Autowired
     private MsgInboxMapper msgInboxMapper;
+
+    @Autowired
+    private MsgDeliveryMapper msgDeliveryMapper;
+
+    @Autowired
+    private MsgUnreadService msgUnreadService;
 
     @Autowired
     private MessageFacade messageFacade;
@@ -139,6 +155,58 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
     public void recall(String id) {
         if (!messageFacade.recall(id)) {
             throw new SoException("消息不存在");
+        }
+    }
+
+    /**
+     * 删除消息：物理删除，仅已撤回或定向发送的消息可删除，同时删除关联的投递记录与收件记录
+     *
+     * @param ids 消息ID数组
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByIds(String[] ids) {
+        if (ids == null || ids.length == 0) {
+            return;
+        }
+        List<MsgMessageEntity> messages = msgMessageMapper.selectBatchIds(Arrays.asList(ids));
+        if (CollUtil.isEmpty(messages)) {
+            return;
+        }
+        for (MsgMessageEntity message : messages) {
+            boolean recalled = Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
+            boolean direct = MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType());
+            if (!recalled && !direct) {
+                throw new SoException("仅已撤回或定向发送的消息可以删除");
+            }
+        }
+        List<String> messageIds = messages.stream()
+                .map(MsgMessageEntity::getId)
+                .collect(Collectors.toList());
+        Map<String, MsgMessageEntity> messageMap = messages.stream()
+                .collect(Collectors.toMap(MsgMessageEntity::getId, Function.identity()));
+        // 未撤回的定向消息，删除未读收件记录需同步回退收件人的未读计数
+        List<MsgInboxEntity> inboxList = msgInboxMapper.selectList(Wrappers.<MsgInboxEntity>lambdaQuery()
+                .in(MsgInboxEntity::getMessageId, messageIds));
+        Map<String, Long> unreadCountMap = inboxList.stream()
+                .filter(inbox -> Integer.valueOf(MsgConstants.READ_FLAG_UNREAD).equals(inbox.getReadFlag()))
+                .filter(inbox -> {
+                    MsgMessageEntity message = messageMap.get(inbox.getMessageId());
+                    return message != null
+                            && !Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
+                })
+                .filter(inbox -> StrUtil.isNotBlank(inbox.getUserId()))
+                .collect(Collectors.groupingBy(MsgInboxEntity::getUserId, Collectors.counting()));
+        msgDeliveryMapper.delete(Wrappers.<MsgDeliveryEntity>lambdaQuery()
+                .in(MsgDeliveryEntity::getMessageId, messageIds));
+        msgInboxMapper.delete(Wrappers.<MsgInboxEntity>lambdaQuery()
+                .in(MsgInboxEntity::getMessageId, messageIds));
+        msgMessageMapper.deleteByIds(messageIds);
+        unreadCountMap.forEach((userId, count) -> msgUnreadService.decreaseDirect(userId, count.intValue()));
+        boolean hasBroadcast = messages.stream()
+                .anyMatch(message -> MsgTypeEnum.BROADCAST.getCode().equals(message.getMsgType()));
+        if (hasBroadcast) {
+            msgUnreadService.invalidateBroadcastUnread();
         }
     }
 

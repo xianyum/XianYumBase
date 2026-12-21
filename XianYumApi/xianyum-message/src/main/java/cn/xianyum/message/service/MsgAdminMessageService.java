@@ -41,4 +41,11 @@ public interface MsgAdminMessageService {
      * @param id 消息ID
      */
     void recall(String id);
+
+    /**
+     * 删除消息：物理删除，仅已撤回或定向发送的消息可删除，同时删除关联的投递记录与收件记录
+     *
+     * @param ids 消息ID数组
+     */
+    void deleteByIds(String[] ids);
 }
