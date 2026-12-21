@@ -112,6 +112,15 @@
       }
     },
     {
+      "path": "pages/monitor/cache/index",
+      "style": {
+        "navigationBarTitleText": "缓存监控",
+        "enablePullDownRefresh": true,
+        "backgroundColor": "#f5f7fa",
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/monitor/operlog/index",
       "style": {
         "navigationBarTitleText": "操作日志",

@@ -12,6 +12,14 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.icon-Redis1:before {
+  content: "\e6a2";
+}
+
+.icon-huancunjiankong:before {
+  content: "\e61e";
+}
+
 .icon-erji-dingshirenwu:before {
   content: "\eaae";
 }

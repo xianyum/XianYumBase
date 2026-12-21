@@ -23,7 +23,7 @@
         </view>
 
         <view class="overview-metrics">
-          <view class="overview-metric">
+          <view class="overview-metric ip-metric">
             <text class="metric-label">服务器 IP</text>
             <text class="metric-value mono">{{ sys.computerIp || '-' }}</text>
           </view>
@@ -517,6 +517,11 @@ $line: #f1f3f8;
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* 服务器 IP 按内容撑开，避免被运行时长挤压截断 */
+.ip-metric {
+  flex: 0 0 auto;
 }
 
 /* 运行时长按内容撑开，优先保证完整单行，极端超长时才省略 */
