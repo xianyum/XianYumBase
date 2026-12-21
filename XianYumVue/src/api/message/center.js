@@ -235,6 +235,15 @@ export function recallAdminMessage(id) {
   })
 }
 
+/** 物理删除消息（同时删除投递记录），仅已撤回或定向发送的消息可删除 */
+export function deleteAdminMessage(ids) {
+  return request({
+    url: `${BASE}/admin/message/delete`,
+    method: 'delete',
+    data: ids
+  })
+}
+
 /* ---------------- 投递记录 ---------------- */
 export function getDeliveryPage(params) {
   return request({

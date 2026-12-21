@@ -140,10 +140,9 @@
 
     <!-- 底部 -->
     <div class="el-login-footer">
-      <div>Copyright © 2023-2026 xianyum.cn All Rights Reserved.</div>
-      <div class="icp-full-info">
-        <a href="https://beian.miit.gov.cn/" target="_blank">陕ICP备19022769号-1</a>
-      </div>
+      <span>Copyright © 2023-2026 xianyum.cn All Rights Reserved.</span>
+      <span class="footer-divider">|</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">陕ICP备19022769号-1</a>
     </div>
   </div>
 </template>
@@ -775,34 +774,40 @@ getCookie()
 }
 
 .el-login-footer {
-  height: auto;
-  padding: 8px 0;
-  line-height: 1.6;
   position: fixed;
   bottom: 0;
+  left: 0;
   width: 100%;
-  text-align: center;
-  color: rgba(255, 255, 255, 0.8);
-  font-family: Arial;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  background: rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  color: rgba(255, 255, 255, 0.85);
+  font-family: Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  line-height: 1.6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 100%);
+  pointer-events: none;
 
-  .icp-info, .icp-full-info {
-    margin-top: 4px;
+  span, a {
+    pointer-events: auto;
+  }
+
+  .footer-divider {
+    color: rgba(255, 255, 255, 0.45);
   }
 
   a {
     color: rgba(255, 255, 255, 0.9);
     text-decoration: none;
+    transition: color 0.2s ease;
     &:hover {
       color: #fff;
       text-decoration: underline;
     }
-  }
-
-  span {
-    margin-left: 10px;
   }
 }
 

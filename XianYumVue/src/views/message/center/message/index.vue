@@ -77,7 +77,7 @@
           <el-table-column label="创建时间" width="160" align="center">
             <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="160" fixed="right" align="center">
+          <el-table-column label="操作" width="210" fixed="right" align="center">
             <template #default="{ row }">
               <el-button
                 size="small"
@@ -96,6 +96,15 @@
                 v-hasPermi="['message:message:recall']"
                 @click="handleRecall(row)"
               >撤回</el-button>
+              <el-button
+                v-if="canDelete(row)"
+                size="small"
+                type="danger"
+                link
+                :icon="Delete"
+                v-hasPermi="['message:message:delete']"
+                @click="handleDelete(row)"
+              >删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -188,16 +197,18 @@
           <div class="mc-drawer-section">渲染变量</div>
           <pre class="mc-json">{{ prettyJson(detail.variables) }}</pre>
 
-          <div class="mc-drawer-section">收件概况</div>
-          <el-descriptions v-if="receiverSummary" :column="3" border size="small" class="mc-kv">
-            <el-descriptions-item label="收件人数">{{ receiverSummary.receiverCount ?? 0 }}</el-descriptions-item>
-            <el-descriptions-item label="已读">{{ receiverSummary.readCount ?? 0 }}</el-descriptions-item>
-            <el-descriptions-item label="未读">{{ receiverSummary.unreadCount ?? 0 }}</el-descriptions-item>
-          </el-descriptions>
-          <div v-if="receiverSummary?.note" class="mc-form-tip" style="margin-top: 6px">
-            {{ receiverSummary.note }}
-          </div>
-          <div v-if="!receiverSummary" class="mc-empty-note">暂无收件概况</div>
+          <template v-if="!isExternalOnly(detail)">
+            <div class="mc-drawer-section">收件概况</div>
+            <el-descriptions v-if="receiverSummary" :column="3" border size="small" class="mc-kv">
+              <el-descriptions-item label="收件人数">{{ receiverSummary.receiverCount ?? 0 }}</el-descriptions-item>
+              <el-descriptions-item label="已读">{{ receiverSummary.readCount ?? 0 }}</el-descriptions-item>
+              <el-descriptions-item label="未读">{{ receiverSummary.unreadCount ?? 0 }}</el-descriptions-item>
+            </el-descriptions>
+            <div v-if="receiverSummary?.note" class="mc-form-tip" style="margin-top: 6px">
+              {{ receiverSummary.note }}
+            </div>
+            <div v-if="!receiverSummary" class="mc-empty-note">暂无收件概况</div>
+          </template>
         </template>
         <div v-else-if="!detailLoading" class="mc-empty-note">消息不存在或已被删除</div>
       </div>
@@ -218,6 +229,14 @@
               @click="handleRecall(detail)"
             >撤回消息</el-button>
           </el-tooltip>
+          <el-button
+            v-if="detail && canDelete(detail)"
+            type="danger"
+            plain
+            :icon="Delete"
+            v-hasPermi="['message:message:delete']"
+            @click="handleDelete(detail)"
+          >删除消息</el-button>
         </div>
       </template>
     </el-drawer>
@@ -228,8 +247,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
-import { RefreshLeft, View } from '@element-plus/icons-vue'
+import { Delete, RefreshLeft, View } from '@element-plus/icons-vue'
 import {
+  deleteAdminMessage,
   getAdminMessageById,
   getAdminMessagePage,
   getMessageReceiverSummary,
@@ -400,6 +420,41 @@ async function handleRecall(row) {
     if (detail.value && detail.value.id === row.id) {
       detail.value.recallFlag = 1
       detail.value.recallable = false
+    }
+    getList()
+  } catch {
+    // 取消或请求失败
+  }
+}
+
+/**
+ * 判断消息是否仅外发：定向发送且无站内信收件人，此类消息没有收件概况
+ */
+function isExternalOnly(row) {
+  if (!row) return false
+  return row.msgType === 'DIRECT' && Number(row.receiverCount || 0) === 0
+}
+
+/**
+ * 判断消息是否可删除：仅已撤回或定向发送的消息可删除
+ */
+function canDelete(row) {
+  if (!row) return false
+  return row.recallFlag === 1 || row.msgType === 'DIRECT'
+}
+
+async function handleDelete(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除消息「${row.title}」？`,
+      '删除确认',
+      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+    )
+    await deleteAdminMessage([row.id])
+    ElMessage.success('删除成功')
+    if (detail.value && detail.value.id === row.id) {
+      detailVisible.value = false
+      detail.value = null
     }
     getList()
   } catch {
