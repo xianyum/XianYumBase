@@ -4,6 +4,9 @@ import lombok.Data;
 
 /**
  * 人工发送结果
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgSendResponse {

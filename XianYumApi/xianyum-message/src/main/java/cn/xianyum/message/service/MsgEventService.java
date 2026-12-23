@@ -6,6 +6,9 @@ import cn.xianyum.message.entity.response.MsgEventResponse;
 
 /**
  * 消息事件定义
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgEventService {
 

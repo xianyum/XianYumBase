@@ -4,6 +4,9 @@ import lombok.Data;
 
 /**
  * 管理端投递记录重试结果
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgDeliveryRetryResponse {

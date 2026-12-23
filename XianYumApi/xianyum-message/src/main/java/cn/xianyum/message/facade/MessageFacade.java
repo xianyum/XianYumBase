@@ -10,6 +10,9 @@ import java.util.List;
  * 消息中心门面
  *
  * <p>业务方只依赖本接口，不感知渠道与扩散细节。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MessageFacade {
 

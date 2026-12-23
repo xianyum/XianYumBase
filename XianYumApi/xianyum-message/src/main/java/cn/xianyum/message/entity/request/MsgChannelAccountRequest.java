@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 外部渠道账号(msg_channel_account)
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgChannelAccountRequest extends BaseRequest {

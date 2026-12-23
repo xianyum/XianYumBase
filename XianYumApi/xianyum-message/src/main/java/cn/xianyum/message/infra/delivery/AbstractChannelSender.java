@@ -11,6 +11,9 @@ import lombok.extern.slf4j.Slf4j;
  * 渠道发送器抽象模板
  *
  * <p>统一做上下文与账号配置校验、异常兜底与结果封装，子类只实现真正的发送逻辑。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Slf4j
 public abstract class AbstractChannelSender implements ChannelSender {
@@ -38,9 +41,8 @@ public abstract class AbstractChannelSender implements ChannelSender {
             return doSend(context, accountConfig, context.getTargetValue());
         } catch (Exception e) {
             String targetMask = context.getDelivery() == null ? null : context.getDelivery().getTargetMask();
-            log.error("渠道投递异常，channelType={}, targetMask={}, errorCode={}, error={}",
-                    getChannelType().getCode(), targetMask, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(),
-                    e.getClass().getSimpleName());
+            log.error("渠道投递异常，channelType={}, targetMask={}, errorCode={}",
+                    getChannelType().getCode(), targetMask, MsgErrorCodeEnum.CHANNEL_ERROR.getCode(), e);
             return ChannelSendResult.fail(MsgErrorCodeEnum.CHANNEL_ERROR, e.getMessage());
         }
     }

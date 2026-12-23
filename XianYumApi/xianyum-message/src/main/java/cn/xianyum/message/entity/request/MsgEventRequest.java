@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 消息事件定义(msg_event)
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgEventRequest extends BaseRequest {

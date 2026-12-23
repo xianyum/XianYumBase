@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 企业微信获取 access_token 接口响应
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class WxAccessTokenResponse {

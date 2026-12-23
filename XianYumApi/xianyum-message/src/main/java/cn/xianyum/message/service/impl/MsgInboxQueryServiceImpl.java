@@ -8,12 +8,13 @@ import cn.xianyum.message.dao.MsgMessageMapper;
 import cn.xianyum.message.entity.po.MsgInboxEntity;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
 import cn.xianyum.message.entity.vo.MsgCursorPage;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.service.MsgInboxQueryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -21,14 +22,17 @@ import java.util.List;
 
 /**
  * 站内信游标查询服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgInboxQueryServiceImpl implements MsgInboxQueryService {
 
-    @Autowired
+    @Resource
     private MsgInboxMapper msgInboxMapper;
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
     @Override
@@ -74,7 +78,7 @@ public class MsgInboxQueryServiceImpl implements MsgInboxQueryService {
         int pageSize = normalizeSize(size);
         LambdaQueryWrapper<MsgMessageEntity> wrapper = Wrappers.<MsgMessageEntity>lambdaQuery()
                 .eq(MsgMessageEntity::getMsgType, MsgTypeEnum.BROADCAST.getCode())
-                .eq(MsgMessageEntity::getRecallFlag, MsgConstants.RECALL_FLAG_NO)
+                .eq(MsgMessageEntity::getRecallFlag, MsgRecallFlagEnum.NO.getCode())
                 .lt(cursorSeq != null, MsgMessageEntity::getSeqNo, cursorSeq)
                 .orderByDesc(MsgMessageEntity::getSeqNo);
         Page<MsgMessageEntity> page = msgMessageMapper.selectPage(new Page<>(1, pageSize + 1, false), wrapper);
@@ -90,6 +94,12 @@ public class MsgInboxQueryServiceImpl implements MsgInboxQueryService {
         return result;
     }
 
+    /**
+     * 归一化游标分页单页大小：必须大于 0，且不超过单页上限
+     *
+     * @param size 请求的单页大小
+     * @return 归一化后的单页大小
+     */
     private int normalizeSize(int size) {
         if (size <= 0) {
             throw new SoException("size必须大于0");

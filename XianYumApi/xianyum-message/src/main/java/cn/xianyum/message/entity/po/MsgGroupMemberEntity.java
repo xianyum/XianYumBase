@@ -10,6 +10,9 @@ import lombok.Data;
  * 通知组成员(msg_group_member)
  *
  * <p>人员成员（USER/ROLE/ALL）产站内信；渠道目标（TARGET）自带渠道+账号+地址，仅外发。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_group_member")

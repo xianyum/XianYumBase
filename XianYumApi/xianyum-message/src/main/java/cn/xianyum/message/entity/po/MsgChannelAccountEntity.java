@@ -12,6 +12,9 @@ import lombok.Data;
  * 外部渠道账号(msg_channel_account)
  *
  * <p>config_cipher 为 AES-256-GCM 密文，config_mask 为脱敏摘要；对外只返回 mask。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_channel_account")

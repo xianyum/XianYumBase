@@ -9,6 +9,9 @@ import lombok.Setter;
  *
  * <p>msgtype 固定为 markdown_v2（企微官方推荐的 markdown 类型），
  * 报文字段名带下划线，序列化时通过 {@link JSONField} 指定。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Getter
 @Setter

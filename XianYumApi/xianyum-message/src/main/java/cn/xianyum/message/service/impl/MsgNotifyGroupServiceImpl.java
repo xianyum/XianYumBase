@@ -38,7 +38,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,29 +49,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * 通知组服务实现
+ *
+ * <p>维护通知组、成员、组渠道与事件绑定，写操作后清理通知组配置缓存。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
+ */
 @Service
 @Slf4j
 public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
 
-    @Autowired
+    @Resource
     private MsgNotifyGroupMapper msgNotifyGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupMemberMapper msgGroupMemberMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupChannelMapper msgGroupChannelMapper;
 
-    @Autowired
+    @Resource
     private MsgEventGroupMapper msgEventGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgEventMapper msgEventMapper;
 
-    @Autowired
+    @Resource
     private MsgChannelAccountMapper msgChannelAccountMapper;
 
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
     @Override
@@ -143,6 +151,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             throw new SoException("通知组编码已存在");
         }
         msgConfigCache.evictGroup(bean.getId());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -163,6 +174,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             throw new SoException("通知组编码已存在");
         }
         msgConfigCache.evictGroup(request.getId());
+        if (count <= 0) {
+            throw new SoException("修改失败");
+        }
         return count;
     }
 
@@ -172,21 +186,18 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         if (ids == null || ids.length == 0) {
             throw new SoException("id不能为空");
         }
-        for (String id : ids) {
-            Long eventCount = msgEventGroupMapper.selectCount(Wrappers.<MsgEventGroupEntity>lambdaQuery()
-                    .eq(MsgEventGroupEntity::getGroupId, id));
-            if (eventCount != null && eventCount > 0) {
-                throw new SoException("通知组已被事件绑定，禁止删除");
-            }
+        List<String> idList = Arrays.asList(ids);
+        Long eventCount = msgEventGroupMapper.selectCount(Wrappers.<MsgEventGroupEntity>lambdaQuery()
+                .in(MsgEventGroupEntity::getGroupId, idList));
+        if (eventCount != null && eventCount > 0) {
+            throw new SoException("通知组已被事件绑定，禁止删除");
         }
-        for (String id : ids) {
-            msgGroupMemberMapper.delete(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
-                    .eq(MsgGroupMemberEntity::getGroupId, id));
-            msgGroupChannelMapper.delete(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
-                    .eq(MsgGroupChannelEntity::getGroupId, id));
-        }
-        msgNotifyGroupMapper.deleteByIds(Arrays.asList(ids));
-        Arrays.stream(ids).forEach(msgConfigCache::evictGroup);
+        msgGroupMemberMapper.delete(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
+                .in(MsgGroupMemberEntity::getGroupId, idList));
+        msgGroupChannelMapper.delete(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                .in(MsgGroupChannelEntity::getGroupId, idList));
+        msgNotifyGroupMapper.deleteByIds(idList);
+        idList.forEach(msgConfigCache::evictGroup);
     }
 
     @Override
@@ -212,6 +223,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             throw new SoException("通知组成员已存在");
         }
         msgConfigCache.evictGroup(request.getGroupId());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -229,6 +243,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         }
         if (!request.getGroupId().equals(old == null ? null : old.getGroupId())) {
             msgConfigCache.evictGroup(request.getGroupId());
+        }
+        if (count <= 0) {
+            throw new SoException("修改失败");
         }
         return count;
     }
@@ -269,6 +286,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             throw new SoException("该通知组已配置该渠道账号");
         }
         msgConfigCache.evictGroup(request.getGroupId());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -294,6 +314,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         }
         if (!request.getGroupId().equals(old == null ? null : old.getGroupId())) {
             msgConfigCache.evictGroup(request.getGroupId());
+        }
+        if (count <= 0) {
+            throw new SoException("修改失败");
         }
         return count;
     }
@@ -331,6 +354,9 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
             throw new SoException("该事件已绑定该通知组");
         }
         msgConfigCache.evictGroup(request.getGroupId());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -344,6 +370,11 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         list.stream().map(MsgEventGroupEntity::getGroupId).distinct().forEach(msgConfigCache::evictGroup);
     }
 
+    /**
+     * 校验通知组必填项、编码格式、静默时段与限流配置
+     *
+     * @param request 通知组请求
+     */
     private void validateGroup(MsgNotifyGroupRequest request) {
         if (StrUtil.isBlank(request.getGroupCode())) {
             throw new SoException("通知组编码不能为空");
@@ -372,6 +403,11 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         }
     }
 
+    /**
+     * 校验通知组成员：按成员类型校验取值、渠道与账号配置
+     *
+     * @param request 通知组成员请求
+     */
     private void validateMember(MsgGroupMemberRequest request) {
         requireGroup(request.getGroupId());
         MsgMemberTypeEnum memberType = MsgMemberTypeEnum.require(request.getMemberType());
@@ -424,6 +460,11 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         }
     }
 
+    /**
+     * 校验组渠道配置：通知组、渠道类型与渠道账号必须匹配
+     *
+     * @param request 组渠道请求
+     */
     private void validateGroupChannel(MsgGroupChannelRequest request) {
         requireGroup(request.getGroupId());
         MsgChannelTypeEnum channelType = MsgChannelTypeEnum.require(request.getChannelType());
@@ -439,6 +480,11 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         }
     }
 
+    /**
+     * 校验事件绑定：事件必须存在，通知组必须存在
+     *
+     * @param request 事件绑定请求
+     */
     private void validateEventGroup(MsgEventGroupRequest request) {
         if (StrUtil.isBlank(request.getEventCode())) {
             throw new SoException("事件编码不能为空");
@@ -451,6 +497,12 @@ public class MsgNotifyGroupServiceImpl implements MsgNotifyGroupService {
         requireGroup(request.getGroupId());
     }
 
+    /**
+     * 获取通知组，不存在时抛出异常
+     *
+     * @param groupId 通知组ID
+     * @return 通知组实体
+     */
     private MsgNotifyGroupEntity requireGroup(String groupId) {
         if (StrUtil.isBlank(groupId)) {
             throw new SoException("groupId不能为空");

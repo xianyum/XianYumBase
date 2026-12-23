@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 
 /**
  * 未读汇总
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @NoArgsConstructor

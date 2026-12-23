@@ -20,7 +20,7 @@ public class MessageUtils {
      */
     public static String getFormUrl(String id){
         String webUrl = XianYumConfig.getXianYumConfig().getWebUrl();
-        return webUrl+"/messageDetail?messageId="+id;
+        return webUrl + MsgConstants.MESSAGE_DETAIL_PATH + id;
     }
 
     /**
@@ -49,7 +49,7 @@ public class MessageUtils {
      * @return 是否绝对地址
      */
     public static boolean isAbsoluteUrl(String value) {
-        return StrUtil.startWithAnyIgnoreCase(value, "http://", "https://");
+        return StrUtil.startWithAnyIgnoreCase(value, MsgConstants.HTTP_PREFIX, MsgConstants.HTTPS_PREFIX);
     }
 
     /**
@@ -60,11 +60,11 @@ public class MessageUtils {
      */
     public static String normalizeLineBreaks(String raw) {
         String value = StrUtil.blankToDefault(raw, StrUtil.EMPTY)
-                .replace("\r\n", MsgConstants.LINE_BREAK)
-                .replace('\r', '\n')
-                .replace('\u2028', '\n')
-                .replace('\u2029', '\n')
-                .replace('\u0085', '\n')
+                .replace(MsgConstants.WINDOWS_LINE_BREAK, MsgConstants.LINE_BREAK)
+                .replace(MsgConstants.CARRIAGE_RETURN, MsgConstants.LINE_BREAK)
+                .replace(MsgConstants.UNICODE_LINE_SEPARATOR, MsgConstants.LINE_BREAK)
+                .replace(MsgConstants.UNICODE_PARAGRAPH_SEPARATOR, MsgConstants.LINE_BREAK)
+                .replace(MsgConstants.UNICODE_NEXT_LINE, MsgConstants.LINE_BREAK)
                 .replace(MsgConstants.ESCAPED_CARRIAGE_RETURN_LINE_BREAK, MsgConstants.LINE_BREAK)
                 .replace(MsgConstants.ESCAPED_LINE_BREAK, MsgConstants.LINE_BREAK)
                 .replace(MsgConstants.ESCAPED_CARRIAGE_RETURN, MsgConstants.LINE_BREAK);

@@ -8,11 +8,13 @@ import cn.xianyum.common.utils.SystemConstantUtils;
 import cn.xianyum.message.entity.command.NotifyCommand;
 import cn.xianyum.message.entity.request.FnOsPushMessageRequest;
 import cn.xianyum.message.entity.request.GrafanaAlertWebhookRequest;
+import cn.xianyum.message.constant.MsgConstants;
+import com.alibaba.fastjson2.JSONObject;
 import cn.xianyum.message.enums.MsgSourceEnum;
 import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.service.MessageService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import cn.hutool.core.collection.CollUtil;
 
@@ -32,7 +34,7 @@ import java.util.Objects;
 @Slf4j
 public class MessageServiceImpl implements MessageService {
 
-    @Autowired
+    @Resource
     private MessageFacade messageFacade;
 
     /**
@@ -47,8 +49,8 @@ public class MessageServiceImpl implements MessageService {
     @Override
     public void sendSimpleMessage(String messageCode, String title, String content) {
         Map<String,Object> variables = new LinkedHashMap<>();
-        variables.put("title",title);
-        variables.put("content",content);
+        variables.put(MsgConstants.VARIABLE_TITLE_KEY,title);
+        variables.put(MsgConstants.VARIABLE_CONTENT_KEY,content);
         NotifyCommand command = new NotifyCommand();
         command.setEventCode(messageCode);
         command.setVariables(variables);
@@ -74,8 +76,9 @@ public class MessageServiceImpl implements MessageService {
         }
         try {
             Map<String,Object> variables = new LinkedHashMap<>();
-            variables.put("title",StrUtil.blankToDefault(request.getTitle(), "飞牛NAS消息通知"));
-            variables.put("content",request.getContent());
+            variables.put(MsgConstants.VARIABLE_TITLE_KEY,
+                    StrUtil.blankToDefault(request.getTitle(), MsgConstants.FN_OS_DEFAULT_TITLE));
+            variables.put(MsgConstants.VARIABLE_CONTENT_KEY,request.getContent());
             NotifyCommand command = new NotifyCommand();
             command.setEventCode(eventCode);
             command.setVariables(variables);
@@ -89,42 +92,49 @@ public class MessageServiceImpl implements MessageService {
     /**
      * 接受GrafanaAlert发送消息
      *
-     * @param request
+     * @param json Grafana 告警原始请求报文
      */
     @Override
-    public void receiveGrafanaAlert(GrafanaAlertWebhookRequest request) {
+    public void receiveGrafanaAlert(String json) {
+        GrafanaAlertWebhookRequest request = JSONObject.parseObject(json, GrafanaAlertWebhookRequest.class);
+        if (request == null || request.getCommonAnnotations() == null) {
+            log.warn("grafana告警内容为空，忽略本次推送");
+            return;
+        }
         String status = request.getStatus();
         String statusEmoji;
         String statusText;
-        if ("firing".equals(status)) {
-            statusEmoji = "\uD83D\uDD25";
-            statusText = "告警";
-        } else{
-            statusEmoji = "✅";
-            statusText = "已恢复";
+        if (MsgConstants.GRAFANA_STATUS_FIRING.equals(status)) {
+            statusEmoji = MsgConstants.GRAFANA_EMOJI_FIRING;
+            statusText = MsgConstants.GRAFANA_TEXT_FIRING;
+        } else {
+            statusEmoji = MsgConstants.GRAFANA_EMOJI_RESOLVED;
+            statusText = MsgConstants.GRAFANA_TEXT_RESOLVED;
         }
         String summary = request.getCommonAnnotations().getSummary();
-        String title = String.format("%s%s-%s", statusEmoji,summary,statusText);
-        String content = StrUtil.blankToDefault(request.getCommonAnnotations().getDescription(), "无告警详情");
+        String title = String.format("%s%s-%s", statusEmoji, summary, statusText);
+        String content = StrUtil.blankToDefault(request.getCommonAnnotations().getDescription(),
+                MsgConstants.GRAFANA_DEFAULT_CONTENT);
 
         // 判断恢复时间
         List<GrafanaAlertWebhookRequest.GrafanaAlerts> alerts = request.getAlerts();
-        if(!CollUtil.isEmpty(alerts) && Objects.nonNull(alerts.get(0).getEndsAt()) && Objects.nonNull(alerts.get(0).getStartsAt())){
+        if (!CollUtil.isEmpty(alerts) && Objects.nonNull(alerts.get(0).getEndsAt())
+                && Objects.nonNull(alerts.get(0).getStartsAt())) {
             long diffSecond = Duration.between(alerts.get(0).getStartsAt(), alerts.get(0).getEndsAt()).getSeconds();
-            if("resolved".equals(status)){
-                content = content + "\n持续时间：" + DateUtils.getDatePoor(diffSecond);
+            if (MsgConstants.GRAFANA_STATUS_RESOLVED.equals(status)) {
+                content = content + MsgConstants.GRAFANA_DURATION_SUFFIX + DateUtils.getDatePoor(diffSecond);
             }
         }
 
         String eventCode = SystemConstantUtils.getValueByKey(SystemConstantKeyEnum.GRAFANA_MESSAGE_CODE);
-        if(StrUtil.isBlank(eventCode)){
+        if (StrUtil.isBlank(eventCode)) {
             log.warn("grafana消息推送编码未配置, 忽略本次推送");
             return;
         }
         try {
             Map<String,Object> variables = new LinkedHashMap<>();
-            variables.put("title",title);
-            variables.put("content",content);
+            variables.put(MsgConstants.VARIABLE_TITLE_KEY,title);
+            variables.put(MsgConstants.VARIABLE_CONTENT_KEY,content);
             NotifyCommand command = new NotifyCommand();
             command.setEventCode(eventCode);
             command.setVariables(variables);

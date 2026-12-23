@@ -11,27 +11,36 @@ import cn.xianyum.message.entity.po.MsgEventEntity;
 import cn.xianyum.message.entity.po.MsgNotifyGroupEntity;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 /**
  * 消息中心配置缓存（事件/通知组/渠道账号）
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Component
 public class MsgConfigCache {
 
-    @Autowired
+    @Resource
     private RedisUtils redisUtils;
 
-    @Autowired
+    @Resource
     private MsgEventMapper msgEventMapper;
 
-    @Autowired
+    @Resource
     private MsgNotifyGroupMapper msgNotifyGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgChannelAccountMapper msgChannelAccountMapper;
 
+    /**
+     * 获取事件定义，优先读缓存，未命中时回源并回填缓存
+     *
+     * @param eventCode 事件编码
+     * @return 事件实体，不存在时返回 null
+     */
     public MsgEventEntity getEvent(String eventCode) {
         String key = buildKey(MsgConstants.CACHE_TYPE_EVENT, eventCode);
         if (redisUtils.hasKey(key)) {
@@ -48,12 +57,23 @@ public class MsgConfigCache {
         return entity;
     }
 
+    /**
+     * 清除事件定义缓存
+     *
+     * @param eventCode 事件编码
+     */
     public void evictEvent(String eventCode) {
         if (eventCode != null) {
             redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_EVENT, eventCode));
         }
     }
 
+    /**
+     * 获取通知组，优先读缓存，未命中时回源并回填缓存
+     *
+     * @param groupId 通知组ID
+     * @return 通知组实体，不存在时返回 null
+     */
     public MsgNotifyGroupEntity getGroup(String groupId) {
         String key = buildKey(MsgConstants.CACHE_TYPE_GROUP, groupId);
         if (redisUtils.hasKey(key)) {
@@ -69,12 +89,23 @@ public class MsgConfigCache {
         return entity;
     }
 
+    /**
+     * 清除通知组缓存
+     *
+     * @param groupId 通知组ID
+     */
     public void evictGroup(String groupId) {
         if (groupId != null) {
             redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_GROUP, groupId));
         }
     }
 
+    /**
+     * 获取渠道账号，优先读缓存，未命中时回源并回填缓存
+     *
+     * @param accountId 渠道账号ID
+     * @return 渠道账号实体，不存在时返回 null
+     */
     public MsgChannelAccountEntity getAccount(String accountId) {
         String key = buildKey(MsgConstants.CACHE_TYPE_ACCOUNT, accountId);
         if (redisUtils.hasKey(key)) {
@@ -90,6 +121,11 @@ public class MsgConfigCache {
         return entity;
     }
 
+    /**
+     * 清除渠道账号缓存
+     *
+     * @param accountId 渠道账号ID
+     */
     public void evictAccount(String accountId) {
         if (accountId != null) {
             redisUtils.del(buildKey(MsgConstants.CACHE_TYPE_ACCOUNT, accountId));
@@ -104,6 +140,6 @@ public class MsgConfigCache {
      * @return 缓存 key
      */
     private String buildKey(String type, String value) {
-        return String.format(RedisKeyEnum.MESSAGE_CONFIG.getKey(), type, value);
+        return RedisKeyEnum.MESSAGE_CONFIG.formatKey(type, value);
     }
 }

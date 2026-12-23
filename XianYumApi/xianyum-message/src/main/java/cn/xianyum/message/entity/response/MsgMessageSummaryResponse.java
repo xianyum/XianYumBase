@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
  * 管理端消息列表项
  *
  * <p>不对外返回审计字段，仅返回消息管理所需的业务字段。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @JsonIgnoreProperties({"createBy", "createByName", "updateBy", "updateByName", "updateTime", "signature"})

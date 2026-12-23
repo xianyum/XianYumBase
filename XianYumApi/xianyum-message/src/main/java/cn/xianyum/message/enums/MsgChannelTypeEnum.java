@@ -10,6 +10,7 @@ import cn.xianyum.common.exception.SoException;
  * NONE 仅用于 msg_delivery 表示渠道未确定（如无组、无收件人）。</p>
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgChannelTypeEnum {
 

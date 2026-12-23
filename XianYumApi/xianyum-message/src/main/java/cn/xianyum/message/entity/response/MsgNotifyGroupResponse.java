@@ -8,6 +8,9 @@ import java.util.List;
 
 /**
  * 通知组(msg_notify_group)
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgNotifyGroupResponse extends BaseResponse {

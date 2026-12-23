@@ -1,6 +1,7 @@
 package cn.xianyum.message.entity.vo;
 
 import cn.hutool.core.util.StrUtil;
+import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.MD5Utils;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
 import com.alibaba.fastjson2.JSON;
@@ -12,6 +13,9 @@ import lombok.Setter;
  *
  * <p>发送到自定义 Webhook 地址的结构化报文：时间戳、签名与业务数据。
  * 配置了签名密钥时，签名覆盖 data 内容，算法为 MD5(timestamp + secret + JSON(data))。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Getter
 @Setter
@@ -35,7 +39,7 @@ public class CustomWebhookMessage {
      * @param jumpUrl 消息跳转地址，可为空
      */
     public CustomWebhookMessage(MsgMessageEntity message, String title, String content, String jumpUrl) {
-        this.timestamp = System.currentTimeMillis();
+        this.timestamp = DateUtils.currentTimeMillis();
         this.data = new Data();
         this.data.setMessageId(message.getId());
         this.data.setEventCode(message.getEventCode());

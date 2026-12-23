@@ -14,6 +14,9 @@ import java.time.LocalTime;
  * 通知组(msg_notify_group)
  *
  * <p>收件人兜底 + 渠道集合 + 静默时段 + 限流的唯一配置载体。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_notify_group")

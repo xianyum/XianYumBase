@@ -38,6 +38,9 @@ public class DateUtils {
 
     public final static String YYYY_MM_DD_HH = "yyyy-MM-dd HH";
 
+    /** 每秒毫秒数 */
+    private static final long MILLIS_PER_SECOND = 1000L;
+
     /**
      * 日期格式化 日期格式为：yyyy-MM-dd HH:mm:ss
      *
@@ -437,5 +440,23 @@ public class DateUtils {
         if (minutes > 0) sb.append(minutes).append("分");
         if (secs > 0 && days == 0 && hours == 0) sb.append(secs).append("秒");
         return sb.length() == 0 ? "已过期" : sb.toString();
+    }
+
+    /**
+     * 获取当前毫秒级时间戳
+     *
+     * @return 当前毫秒时间戳
+     */
+    public static long currentTimeMillis() {
+        return System.currentTimeMillis();
+    }
+
+    /**
+     * 获取当前秒级时间戳
+     *
+     * @return 当前秒时间戳
+     */
+    public static long currentEpochSecond() {
+        return currentTimeMillis() / MILLIS_PER_SECOND;
     }
 }

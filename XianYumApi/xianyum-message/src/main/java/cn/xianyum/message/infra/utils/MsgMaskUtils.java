@@ -1,42 +1,20 @@
 package cn.xianyum.message.infra.utils;
 
+import cn.hutool.core.util.StrUtil;
+import cn.xianyum.message.constant.MsgConstants;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 消息中心配置脱敏工具
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public class MsgMaskUtils {
-
-    private static final String MASK = "******";
-
-    private static final String EMAIL_MASK = "***";
-
-    private static final String PHONE_MASK = "****";
-
-    private static final String HTTP_SCHEME = "http";
-
-    /** 手机号脱敏保留的前缀长度 */
-    private static final int KEEP_PHONE_PREFIX_LENGTH = 3;
-
-    /** 手机号脱敏保留的后缀长度 */
-    private static final int KEEP_PHONE_SUFFIX_LENGTH = 4;
-
-    /** 超过该长度才截断保留前缀 */
-    private static final int MASK_VALUE_THRESHOLD = 20;
-
-    /** 截断时保留的前缀长度 */
-    private static final int KEEP_PREFIX_LENGTH = 6;
-
-    private static final String[] SENSITIVE_KEYS = {"password", "secret", "token", "accesskey", "mastersecret"};
-
-    private static final Pattern URL_PATTERN = Pattern.compile("^(https?://[^/]+).*$");
-
-    private static final Pattern PHONE_PATTERN = Pattern.compile("^\\d{7,}$");
 
     private MsgMaskUtils() {
     }
@@ -51,26 +29,26 @@ public class MsgMaskUtils {
      * @return 脱敏值，原文为空时返回 null
      */
     public static String maskTarget(String target) {
-        if (target == null || target.isBlank()) {
+        if (StrUtil.isBlank(target)) {
             return null;
         }
         String text = target.trim();
-        int atIndex = text.indexOf('@');
+        int atIndex = text.indexOf(MsgConstants.EMAIL_AT_SYMBOL);
         if (atIndex > 0) {
-            return text.charAt(0) + EMAIL_MASK + text.substring(atIndex);
+            return text.charAt(0) + MsgConstants.MASK_EMAIL + text.substring(atIndex);
         }
-        if (PHONE_PATTERN.matcher(text).matches()) {
-            return text.substring(0, KEEP_PHONE_PREFIX_LENGTH) + PHONE_MASK
-                    + text.substring(text.length() - KEEP_PHONE_SUFFIX_LENGTH);
+        if (MsgConstants.MASK_PHONE_PATTERN.matcher(text).matches()) {
+            return text.substring(0, MsgConstants.MASK_KEEP_PHONE_PREFIX_LENGTH) + MsgConstants.MASK_PHONE
+                    + text.substring(text.length() - MsgConstants.MASK_KEEP_PHONE_SUFFIX_LENGTH);
         }
-        if (text.startsWith(HTTP_SCHEME)) {
-            Matcher matcher = URL_PATTERN.matcher(text);
+        if (text.startsWith(MsgConstants.MASK_HTTP_SCHEME)) {
+            Matcher matcher = MsgConstants.MASK_URL_PATTERN.matcher(text);
             if (matcher.matches()) {
-                return matcher.group(1) + "/" + MASK;
+                return matcher.group(1) + "/" + MsgConstants.MASK_VALUE;
             }
         }
-        if (text.length() > MASK_VALUE_THRESHOLD) {
-            return text.substring(0, KEEP_PREFIX_LENGTH) + MASK;
+        if (text.length() > MsgConstants.MASK_VALUE_THRESHOLD) {
+            return text.substring(0, MsgConstants.MASK_KEEP_PREFIX_LENGTH) + MsgConstants.MASK_VALUE;
         }
         return text;
     }
@@ -80,16 +58,16 @@ public class MsgMaskUtils {
      */
     public static String maskConfig(String plainJson) {
         if (plainJson == null) {
-            return MASK;
+            return MsgConstants.MASK_VALUE;
         }
         JSONObject jsonObject;
         try {
             jsonObject = JSON.parseObject(plainJson);
         } catch (Exception e) {
-            return MASK;
+            return MsgConstants.MASK_VALUE;
         }
         if (jsonObject == null) {
-            return MASK;
+            return MsgConstants.MASK_VALUE;
         }
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, Object> entry : jsonObject.entrySet()) {
@@ -103,36 +81,49 @@ public class MsgMaskUtils {
         return sb.toString();
     }
 
+    /**
+     * 对配置单项值脱敏：敏感键直接打码，邮箱保留首字符与域名，URL 只保留协议与主机
+     *
+     * @param key   配置键名
+     * @param value 配置值
+     * @return 脱敏后的值
+     */
     private static String maskValue(String key, Object value) {
         if (isSensitiveKey(key)) {
-            return MASK;
+            return MsgConstants.MASK_VALUE;
         }
         if (value == null) {
             return "";
         }
         String text = String.valueOf(value);
-        int atIndex = text.indexOf('@');
+        int atIndex = text.indexOf(MsgConstants.EMAIL_AT_SYMBOL);
         if (atIndex > 0) {
-            return text.charAt(0) + EMAIL_MASK + text.substring(atIndex);
+            return text.charAt(0) + MsgConstants.MASK_EMAIL + text.substring(atIndex);
         }
-        if (text.startsWith(HTTP_SCHEME)) {
-            Matcher matcher = URL_PATTERN.matcher(text);
+        if (text.startsWith(MsgConstants.MASK_HTTP_SCHEME)) {
+            Matcher matcher = MsgConstants.MASK_URL_PATTERN.matcher(text);
             if (matcher.matches()) {
-                return matcher.group(1) + "/" + MASK;
+                return matcher.group(1) + "/" + MsgConstants.MASK_VALUE;
             }
         }
-        if (text.length() > MASK_VALUE_THRESHOLD) {
-            return text.substring(0, KEEP_PREFIX_LENGTH) + MASK;
+        if (text.length() > MsgConstants.MASK_VALUE_THRESHOLD) {
+            return text.substring(0, MsgConstants.MASK_KEEP_PREFIX_LENGTH) + MsgConstants.MASK_VALUE;
         }
         return text;
     }
 
+    /**
+     * 判断配置键名是否包含敏感词
+     *
+     * @param key 配置键名
+     * @return true 表示敏感键
+     */
     private static boolean isSensitiveKey(String key) {
         if (key == null) {
             return false;
         }
         String lowerKey = key.toLowerCase();
-        for (String sensitiveKey : SENSITIVE_KEYS) {
+        for (String sensitiveKey : MsgConstants.MASK_SENSITIVE_KEYS) {
             if (lowerKey.contains(sensitiveKey)) {
                 return true;
             }

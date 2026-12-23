@@ -7,6 +7,7 @@ package cn.xianyum.message.enums;
  * 对应 msg_delivery.target_type。</p>
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgTargetTypeEnum {
 

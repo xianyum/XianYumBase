@@ -7,6 +7,9 @@ import lombok.Data;
  * 渠道发送结果
  *
  * <p>发送器内部吞掉异常并转成本结果，调用方据此回写投递记录。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class ChannelSendResult {

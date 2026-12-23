@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
  * 广播读游标(msg_broadcast_cursor)
  *
  * <p>每用户一行；未读广播 = seq_no > last_read_seq 且未撤回。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_broadcast_cursor")

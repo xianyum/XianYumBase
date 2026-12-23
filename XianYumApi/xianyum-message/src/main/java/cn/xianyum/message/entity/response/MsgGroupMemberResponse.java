@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 通知组成员(msg_group_member)
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgGroupMemberResponse extends BaseResponse {

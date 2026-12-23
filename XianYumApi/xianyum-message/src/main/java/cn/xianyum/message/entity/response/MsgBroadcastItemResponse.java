@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 
 /**
  * 广播消息列表项
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgBroadcastItemResponse {

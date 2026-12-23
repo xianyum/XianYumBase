@@ -6,6 +6,9 @@ import lombok.Data;
  * 管理端消息收件概况
  *
  * <p>定向消息统计逐人已读，广播消息采用读扩散不记录逐人已读。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgReceiverSummaryResponse {

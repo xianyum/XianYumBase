@@ -3,7 +3,6 @@ package cn.xianyum.message.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.exception.SoException;
-import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.dao.MsgBroadcastCursorMapper;
 import cn.xianyum.message.dao.MsgInboxMapper;
 import cn.xianyum.message.dao.MsgMessageMapper;
@@ -16,13 +15,15 @@ import cn.xianyum.message.entity.response.MsgDetailResponse;
 import cn.xianyum.message.entity.response.MsgInboxItemResponse;
 import cn.xianyum.message.entity.vo.MsgCursorPage;
 import cn.xianyum.message.entity.vo.MsgUnreadSummary;
+import cn.xianyum.message.enums.MsgReadFlagEnum;
 import cn.xianyum.message.enums.MsgReadTypeEnum;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.service.MsgAppMessageService;
 import cn.xianyum.message.service.MsgInboxQueryService;
 import cn.xianyum.message.service.MsgUnreadService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,23 +40,26 @@ import java.util.stream.Collectors;
 
 /**
  * 消息中心 C 端站内信服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgAppMessageServiceImpl implements MsgAppMessageService {
 
-    @Autowired
+    @Resource
     private MsgInboxQueryService msgInboxQueryService;
 
-    @Autowired
+    @Resource
     private MsgUnreadService msgUnreadService;
 
-    @Autowired
+    @Resource
     private MsgInboxMapper msgInboxMapper;
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private MsgBroadcastCursorMapper msgBroadcastCursorMapper;
 
     @Override
@@ -126,7 +130,7 @@ public class MsgAppMessageServiceImpl implements MsgAppMessageService {
             item.setTitle(message.getTitle());
             item.setSummary(message.getSummary());
             item.setReadFlag(isBroadcastRead(message.getSeqNo(), lastReadSeq)
-                    ? MsgConstants.READ_FLAG_READ : MsgConstants.READ_FLAG_UNREAD);
+                    ? MsgReadFlagEnum.READ.getCode() : MsgReadFlagEnum.UNREAD.getCode());
             item.setJumpPath(resolveJumpPath(message, pcClient));
             item.setRecalled(isRecalled(message));
             item.setCreateTime(message.getCreateTime());
@@ -164,7 +168,7 @@ public class MsgAppMessageServiceImpl implements MsgAppMessageService {
             response.setReadFlag(normalizeReadFlag(inbox.getReadFlag()));
         } else if (MsgTypeEnum.BROADCAST.getCode().equals(message.getMsgType())) {
             response.setReadFlag(isBroadcastRead(message.getSeqNo(), getLastReadSeq(userId))
-                    ? MsgConstants.READ_FLAG_READ : MsgConstants.READ_FLAG_UNREAD);
+                    ? MsgReadFlagEnum.READ.getCode() : MsgReadFlagEnum.UNREAD.getCode());
         } else {
             throw new SoException("无权查看该消息");
         }
@@ -183,9 +187,9 @@ public class MsgAppMessageServiceImpl implements MsgAppMessageService {
         if (readType == MsgReadTypeEnum.DIRECT || readType == MsgReadTypeEnum.ALL) {
             int updated = msgInboxMapper.update(null, Wrappers.<MsgInboxEntity>lambdaUpdate()
                     .eq(MsgInboxEntity::getUserId, userId)
-                    .eq(MsgInboxEntity::getReadFlag, MsgConstants.READ_FLAG_UNREAD)
+                    .eq(MsgInboxEntity::getReadFlag, MsgReadFlagEnum.UNREAD.getCode())
                     .in(CollUtil.isNotEmpty(messageIds), MsgInboxEntity::getMessageId, messageIds)
-                    .set(MsgInboxEntity::getReadFlag, MsgConstants.READ_FLAG_READ)
+                    .set(MsgInboxEntity::getReadFlag, MsgReadFlagEnum.READ.getCode())
                     .set(MsgInboxEntity::getReadTime, now)
                     .set(MsgInboxEntity::getUpdateTime, now));
             msgUnreadService.decreaseDirect(userId, updated);
@@ -210,6 +214,13 @@ public class MsgAppMessageServiceImpl implements MsgAppMessageService {
         }
     }
 
+    /**
+     * 广播已读游标仅向前推进，目标序号不大于当前序号时不更新
+     *
+     * @param userId    用户ID
+     * @param targetSeq 目标序号
+     * @param now       当前时间
+     */
     private void updateCursorIfAdvanced(String userId, long targetSeq, LocalDateTime now) {
         MsgBroadcastCursorEntity current = msgBroadcastCursorMapper.selectById(userId);
         long currentSeq = current == null || current.getLastReadSeq() == null ? 0L : current.getLastReadSeq();
@@ -242,21 +253,46 @@ public class MsgAppMessageServiceImpl implements MsgAppMessageService {
                 .orElse(0L);
     }
 
+    /**
+     * 获取用户广播已读游标序号，无记录时返回 0
+     *
+     * @param userId 用户ID
+     * @return 最后已读序号
+     */
     private long getLastReadSeq(String userId) {
         MsgBroadcastCursorEntity cursor = msgBroadcastCursorMapper.selectById(userId);
         return cursor == null || cursor.getLastReadSeq() == null ? 0L : cursor.getLastReadSeq();
     }
 
+    /**
+     * 判断广播消息是否已读：序号不大于最后已读序号即为已读
+     *
+     * @param seqNo       广播序号
+     * @param lastReadSeq 最后已读序号
+     * @return true 表示已读
+     */
     private boolean isBroadcastRead(Long seqNo, long lastReadSeq) {
         return seqNo != null && seqNo <= lastReadSeq;
     }
 
+    /**
+     * 归一化已读标记，为空时按未读处理
+     *
+     * @param readFlag 已读标记
+     * @return 已读标记编码
+     */
     private Integer normalizeReadFlag(Integer readFlag) {
-        return readFlag == null ? MsgConstants.READ_FLAG_UNREAD : readFlag;
+        return readFlag == null ? MsgReadFlagEnum.UNREAD.getCode() : readFlag;
     }
 
+    /**
+     * 判断消息是否已撤回
+     *
+     * @param message 消息实体
+     * @return true 表示已撤回
+     */
     private boolean isRecalled(MsgMessageEntity message) {
-        return Objects.equals(message.getRecallFlag(), MsgConstants.RECALL_FLAG_YES);
+        return MsgRecallFlagEnum.isRecalled(message.getRecallFlag());
     }
 
     /**

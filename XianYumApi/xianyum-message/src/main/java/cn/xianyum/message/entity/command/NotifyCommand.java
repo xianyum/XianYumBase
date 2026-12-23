@@ -9,6 +9,9 @@ import java.util.Map;
  * 定向通知命令
  *
  * <p>显式 userIds 优先；未指定时按事件关联的通知组解析收件人。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class NotifyCommand {

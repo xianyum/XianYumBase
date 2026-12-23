@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
  * 消息中心常量
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public final class MsgConstants {
 
@@ -18,6 +19,9 @@ public final class MsgConstants {
 
     /** HTTPS 协议前缀 */
     public static final String HTTPS_PREFIX = "https://";
+
+    /** 站内消息详情页相对路径前缀 */
+    public static final String MESSAGE_DETAIL_PATH = "/messageDetail?messageId=";
 
     /** 通用跳转模板的变量前缀模式（{var}），允许由变量提供完整 URL */
     public static final Pattern JUMP_VARIABLE_PREFIX_PATTERN = Pattern.compile("^\\{\\w+\\}");
@@ -40,17 +44,77 @@ public final class MsgConstants {
     /** 系统操作人名称 */
     public static final String SYSTEM_OPERATOR_NAME = "system";
 
-    /** 消息未撤回 */
-    public static final int RECALL_FLAG_NO = 0;
+    /** 模板变量定义 JSON 数组中的变量名键 */
+    public static final String VARIABLE_SCHEMA_NAME_KEY = "name";
 
-    /** 消息已撤回 */
-    public static final int RECALL_FLAG_YES = 1;
+    /** 模板变量定义 JSON 数组中的必填标记键 */
+    public static final String VARIABLE_SCHEMA_REQUIRED_KEY = "required";
 
-    /** 收件记录未读 */
-    public static final int READ_FLAG_UNREAD = 0;
+    /** 幂等接收范围：通知组 */
+    public static final String SCOPE_GROUP = "GROUP";
 
-    /** 收件记录已读 */
-    public static final int READ_FLAG_READ = 1;
+    /** 幂等接收范围：广播 */
+    public static final String SCOPE_BROADCAST = "BROADCAST";
+
+    /** 幂等接收范围：显式收件人前缀 */
+    public static final String SCOPE_DIRECT_PREFIX = "DIRECT:";
+
+    /** 幂等接收范围：显式联系方式前缀 */
+    public static final String SCOPE_CONTACT_PREFIX = "CONTACT:";
+
+    /** 未读汇总缓存 hash 字段：定向未读数 */
+    public static final String UNREAD_CACHE_FIELD_DIRECT = "direct";
+
+    /** 未读汇总缓存 hash 字段：广播未读数 */
+    public static final String UNREAD_CACHE_FIELD_BROADCAST = "broadcast";
+
+    /** 未读汇总缓存有效期（秒） */
+    public static final long UNREAD_SUMMARY_TTL_SECONDS = 300L;
+
+    /** 未读缓存版本号缺省值 */
+    public static final String UNREAD_VERSION_DEFAULT = "0";
+
+    /** 投递记录首次尝试次数 */
+    public static final int INITIAL_ATTEMPT_NO = 1;
+
+    /** 批量写入每批条数上限 */
+    public static final int BATCH_WRITE_SIZE = 500;
+
+    /** 邮箱格式判断符号 */
+    public static final String EMAIL_AT_SYMBOL = "@";
+
+    /** 模板变量名：标题 */
+    public static final String VARIABLE_TITLE_KEY = "title";
+
+    /** 模板变量名：正文 */
+    public static final String VARIABLE_CONTENT_KEY = "content";
+
+    /** 飞牛推送默认标题 */
+    public static final String FN_OS_DEFAULT_TITLE = "飞牛NAS消息通知";
+
+    /** Grafana 告警状态：触发中 */
+    public static final String GRAFANA_STATUS_FIRING = "firing";
+
+    /** Grafana 告警状态：已恢复 */
+    public static final String GRAFANA_STATUS_RESOLVED = "resolved";
+
+    /** Grafana 告警触发标识 */
+    public static final String GRAFANA_EMOJI_FIRING = "\uD83D\uDD25";
+
+    /** Grafana 告警恢复标识 */
+    public static final String GRAFANA_EMOJI_RESOLVED = "✅";
+
+    /** Grafana 告警标题文案：告警 */
+    public static final String GRAFANA_TEXT_FIRING = "告警";
+
+    /** Grafana 告警标题文案：已恢复 */
+    public static final String GRAFANA_TEXT_RESOLVED = "已恢复";
+
+    /** Grafana 告警无详情时的默认正文 */
+    public static final String GRAFANA_DEFAULT_CONTENT = "无告警详情";
+
+    /** Grafana 告警持续时间后缀 */
+    public static final String GRAFANA_DURATION_SUFFIX = "\n持续时间：";
 
     /** 广播收件概况说明：读扩散不记录逐人已读 */
     public static final String BROADCAST_READ_NOTE = "广播采用读扩散，不记录逐人已读";
@@ -93,6 +157,15 @@ public final class MsgConstants {
 
     /** 企业微信应用消息发送接口地址 */
     public static final String WECHAT_MESSAGE_SEND_URL = "https://qyapi.weixin.qq.com/cgi-bin/message/send";
+
+    /** 企业微信接口 query 参数：企业ID */
+    public static final String WECHAT_CORPID_PARAM = "?corpid=";
+
+    /** 企业微信接口 query 参数：应用密钥 */
+    public static final String WECHAT_CORPSECRET_PARAM = "&corpsecret=";
+
+    /** 企业微信接口 query 参数：access_token */
+    public static final String WECHAT_ACCESS_TOKEN_PARAM = "?access_token=";
 
     /** 企业微信 access_token 缓存提前量（秒），避免临界过期 */
     public static final long WECHAT_TOKEN_CACHE_SAFE_SECONDS = 300L;
@@ -145,6 +218,21 @@ public final class MsgConstants {
     /** 纯文本渠道的换行符 */
     public static final String LINE_BREAK = "\n";
 
+    /** Windows 换行符 */
+    public static final String WINDOWS_LINE_BREAK = "\r\n";
+
+    /** 回车符 */
+    public static final String CARRIAGE_RETURN = "\r";
+
+    /** Unicode 行分隔符 */
+    public static final String UNICODE_LINE_SEPARATOR = "\u2028";
+
+    /** Unicode 段分隔符 */
+    public static final String UNICODE_PARAGRAPH_SEPARATOR = "\u2029";
+
+    /** Unicode 下一行符 */
+    public static final String UNICODE_NEXT_LINE = "\u0085";
+
     /** 字面量转义换行（反斜杠 + n），部分业务方会把换行以转义字符串传入正文 */
     public static final String ESCAPED_LINE_BREAK = "\\n";
 
@@ -189,6 +277,78 @@ public final class MsgConstants {
 
     /** Webhook 加签使用的摘要算法 */
     public static final String WEBHOOK_HMAC_SHA256 = "HmacSHA256";
+
+    /** 邮件账号配置键：SMTP 主机 */
+    public static final String EMAIL_CONFIG_KEY_SMTP_HOST = "smtpHost";
+
+    /** 邮件账号配置键：SMTP 主机（兼容旧键名） */
+    public static final String EMAIL_CONFIG_KEY_SMTP = "smtp";
+
+    /** 邮件账号配置键：端口 */
+    public static final String EMAIL_CONFIG_KEY_PORT = "port";
+
+    /** 邮件账号配置键：是否启用 SSL */
+    public static final String EMAIL_CONFIG_KEY_SSL = "ssl";
+
+    /** 邮件账号配置键：账号 */
+    public static final String EMAIL_CONFIG_KEY_USERNAME = "username";
+
+    /** 邮件账号配置键：密码 */
+    public static final String EMAIL_CONFIG_KEY_PASSWORD = "password";
+
+    /** 邮件账号配置键：发件人 */
+    public static final String EMAIL_CONFIG_KEY_FROM = "from";
+
+    /** JavaMail 属性：开启认证 */
+    public static final String EMAIL_PROP_AUTH = "mail.smtp.auth";
+
+    /** JavaMail 属性：开启 SSL */
+    public static final String EMAIL_PROP_SSL_ENABLE = "mail.smtp.ssl.enable";
+
+    /** JavaMail 属性：SSL 端口 */
+    public static final String EMAIL_PROP_SOCKET_FACTORY_PORT = "mail.smtp.socketFactory.port";
+
+    /** JavaMail 属性：SSL Socket 工厂类 */
+    public static final String EMAIL_PROP_SOCKET_FACTORY_CLASS = "mail.smtp.socketFactory.class";
+
+    /** SSL Socket 工厂类名 */
+    public static final String EMAIL_SSL_SOCKET_FACTORY_CLASS = "javax.net.ssl.SSLSocketFactory";
+
+    /** 邮件默认编码 */
+    public static final String EMAIL_DEFAULT_ENCODING = "UTF-8";
+
+    /** 脱敏占位符：通用值 */
+    public static final String MASK_VALUE = "******";
+
+    /** 脱敏占位符：邮箱 */
+    public static final String MASK_EMAIL = "***";
+
+    /** 脱敏占位符：手机号 */
+    public static final String MASK_PHONE = "****";
+
+    /** 脱敏判断：HTTP 协议前缀 */
+    public static final String MASK_HTTP_SCHEME = "http";
+
+    /** 手机号脱敏保留的前缀长度 */
+    public static final int MASK_KEEP_PHONE_PREFIX_LENGTH = 3;
+
+    /** 手机号脱敏保留的后缀长度 */
+    public static final int MASK_KEEP_PHONE_SUFFIX_LENGTH = 4;
+
+    /** 脱敏截断阈值 */
+    public static final int MASK_VALUE_THRESHOLD = 20;
+
+    /** 脱敏截断时保留的前缀长度 */
+    public static final int MASK_KEEP_PREFIX_LENGTH = 6;
+
+    /** 配置脱敏时的敏感键名（小写匹配） */
+    public static final String[] MASK_SENSITIVE_KEYS = {"password", "secret", "token", "accesskey", "mastersecret"};
+
+    /** URL 脱敏模式：保留协议与主机 */
+    public static final Pattern MASK_URL_PATTERN = Pattern.compile("^(https?://[^/]+).*$");
+
+    /** 手机号脱敏模式 */
+    public static final Pattern MASK_PHONE_PATTERN = Pattern.compile("^\\d{7,}$");
 
     private MsgConstants() {
     }

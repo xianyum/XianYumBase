@@ -7,6 +7,9 @@ import lombok.Setter;
  * 钉钉群机器人 markdown 消息体
  *
  * <p>msgtype 固定为 markdown，文本内容由调用方按 markdown 语法拼装。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Getter
 @Setter

@@ -27,12 +27,11 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -41,20 +40,28 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 消息事件定义服务实现
+ *
+ * <p>维护事件编码、模板、变量定义与启用状态，变更后清理事件配置缓存。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
+ */
 @Service
 @Slf4j
 public class MsgEventServiceImpl implements MsgEventService {
 
-    @Autowired
+    @Resource
     private MsgEventMapper msgEventMapper;
 
-    @Autowired
+    @Resource
     private MsgEventGroupMapper msgEventGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgNotifyGroupMapper msgNotifyGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
     @Override
@@ -79,6 +86,9 @@ public class MsgEventServiceImpl implements MsgEventService {
             throw new SoException("id不能为空");
         }
         MsgEventEntity entity = msgEventMapper.selectById(id);
+        if (entity == null) {
+            throw new SoException("事件不存在");
+        }
         MsgEventResponse response = BeanUtil.toBean(entity, MsgEventResponse.class);
         fillEventGroups(Collections.singletonList(response));
         return response;
@@ -146,6 +156,9 @@ public class MsgEventServiceImpl implements MsgEventService {
             throw new SoException("事件编码已存在");
         }
         msgConfigCache.evictEvent(bean.getEventCode());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -170,6 +183,9 @@ public class MsgEventServiceImpl implements MsgEventService {
         if (!old.getEventCode().equals(request.getEventCode())) {
             msgConfigCache.evictEvent(request.getEventCode());
         }
+        if (count <= 0) {
+            throw new SoException("修改失败");
+        }
         return count;
     }
 
@@ -179,23 +195,32 @@ public class MsgEventServiceImpl implements MsgEventService {
         if (ids == null || ids.length == 0) {
             throw new SoException("id不能为空");
         }
-        List<String> eventCodes = new ArrayList<>(ids.length);
-        for (String id : ids) {
-            MsgEventEntity old = msgEventMapper.selectById(id);
-            if (old == null) {
-                continue;
-            }
+        List<String> idList = Arrays.asList(ids);
+        List<MsgEventEntity> events = msgEventMapper.selectBatchIds(idList);
+        if (CollUtil.isEmpty(events)) {
+            return;
+        }
+        List<String> eventCodes = events.stream()
+                .map(MsgEventEntity::getEventCode)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollUtil.isNotEmpty(eventCodes)) {
             Long groupCount = msgEventGroupMapper.selectCount(Wrappers.<MsgEventGroupEntity>lambdaQuery()
-                    .eq(MsgEventGroupEntity::getEventCode, old.getEventCode()));
+                    .in(MsgEventGroupEntity::getEventCode, eventCodes));
             if (groupCount != null && groupCount > 0) {
                 throw new SoException("事件已被通知组绑定，禁止删除");
             }
-            eventCodes.add(old.getEventCode());
         }
-        msgEventMapper.deleteByIds(Arrays.asList(ids));
+        msgEventMapper.deleteByIds(idList);
         eventCodes.forEach(msgConfigCache::evictEvent);
     }
 
+    /**
+     * 校验事件定义：编码格式、模板必填项、跳转地址、变量定义与枚举合法性
+     *
+     * @param request 事件请求
+     */
     private void validate(MsgEventRequest request) {
         if (StrUtil.isBlank(request.getEventCode())) {
             throw new SoException("事件编码不能为空");
@@ -228,19 +253,25 @@ public class MsgEventServiceImpl implements MsgEventService {
             }
             for (int i = 0; i < array.size(); i++) {
                 JSONObject item = array.getJSONObject(i);
-                if (item == null || StrUtil.isBlank(item.getString("name"))) {
+                if (item == null || StrUtil.isBlank(item.getString(MsgConstants.VARIABLE_SCHEMA_NAME_KEY))) {
                     throw new SoException("变量定义第" + (i + 1) + "项缺少 name");
                 }
             }
         }
-        if (request.getAllowBroadcast() != null && MsgAllowBroadcastEnum.getByCode(request.getAllowBroadcast()) == null) {
-            throw new SoException("是否允许广播只能为0或1");
+        if (request.getAllowBroadcast() != null) {
+            MsgAllowBroadcastEnum.require(request.getAllowBroadcast());
         }
-        if (request.getStatus() != null && MsgStatusEnum.getByCode(request.getStatus()) == null) {
-            throw new SoException("状态只能为0或1");
+        if (request.getStatus() != null) {
+            MsgStatusEnum.require(request.getStatus());
         }
     }
 
+    /**
+     * 判断地址是否为 http/https 绝对地址
+     *
+     * @param url 待判断地址
+     * @return true 表示绝对地址
+     */
     private boolean isAbsoluteUrl(String url) {
         return url.startsWith(MsgConstants.HTTP_PREFIX) || url.startsWith(MsgConstants.HTTPS_PREFIX);
     }

@@ -1,11 +1,11 @@
 package cn.xianyum.message.service;
 
 import cn.xianyum.message.entity.request.FnOsPushMessageRequest;
-import cn.xianyum.message.entity.request.GrafanaAlertWebhookRequest;
 
 /**
  *
  * @description
+ * @author xianyum
  * @date 2022/1/3 18:58
  */
 public interface MessageService {
@@ -25,7 +25,8 @@ public interface MessageService {
 
     /**
      * 接受GrafanaAlert发送消息
-     * @param request
+     *
+     * @param json Grafana 告警原始请求报文
      */
-    void receiveGrafanaAlert(GrafanaAlertWebhookRequest request);
+    void receiveGrafanaAlert(String json);
 }

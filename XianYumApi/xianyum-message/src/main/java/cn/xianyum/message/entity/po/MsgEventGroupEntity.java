@@ -10,6 +10,9 @@ import lombok.Data;
  * 事件与通知组关联(msg_event_group)
  *
  * <p>事件 → 组 多对多，禁止「事件 × 渠道」逐条路由。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_event_group")

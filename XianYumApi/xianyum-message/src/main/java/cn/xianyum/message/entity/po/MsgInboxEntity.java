@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
  * 定向消息收件记录(msg_inbox)
  *
  * <p>写扩散，每个收件人一行；只存关系与已读状态，不冗余内容。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_inbox")

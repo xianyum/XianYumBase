@@ -11,6 +11,9 @@ import org.springframework.context.annotation.Configuration;
  * <p>Webhook 发送器同一实现服务四类群机器人渠道，按渠道类型注册为多个实例；
  * 企业微信应用消息由 {@link WechatChannelSender} 单独实现。短信 / 推送本批不注册，
  * 投递时按渠道暂未接入处理。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Configuration
 public class ChannelSenderConfig {

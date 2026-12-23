@@ -6,6 +6,9 @@ import java.util.Map;
 
 /**
  * 广播发布命令
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class BroadcastCommand {

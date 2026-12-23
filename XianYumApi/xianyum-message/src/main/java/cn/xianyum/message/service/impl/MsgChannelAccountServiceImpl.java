@@ -26,30 +26,39 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.List;
 
+/**
+ * 外部渠道账号服务实现
+ *
+ * <p>账号配置以 AES-256-GCM 密文落库，接口只返回脱敏值；解密查看需独立权限点并记录审计日志。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
+ */
 @Service
 @Slf4j
 public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
 
-    @Autowired
+    @Resource
     private MsgChannelAccountMapper msgChannelAccountMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupChannelMapper msgGroupChannelMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupMemberMapper msgGroupMemberMapper;
 
-    @Autowired
+    @Resource
     private MsgCryptoProperties msgCryptoProperties;
 
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
     @Override
@@ -115,6 +124,9 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
             throw new SoException("同渠道下账号名称已存在");
         }
         msgConfigCache.evictAccount(bean.getId());
+        if (count <= 0) {
+            throw new SoException("保存失败");
+        }
         return count;
     }
 
@@ -138,6 +150,9 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
             throw new SoException("同渠道下账号名称已存在");
         }
         msgConfigCache.evictAccount(request.getId());
+        if (count <= 0) {
+            throw new SoException("修改失败");
+        }
         return count;
     }
 
@@ -147,19 +162,23 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
         if (ids == null || ids.length == 0) {
             throw new SoException("id不能为空");
         }
-        for (String id : ids) {
-            Long channelCount = msgGroupChannelMapper.selectCount(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
-                    .eq(MsgGroupChannelEntity::getAccountId, id));
-            Long memberCount = msgGroupMemberMapper.selectCount(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
-                    .eq(MsgGroupMemberEntity::getAccountId, id));
-            if ((channelCount != null && channelCount > 0) || (memberCount != null && memberCount > 0)) {
-                throw new SoException("渠道账号已被通知组引用，禁止删除");
-            }
+        List<String> idList = Arrays.asList(ids);
+        Long channelCount = msgGroupChannelMapper.selectCount(Wrappers.<MsgGroupChannelEntity>lambdaQuery()
+                .in(MsgGroupChannelEntity::getAccountId, idList));
+        Long memberCount = msgGroupMemberMapper.selectCount(Wrappers.<MsgGroupMemberEntity>lambdaQuery()
+                .in(MsgGroupMemberEntity::getAccountId, idList));
+        if ((channelCount != null && channelCount > 0) || (memberCount != null && memberCount > 0)) {
+            throw new SoException("渠道账号已被通知组引用，禁止删除");
         }
-        msgChannelAccountMapper.deleteByIds(Arrays.asList(ids));
-        Arrays.stream(ids).forEach(msgConfigCache::evictAccount);
+        msgChannelAccountMapper.deleteByIds(idList);
+        idList.forEach(msgConfigCache::evictAccount);
     }
 
+    /**
+     * 校验渠道类型合法性与账号名称必填
+     *
+     * @param request 渠道账号请求
+     */
     private void validateBase(MsgChannelAccountRequest request) {
         MsgChannelTypeEnum.require(request.getChannelType());
         if (StrUtil.isBlank(request.getAccountName())) {
@@ -167,6 +186,12 @@ public class MsgChannelAccountServiceImpl implements MsgChannelAccountService {
         }
     }
 
+    /**
+     * 校验配置 JSON 合法性后加密落库并生成脱敏摘要
+     *
+     * @param bean   渠道账号实体
+     * @param config 明文配置 JSON
+     */
     private void applyConfig(MsgChannelAccountEntity bean, String config) {
         try {
             if (JSON.parseObject(config) == null) {

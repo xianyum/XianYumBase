@@ -13,6 +13,9 @@ import java.util.List;
  * 投递记录服务
  *
  * <p>负责投递记录落库（与站内信同事务）、事务提交后异步外发、人工重试与分页查询。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgDeliveryService {
 

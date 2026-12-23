@@ -15,6 +15,9 @@ import java.util.Map;
 
 /**
  * 消息模板渲染服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgRenderServiceImpl implements MsgRenderService {
@@ -46,8 +49,8 @@ public class MsgRenderServiceImpl implements MsgRenderService {
             if (item == null) {
                 continue;
             }
-            String name = item.getString("name");
-            Boolean required = item.getBoolean("required");
+            String name = item.getString(MsgConstants.VARIABLE_SCHEMA_NAME_KEY);
+            Boolean required = item.getBoolean(MsgConstants.VARIABLE_SCHEMA_REQUIRED_KEY);
             if (StrUtil.isBlank(name) || !Boolean.TRUE.equals(required)) {
                 continue;
             }
@@ -84,6 +87,13 @@ public class MsgRenderServiceImpl implements MsgRenderService {
         return result;
     }
 
+    /**
+     * 渲染可选模板字段，模板为空时返回 null
+     *
+     * @param template  模板字符串
+     * @param variables 渲染变量
+     * @return 渲染结果
+     */
     private String renderOptional(String template, Map<String, Object> variables) {
         if (StrUtil.isBlank(template)) {
             return null;

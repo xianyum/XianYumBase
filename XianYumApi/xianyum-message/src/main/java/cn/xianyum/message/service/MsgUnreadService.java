@@ -6,6 +6,9 @@ import java.util.List;
 
 /**
  * 未读服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgUnreadService {
 

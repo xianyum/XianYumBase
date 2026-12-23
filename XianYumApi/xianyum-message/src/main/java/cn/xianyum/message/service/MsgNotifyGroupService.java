@@ -14,6 +14,9 @@ import java.util.List;
 
 /**
  * 通知组及其成员、组渠道、事件绑定
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgNotifyGroupService {
 

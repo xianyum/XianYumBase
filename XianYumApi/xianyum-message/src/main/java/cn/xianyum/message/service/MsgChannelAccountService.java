@@ -7,6 +7,9 @@ import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 外部渠道账号
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgChannelAccountService {
 

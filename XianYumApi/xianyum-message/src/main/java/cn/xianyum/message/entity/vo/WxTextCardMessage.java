@@ -1,4 +1,4 @@
-package cn.xianyum.message.entity.po;
+package cn.xianyum.message.entity.vo;
 
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.message.constant.MsgConstants;
@@ -7,34 +7,50 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * @author zhangwei
- * @date 2021/11/21 17:21
+ * 企业微信应用文本卡片消息报文
+ *
+ * <p>封装报文组装逻辑：收件人、标题兜底，正文按行包装 div，跳转按钮文字固定为「详情」。</p>
+ *
+ * @author xianyum
+ * @date: 2021-11-21
  */
 @Getter
 @Setter
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class WxTextCardMessage {
 
-    //成员ID列表
+    /** 成员ID列表 */
     private String touser;
-    //部门ID列表
+
+    /** 部门ID列表 */
     private String toparty;
-    //标签ID列表
+
+    /** 标签ID列表 */
     private String totag;
-    //消息类型
+
+    /** 消息类型 */
     private String msgtype;
-    //	企业应用的id
+
+    /** 企业应用的id */
     private String agentid;
-    //表示是否开启id转译，0表示否，1表示是，默认0
+
+    /** 是否开启id转译：0-否 1-是，默认0 */
     private Integer enable_id_trans;
-    //表示是否开启重复消息检查，0表示否，1表示是，默认0
+
+    /** 是否开启重复消息检查：0-否 1-是，默认0 */
     private Integer enable_duplicate_check;
-    //表示是否重复消息检查的时间间隔，默认1800s，最大不超过4小时
+
+    /** 重复消息检查的时间间隔（秒），默认1800s，最大不超过4小时 */
     private Integer duplicate_check_interval;
 
-    //文本卡片类信息
+    /** 文本卡片类信息 */
     private TextCard textcard;
 
+    /**
+     * 构造只带消息类型与应用ID的文本卡片消息
+     *
+     * @param agentId 企业应用 AgentId
+     */
     public WxTextCardMessage(String agentId) {
         this.setMsgtype("textcard");
         this.setAgentid(agentId);
@@ -82,17 +98,24 @@ public class WxTextCardMessage {
         return description.toString();
     }
 
+    /**
+     * 企业微信文本卡片内容
+     */
     @Getter
     @Setter
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public static class TextCard{
-        //标题，不超过128个字节，超过会自动截断（支持id转译）
+    public static class TextCard {
+
+        /** 标题，不超过128个字节，超过会自动截断（支持id转译） */
         private String title;
-        //描述，不超过512个字节，超过会自动截断（支持id转译）
+
+        /** 描述，不超过512个字节，超过会自动截断（支持id转译） */
         private String description;
-        //点击后跳转的链接。最长2048字节，请确保包含了协议头(http/https)
+
+        /** 点击后跳转的链接，最长2048字节，需包含协议头(http/https) */
         private String url;
-        //按钮文字。 默认为“详情”， 不超过4个文字，超过自动截断。
+
+        /** 按钮文字，默认为「详情」，不超过4个文字，超过自动截断 */
         private String btntxt;
     }
 }

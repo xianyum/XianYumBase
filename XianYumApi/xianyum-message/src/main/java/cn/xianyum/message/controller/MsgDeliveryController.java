@@ -11,7 +11,7 @@ import cn.xianyum.message.entity.response.MsgDeliveryRetryResponse;
 import cn.xianyum.message.service.MsgDeliveryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 消息中心管理端投递记录接口
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Tag(name = "消息中心-投递记录")
 @RestController
@@ -27,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @OperLog(module = "消息中心-投递记录")
 public class MsgDeliveryController {
 
-    @Autowired
+    @Resource
     private MsgDeliveryService msgDeliveryService;
 
     /**

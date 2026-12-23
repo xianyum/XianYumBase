@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
  * 消息主表(msg_message)
  *
  * <p>站内信内容真相，定向与广播共用；渲染后的内容固化，模板变更不影响历史消息。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_message")

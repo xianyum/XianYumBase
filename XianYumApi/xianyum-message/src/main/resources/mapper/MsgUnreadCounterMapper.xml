@@ -11,7 +11,7 @@
             update_time, update_by, update_by_name
         ) VALUES
         <foreach collection="userIds" item="userId" separator=",">
-            (#{userId}, #{delta}, 0, NOW(), '-1', 'system', NOW(), '-1', 'system')
+            (#{userId}, #{delta}, 0, NOW(), #{createBy}, #{createByName}, NOW(), #{createBy}, #{createByName})
         </foreach>
         ON DUPLICATE KEY UPDATE
             direct_unread = direct_unread + VALUES(direct_unread),

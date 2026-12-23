@@ -8,6 +8,9 @@ import java.util.List;
 
 /**
  * 收件人解析结果
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgRecipientResult {

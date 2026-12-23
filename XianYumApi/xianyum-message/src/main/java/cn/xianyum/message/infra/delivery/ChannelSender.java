@@ -9,6 +9,9 @@ import cn.xianyum.message.enums.MsgChannelTypeEnum;
  *
  * <p>一个实现对应一种渠道类型，由 {@link ChannelSenderFactory} 按渠道类型路由；
  * 发送器内部必须吞掉异常并返回 {@link ChannelSendResult}，不得向调用方抛出。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface ChannelSender {
 

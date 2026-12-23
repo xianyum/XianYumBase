@@ -1,9 +1,12 @@
 package cn.xianyum.message.enums;
 
+import cn.xianyum.common.exception.SoException;
+
 /**
  * 事件是否允许广播
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgAllowBroadcastEnum {
 
@@ -37,5 +40,22 @@ public enum MsgAllowBroadcastEnum {
             }
         }
         return null;
+    }
+
+    /**
+     * 校验并获取是否允许广播（必填且必须合法）
+     *
+     * @param code 是否允许广播编码
+     * @return 是否允许广播枚举
+     */
+    public static MsgAllowBroadcastEnum require(Integer code) {
+        if (code == null) {
+            throw new SoException("是否允许广播不能为空");
+        }
+        MsgAllowBroadcastEnum item = getByCode(code);
+        if (item == null) {
+            throw new SoException("是否允许广播只能为0或1");
+        }
+        return item;
     }
 }

@@ -12,7 +12,7 @@
         ) VALUES
         <foreach collection="list" item="item" separator=",">
             (#{item.id}, #{item.messageId}, #{item.userId}, #{item.readFlag},
-             NOW(), '-1', 'system', NOW(), '-1', 'system')
+             NOW(), #{item.createBy}, #{item.createByName}, NOW(), #{item.createBy}, #{item.createByName})
         </foreach>
     </insert>
 </mapper>

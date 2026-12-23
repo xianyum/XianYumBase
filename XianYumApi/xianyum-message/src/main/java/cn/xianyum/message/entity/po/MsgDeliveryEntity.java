@@ -13,6 +13,9 @@ import java.time.LocalDateTime;
  *
  * <p>一次投递 = 一行；status 只有 SUCCESS/FAILED，中间语义用 error_code 表达；
  * 人工重试新增一行，attempt_no 递增。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_delivery")

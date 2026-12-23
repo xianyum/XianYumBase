@@ -7,7 +7,7 @@ import cn.xianyum.message.entity.response.MsgStatsOverviewResponse;
 import cn.xianyum.message.service.MsgStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
  * 消息中心首页统计接口
  *
  * <p>首页对所有登录用户可见，统计接口不额外校验消息中心权限。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Tag(name = "消息中心-统计")
 @RestController
@@ -23,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @OperLog(module = "消息中心-统计")
 public class MsgStatsController {
 
-    @Autowired
+    @Resource
     private MsgStatsService msgStatsService;
 
     /**

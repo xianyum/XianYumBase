@@ -10,7 +10,7 @@ import cn.xianyum.message.entity.response.MsgStatsOverviewResponse;
 import cn.xianyum.message.entity.vo.MsgEventMessageCountVo;
 import cn.xianyum.message.service.MsgStatsService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -21,14 +21,17 @@ import java.util.Map;
 
 /**
  * 消息中心首页统计服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgStatsServiceImpl implements MsgStatsService {
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private MsgEventMapper msgEventMapper;
 
     /**

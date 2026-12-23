@@ -2,6 +2,9 @@ package cn.xianyum.message.service;
 
 /**
  * 消息幂等服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgIdempotencyService {
 

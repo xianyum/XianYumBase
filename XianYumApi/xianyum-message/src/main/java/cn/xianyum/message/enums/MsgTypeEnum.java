@@ -4,6 +4,7 @@ package cn.xianyum.message.enums;
  * 消息类型（扩散方式）
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgTypeEnum {
 

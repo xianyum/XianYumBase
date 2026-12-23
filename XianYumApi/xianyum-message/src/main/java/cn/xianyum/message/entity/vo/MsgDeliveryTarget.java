@@ -8,6 +8,9 @@ import lombok.Data;
  * 投递目标（目标 × 渠道）
  *
  * <p>由收件人解析结果与通知组渠道配置展开得到，一个实例对应一条 msg_delivery 记录。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgDeliveryTarget {

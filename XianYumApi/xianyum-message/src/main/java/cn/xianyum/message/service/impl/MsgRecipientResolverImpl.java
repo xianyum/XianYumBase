@@ -14,7 +14,7 @@ import cn.xianyum.message.enums.MsgMemberTypeEnum;
 import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.service.MsgRecipientResolver;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -24,17 +24,20 @@ import java.util.stream.Collectors;
 
 /**
  * 收件人解析服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgRecipientResolverImpl implements MsgRecipientResolver {
 
-    @Autowired
+    @Resource
     private MsgEventGroupMapper msgEventGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupMemberMapper msgGroupMemberMapper;
 
-    @Autowired
+    @Resource
     private UserQueryService userQueryService;
 
     @Override
@@ -86,6 +89,12 @@ public class MsgRecipientResolverImpl implements MsgRecipientResolver {
         return result;
     }
 
+    /**
+     * 过滤空白用户ID并去重
+     *
+     * @param userIds 原始用户ID列表
+     * @return 去重后的用户ID列表
+     */
     private List<String> distinctUserIds(List<String> userIds) {
         return userIds.stream()
                 .filter(StrUtil::isNotBlank)
@@ -93,6 +102,12 @@ public class MsgRecipientResolverImpl implements MsgRecipientResolver {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 解析角色ID，格式非法时抛出异常
+     *
+     * @param memberValue 成员值（角色ID字符串）
+     * @return 角色ID
+     */
     private Long parseRoleId(String memberValue) {
         try {
             return Long.valueOf(memberValue);
@@ -101,6 +116,11 @@ public class MsgRecipientResolverImpl implements MsgRecipientResolver {
         }
     }
 
+    /**
+     * 校验收件人数是否超过单次上限
+     *
+     * @param userIds 收件人用户ID列表
+     */
     private void checkLimit(List<String> userIds) {
         if (userIds.size() > MsgConstants.MAX_RECIPIENTS) {
             throw new SoException("单次收件人超过1000，请改用广播");

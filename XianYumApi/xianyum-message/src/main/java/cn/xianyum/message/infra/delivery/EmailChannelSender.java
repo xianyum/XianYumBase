@@ -22,35 +22,12 @@ import java.util.Properties;
  * <p>按渠道账号配置动态构建 {@link JavaMailSenderImpl} 发送 HTML 邮件。
  * 账号配置兼容两种键名：smtpHost/smtp、port（默认 465）、ssl（默认 true）、
  * username、password、from（默认取 username）。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Component
 public class EmailChannelSender extends AbstractChannelSender {
-
-    private static final String KEY_SMTP_HOST = "smtpHost";
-
-    private static final String KEY_SMTP = "smtp";
-
-    private static final String KEY_PORT = "port";
-
-    private static final String KEY_SSL = "ssl";
-
-    private static final String KEY_USERNAME = "username";
-
-    private static final String KEY_PASSWORD = "password";
-
-    private static final String KEY_FROM = "from";
-
-    private static final String MAIL_SMTP_AUTH = "mail.smtp.auth";
-
-    private static final String MAIL_SMTP_SSL_ENABLE = "mail.smtp.ssl.enable";
-
-    private static final String MAIL_SMTP_SOCKET_FACTORY_PORT = "mail.smtp.socketFactory.port";
-
-    private static final String MAIL_SMTP_SOCKET_FACTORY_CLASS = "mail.smtp.socketFactory.class";
-
-    private static final String SSL_SOCKET_FACTORY_CLASS = "javax.net.ssl.SSLSocketFactory";
-
-    private static final String DEFAULT_ENCODING = "UTF-8";
 
     @Override
     public MsgChannelTypeEnum getChannelType() {
@@ -69,20 +46,20 @@ public class EmailChannelSender extends AbstractChannelSender {
     @Override
     protected ChannelSendResult doSend(ChannelSendContext context, JSONObject accountConfig, String target)
             throws Exception {
-        String host = StrUtil.blankToDefault(accountConfig.getString(KEY_SMTP_HOST),
-                accountConfig.getString(KEY_SMTP));
-        String username = accountConfig.getString(KEY_USERNAME);
+        String host = StrUtil.blankToDefault(accountConfig.getString(MsgConstants.EMAIL_CONFIG_KEY_SMTP_HOST),
+                accountConfig.getString(MsgConstants.EMAIL_CONFIG_KEY_SMTP));
+        String username = accountConfig.getString(MsgConstants.EMAIL_CONFIG_KEY_USERNAME);
         if (StrUtil.isBlank(host) || StrUtil.isBlank(username)) {
             return ChannelSendResult.fail(MsgErrorCodeEnum.ACCOUNT_NOT_FOUND, "邮件账号缺少 smtp 或 username 配置");
         }
-        String password = accountConfig.getString(KEY_PASSWORD);
-        String from = StrUtil.blankToDefault(accountConfig.getString(KEY_FROM), username);
-        int port = accountConfig.getIntValue(KEY_PORT, MsgConstants.DEFAULT_SMTP_PORT);
-        boolean ssl = accountConfig.getBooleanValue(KEY_SSL, MsgConstants.DEFAULT_SMTP_SSL);
+        String password = accountConfig.getString(MsgConstants.EMAIL_CONFIG_KEY_PASSWORD);
+        String from = StrUtil.blankToDefault(accountConfig.getString(MsgConstants.EMAIL_CONFIG_KEY_FROM), username);
+        int port = accountConfig.getIntValue(MsgConstants.EMAIL_CONFIG_KEY_PORT, MsgConstants.DEFAULT_SMTP_PORT);
+        boolean ssl = accountConfig.getBooleanValue(MsgConstants.EMAIL_CONFIG_KEY_SSL, MsgConstants.DEFAULT_SMTP_SSL);
 
         JavaMailSenderImpl mailSender = buildMailSender(host, port, username, password, ssl);
         MimeMessage mimeMessage = mailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, DEFAULT_ENCODING);
+        MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, MsgConstants.EMAIL_DEFAULT_ENCODING);
         helper.setFrom(from);
         helper.setTo(target);
         helper.setSubject(StrUtil.blankToDefault(context.getMessage().getTitle(), ""));
@@ -107,13 +84,14 @@ public class EmailChannelSender extends AbstractChannelSender {
         mailSender.setPort(port);
         mailSender.setUsername(username);
         mailSender.setPassword(password);
-        mailSender.setDefaultEncoding(DEFAULT_ENCODING);
+        mailSender.setDefaultEncoding(MsgConstants.EMAIL_DEFAULT_ENCODING);
         Properties properties = new Properties();
-        properties.setProperty(MAIL_SMTP_AUTH, "true");
+        properties.setProperty(MsgConstants.EMAIL_PROP_AUTH, Boolean.TRUE.toString());
         if (ssl) {
-            properties.setProperty(MAIL_SMTP_SSL_ENABLE, "true");
-            properties.setProperty(MAIL_SMTP_SOCKET_FACTORY_PORT, String.valueOf(port));
-            properties.setProperty(MAIL_SMTP_SOCKET_FACTORY_CLASS, SSL_SOCKET_FACTORY_CLASS);
+            properties.setProperty(MsgConstants.EMAIL_PROP_SSL_ENABLE, Boolean.TRUE.toString());
+            properties.setProperty(MsgConstants.EMAIL_PROP_SOCKET_FACTORY_PORT, String.valueOf(port));
+            properties.setProperty(MsgConstants.EMAIL_PROP_SOCKET_FACTORY_CLASS,
+                    MsgConstants.EMAIL_SSL_SOCKET_FACTORY_CLASS);
         }
         mailSender.setJavaMailProperties(properties);
         return mailSender;

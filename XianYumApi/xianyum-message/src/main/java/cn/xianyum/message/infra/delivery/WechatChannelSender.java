@@ -6,9 +6,9 @@ import cn.xianyum.common.utils.HttpUtils;
 import cn.xianyum.common.utils.RedisUtils;
 import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
-import cn.xianyum.message.entity.po.WxTextCardMessage;
 import cn.xianyum.message.entity.vo.ChannelSendContext;
 import cn.xianyum.message.entity.vo.ChannelSendResult;
+import cn.xianyum.message.entity.vo.WxTextCardMessage;
 import cn.xianyum.message.entity.vo.WxAccessTokenResponse;
 import cn.xianyum.message.entity.vo.WxAccountConfig;
 import cn.xianyum.message.entity.vo.WxMessageSendResponse;
@@ -27,6 +27,9 @@ import java.nio.charset.StandardCharsets;
  * 再调用 message/send 发送文本卡片消息：标题、div 分行的描述、详情跳转按钮，
  * 发送方式与旧 {@code WechatSupporter} 保持一致；目标值支持 userid、部门ID、标签ID 与 @all。
  * access_token 失效（错误码 40014/41001/42001）时清缓存并重试一次。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public class WechatChannelSender extends AbstractChannelSender {
 
@@ -112,8 +115,7 @@ public class WechatChannelSender extends AbstractChannelSender {
      */
     private String buildTokenCacheKey(ChannelSendContext context, String corpId) {
         String accountId = context.getDelivery() == null ? null : context.getDelivery().getAccountId();
-        return String.format(RedisKeyEnum.MESSAGE_WECHAT_APP_TOKEN.getKey(),
-                StrUtil.blankToDefault(accountId, corpId));
+        return RedisKeyEnum.MESSAGE_WECHAT_APP_TOKEN.formatKey(StrUtil.blankToDefault(accountId, corpId));
     }
 
     /**
@@ -126,8 +128,9 @@ public class WechatChannelSender extends AbstractChannelSender {
      */
     private String fetchAccessToken(String cacheKey, WxAccountConfig account) throws Exception {
         String url = MsgConstants.WECHAT_TOKEN_URL
-                + "?corpid=" + URLEncoder.encode(account.getCorpId(), StandardCharsets.UTF_8)
-                + "&corpsecret=" + URLEncoder.encode(account.getCorpSecret(), StandardCharsets.UTF_8);
+                + MsgConstants.WECHAT_CORPID_PARAM + URLEncoder.encode(account.getCorpId(), StandardCharsets.UTF_8)
+                + MsgConstants.WECHAT_CORPSECRET_PARAM
+                + URLEncoder.encode(account.getCorpSecret(), StandardCharsets.UTF_8);
         WxAccessTokenResponse response = HttpUtils.get(url, WxAccessTokenResponse.class);
         if (response == null || StrUtil.isBlank(response.getAccessToken())) {
             return null;
@@ -156,7 +159,7 @@ public class WechatChannelSender extends AbstractChannelSender {
         String content = MessageUtils.normalizeLineBreaks(message.getContent());
         WxTextCardMessage payload = new WxTextCardMessage(agentId, target, message.getTitle(), content,
                 MessageUtils.getJumpUrl(message));
-        String url = MsgConstants.WECHAT_MESSAGE_SEND_URL + "?access_token="
+        String url = MsgConstants.WECHAT_MESSAGE_SEND_URL + MsgConstants.WECHAT_ACCESS_TOKEN_PARAM
                 + URLEncoder.encode(accessToken, StandardCharsets.UTF_8);
         return HttpUtils.postJson(url, payload, WxMessageSendResponse.class);
     }

@@ -1,6 +1,7 @@
 package cn.xianyum.message.infra.delivery;
 
 import cn.hutool.core.util.StrUtil;
+import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.HttpUtils;
 import cn.xianyum.message.constant.MsgConstants;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
@@ -30,6 +31,9 @@ import java.util.List;
  * 钉钉发 markdown、企微群机器人发 markdown_v2、飞书发 post、自定义 Webhook 发结构化 JSON，四类都附带消息跳转地址。
  * 地址优先取账号配置的 webhookUrl（兼容旧的 url 键名），未配置账号时直接使用渠道目标地址，
  * 因此 Webhook 渠道无需单独配置发送账号；账号配置可选 secret，配置后按各渠道规则加签。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public class WebhookChannelSender extends AbstractChannelSender {
 
@@ -160,7 +164,7 @@ public class WebhookChannelSender extends AbstractChannelSender {
             throws Exception {
         FeishuPostMessage payload = new FeishuPostMessage();
         if (StrUtil.isNotBlank(secret)) {
-            long timestamp = System.currentTimeMillis() / 1000;
+            long timestamp = DateUtils.currentEpochSecond();
             payload.setTimestamp(timestamp);
             payload.setSign(buildFeishuSign(secret, timestamp));
         }
@@ -298,7 +302,7 @@ public class WebhookChannelSender extends AbstractChannelSender {
         if (StrUtil.isBlank(secret)) {
             return url;
         }
-        long timestamp = System.currentTimeMillis();
+        long timestamp = DateUtils.currentTimeMillis();
         String stringToSign = timestamp + MsgConstants.LINE_BREAK + secret;
         Mac mac = Mac.getInstance(MsgConstants.WEBHOOK_HMAC_SHA256);
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), MsgConstants.WEBHOOK_HMAC_SHA256));

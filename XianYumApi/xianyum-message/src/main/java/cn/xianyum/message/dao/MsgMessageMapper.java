@@ -8,6 +8,9 @@ import java.util.List;
 
 /**
  * 消息主表 Mapper
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgMessageMapper extends BaseMapper<MsgMessageEntity> {
 

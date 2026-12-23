@@ -17,6 +17,8 @@ import cn.xianyum.message.entity.request.MsgMessagePageRequest;
 import cn.xianyum.message.entity.response.MsgMessageDetailResponse;
 import cn.xianyum.message.entity.response.MsgMessageSummaryResponse;
 import cn.xianyum.message.entity.response.MsgReceiverSummaryResponse;
+import cn.xianyum.message.enums.MsgReadFlagEnum;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.service.MsgAdminMessageService;
@@ -25,7 +27,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,23 +40,26 @@ import java.util.stream.Collectors;
 
 /**
  * 管理端消息管理服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private MsgInboxMapper msgInboxMapper;
 
-    @Autowired
+    @Resource
     private MsgDeliveryMapper msgDeliveryMapper;
 
-    @Autowired
+    @Resource
     private MsgUnreadService msgUnreadService;
 
-    @Autowired
+    @Resource
     private MessageFacade messageFacade;
 
     /**
@@ -109,7 +114,7 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
      * @return true-可撤回
      */
     private boolean resolveRecallable(MsgMessageEntity entity) {
-        if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(entity.getRecallFlag())) {
+        if (MsgRecallFlagEnum.isRecalled(entity.getRecallFlag())) {
             return false;
         }
         if (MsgTypeEnum.DIRECT.getCode().equals(entity.getMsgType())) {
@@ -135,8 +140,8 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
         if (MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType())) {
             long receiverCount = message.getReceiverCount() == null ? 0L : message.getReceiverCount().longValue();
             response.setReceiverCount(receiverCount);
-            response.setReadCount(countInbox(id, MsgConstants.READ_FLAG_READ));
-            response.setUnreadCount(countInbox(id, MsgConstants.READ_FLAG_UNREAD));
+            response.setReadCount(countInbox(id, MsgReadFlagEnum.READ));
+            response.setUnreadCount(countInbox(id, MsgReadFlagEnum.UNREAD));
             if (receiverCount == 0L) {
                 response.setNote(MsgConstants.DIRECT_EXTERNAL_ONLY_NOTE);
             }
@@ -174,7 +179,7 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
             return;
         }
         for (MsgMessageEntity message : messages) {
-            boolean recalled = Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
+            boolean recalled = MsgRecallFlagEnum.isRecalled(message.getRecallFlag());
             boolean direct = MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType());
             if (!recalled && !direct) {
                 throw new SoException("仅已撤回或定向发送的消息可以删除");
@@ -189,11 +194,10 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
         List<MsgInboxEntity> inboxList = msgInboxMapper.selectList(Wrappers.<MsgInboxEntity>lambdaQuery()
                 .in(MsgInboxEntity::getMessageId, messageIds));
         Map<String, Long> unreadCountMap = inboxList.stream()
-                .filter(inbox -> Integer.valueOf(MsgConstants.READ_FLAG_UNREAD).equals(inbox.getReadFlag()))
+                .filter(inbox -> MsgReadFlagEnum.isUnread(inbox.getReadFlag()))
                 .filter(inbox -> {
                     MsgMessageEntity message = messageMap.get(inbox.getMessageId());
-                    return message != null
-                            && !Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
+                    return message != null && !MsgRecallFlagEnum.isRecalled(message.getRecallFlag());
                 })
                 .filter(inbox -> StrUtil.isNotBlank(inbox.getUserId()))
                 .collect(Collectors.groupingBy(MsgInboxEntity::getUserId, Collectors.counting()));
@@ -214,12 +218,12 @@ public class MsgAdminMessageServiceImpl implements MsgAdminMessageService {
      * 统计指定消息在收件记录中的已读状态数量
      *
      * @param messageId 消息ID
-     * @param readFlag  已读标记：0-未读 1-已读
+     * @param readFlag  已读标记枚举
      * @return 数量
      */
-    private Long countInbox(String messageId, int readFlag) {
+    private Long countInbox(String messageId, MsgReadFlagEnum readFlag) {
         return msgInboxMapper.selectCount(Wrappers.<MsgInboxEntity>lambdaQuery()
                 .eq(MsgInboxEntity::getMessageId, messageId)
-                .eq(MsgInboxEntity::getReadFlag, readFlag));
+                .eq(MsgInboxEntity::getReadFlag, readFlag.getCode()));
     }
 }

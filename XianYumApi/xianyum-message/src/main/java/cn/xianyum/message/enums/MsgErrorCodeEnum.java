@@ -7,6 +7,7 @@ package cn.xianyum.message.enums;
  * 禁止再扩展投递状态。</p>
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgErrorCodeEnum {
 

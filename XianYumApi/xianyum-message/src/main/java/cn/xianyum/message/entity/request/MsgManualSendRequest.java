@@ -9,6 +9,9 @@ import java.util.Map;
  * 管理端人工发送消息请求
  *
  * <p>按事件模板发送：事件编码 + 渲染变量。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgManualSendRequest {

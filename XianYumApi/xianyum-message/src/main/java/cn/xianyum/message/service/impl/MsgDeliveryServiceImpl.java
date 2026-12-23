@@ -8,6 +8,7 @@ import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.enums.RedisKeyEnum;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.AesUtils;
+import cn.xianyum.common.utils.DateUtils;
 import cn.xianyum.common.utils.IdGeneratorUtil;
 import cn.xianyum.common.utils.RedisUtils;
 import cn.xianyum.message.config.MsgCryptoProperties;
@@ -27,6 +28,7 @@ import cn.xianyum.message.entity.vo.MsgDeliveryTarget;
 import cn.xianyum.message.enums.MsgChannelTypeEnum;
 import cn.xianyum.message.enums.MsgDeliveryStatusEnum;
 import cn.xianyum.message.enums.MsgErrorCodeEnum;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.enums.MsgTargetTypeEnum;
 import cn.xianyum.message.infra.cache.MsgConfigCache;
@@ -43,7 +45,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -63,30 +64,33 @@ import java.util.stream.Collectors;
  *
  * <p>事务内只落库，不调用任何渠道；投递在事务提交后交给 xianYumTaskExecutor 异步执行，
  * 渠道失败只回写投递记录，不影响站内信。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 @Slf4j
 public class MsgDeliveryServiceImpl implements MsgDeliveryService {
 
-    @Autowired
+    @Resource
     private MsgDeliveryMapper msgDeliveryMapper;
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
-    @Autowired
+    @Resource
     private MsgDeliveryTargetBuilder msgDeliveryTargetBuilder;
 
-    @Autowired
+    @Resource
     private ChannelSenderFactory channelSenderFactory;
 
-    @Autowired
+    @Resource
     private MsgCryptoProperties msgCryptoProperties;
 
-    @Autowired
+    @Resource
     private RedisUtils redisUtils;
 
     @Resource(name = "xianYumTaskExecutor")
@@ -193,14 +197,14 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         }
         MsgDeliveryEntity retry = BeanUtil.toBean(original, MsgDeliveryEntity.class);
         retry.setId(IdGeneratorUtil.nextIdStr());
-        retry.setAttemptNo((original.getAttemptNo() == null ? 1 : original.getAttemptNo()) + 1);
+        retry.setAttemptNo((original.getAttemptNo() == null
+                ? MsgConstants.INITIAL_ATTEMPT_NO : original.getAttemptNo()) + 1);
         retry.setStatus(MsgDeliveryStatusEnum.FAILED.getCode());
         retry.setErrorCode(MsgErrorCodeEnum.NOT_SENT.getCode());
         retry.setProviderMsgId(null);
         retry.setSendTime(null);
         MsgMessageEntity message = msgMessageMapper.selectById(original.getMessageId());
-        boolean recalled = message != null
-                && Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag());
+        boolean recalled = message != null && MsgRecallFlagEnum.isRecalled(message.getRecallFlag());
         if (recalled) {
             retry.setErrorCode(MsgErrorCodeEnum.RECALL_SKIPPED.getCode());
         } else {
@@ -304,7 +308,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             try {
                 dispatch(deliveryId);
             } catch (Exception e) {
-                log.error("异步投递异常，deliveryId={}, error={}", deliveryId, e.getClass().getSimpleName());
+                log.error("异步投递异常，deliveryId={}", deliveryId, e);
             }
         });
     }
@@ -324,7 +328,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
             markFailed(deliveryId, MsgErrorCodeEnum.CHANNEL_ERROR.getCode());
             return;
         }
-        if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag())) {
+        if (MsgRecallFlagEnum.isRecalled(message.getRecallFlag())) {
             markFailed(deliveryId, MsgErrorCodeEnum.RECALL_SKIPPED.getCode());
             return;
         }
@@ -440,8 +444,8 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         if (limitCount == null || limitWindow == null || limitCount <= 0 || limitWindow <= 0) {
             return false;
         }
-        long windowStart = System.currentTimeMillis() / 1000 / limitWindow * limitWindow;
-        String key = String.format(RedisKeyEnum.MESSAGE_RATE_LIMIT.getKey(), group.getId(), eventCode, windowStart);
+        long windowStart = DateUtils.currentEpochSecond() / limitWindow * limitWindow;
+        String key = RedisKeyEnum.MESSAGE_RATE_LIMIT.formatKey(group.getId(), eventCode, windowStart);
         long current = redisUtils.incr(key, 1);
         if (current == 1) {
             redisUtils.expire(key, limitWindow);
@@ -539,7 +543,7 @@ public class MsgDeliveryServiceImpl implements MsgDeliveryService {
         delivery.setId(IdGeneratorUtil.nextIdStr());
         delivery.setMessageId(message.getId());
         delivery.setEventCode(eventCode);
-        delivery.setAttemptNo(1);
+        delivery.setAttemptNo(MsgConstants.INITIAL_ATTEMPT_NO);
         delivery.setStatus(MsgDeliveryStatusEnum.FAILED.getCode());
         delivery.setErrorCode(MsgErrorCodeEnum.NOT_SENT.getCode());
         return delivery;

@@ -16,25 +16,32 @@ import cn.xianyum.message.entity.response.MsgNotifyGroupResponse;
 import cn.xianyum.message.service.MsgNotifyGroupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
  * 通知组接口（含成员、组渠道、事件绑定）
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Tag(name = "通知组接口")
 @RestController
 @RequestMapping(value = "xym-message/v1/notifyGroup")
-@Slf4j
 @OperLog(module = "通知组")
 public class MsgNotifyGroupController {
 
-    @Autowired
+    @Resource
     private MsgNotifyGroupService msgNotifyGroupService;
 
+    /**
+     * 分页查询通知组
+     *
+     * @param request 分页查询请求
+     * @return 通知组分页数据
+     */
     @Operation(summary = "通知组分页查询")
     @GetMapping(value = "/getPage")
     @SaCheckPermission("message:notify-group:page")
@@ -44,6 +51,12 @@ public class MsgNotifyGroupController {
         return Results.page(response);
     }
 
+    /**
+     * 根据ID查询通知组
+     *
+     * @param id 通知组ID
+     * @return 通知组详情
+     */
     @Operation(summary = "通知组根据ID查询")
     @GetMapping(value = "/getById/{id}")
     @SaCheckPermission("message:notify-group:query")
@@ -53,30 +66,42 @@ public class MsgNotifyGroupController {
         return Results.success(response);
     }
 
+    /**
+     * 保存通知组
+     *
+     * @param request 通知组请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组保存")
     @PostMapping(value = "/save")
     @SaCheckPermission("message:notify-group:save")
     @OperLog(operType = OperTypeEnum.ADD, desc = "新增通知组")
     public Results<?> save(@RequestBody MsgNotifyGroupRequest request) {
-        Integer count = msgNotifyGroupService.save(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("保存失败");
+        msgNotifyGroupService.save(request);
+        return Results.success();
     }
 
+    /**
+     * 修改通知组
+     *
+     * @param request 通知组请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组修改")
     @PutMapping(value = "/update")
     @SaCheckPermission("message:notify-group:update")
     @OperLog(operType = OperTypeEnum.EDIT, desc = "修改通知组")
     public Results<?> update(@RequestBody MsgNotifyGroupRequest request) {
-        Integer count = msgNotifyGroupService.update(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("修改失败");
+        msgNotifyGroupService.update(request);
+        return Results.success();
     }
 
+    /**
+     * 删除通知组
+     *
+     * @param ids 通知组ID数组
+     * @return 操作结果
+     */
     @Operation(summary = "通知组删除")
     @DeleteMapping(value = "/delete")
     @SaCheckPermission("message:notify-group:delete")
@@ -86,6 +111,12 @@ public class MsgNotifyGroupController {
         return Results.success();
     }
 
+    /**
+     * 查询通知组成员列表
+     *
+     * @param groupId 通知组ID
+     * @return 通知组成员列表
+     */
     @Operation(summary = "通知组成员列表")
     @GetMapping(value = "/member/list")
     @SaCheckPermission("message:notify-group:query")
@@ -94,30 +125,42 @@ public class MsgNotifyGroupController {
         return Results.success(msgNotifyGroupService.getMemberList(groupId));
     }
 
+    /**
+     * 保存通知组成员
+     *
+     * @param request 通知组成员请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组成员保存")
     @PostMapping(value = "/member/save")
     @SaCheckPermission("message:notify-group:save")
     @OperLog(operType = OperTypeEnum.ADD, desc = "新增通知组成员")
     public Results<?> memberSave(@RequestBody MsgGroupMemberRequest request) {
-        Integer count = msgNotifyGroupService.saveMember(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("保存失败");
+        msgNotifyGroupService.saveMember(request);
+        return Results.success();
     }
 
+    /**
+     * 修改通知组成员
+     *
+     * @param request 通知组成员请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组成员修改")
     @PutMapping(value = "/member/update")
     @SaCheckPermission("message:notify-group:update")
     @OperLog(operType = OperTypeEnum.EDIT, desc = "修改通知组成员")
     public Results<?> memberUpdate(@RequestBody MsgGroupMemberRequest request) {
-        Integer count = msgNotifyGroupService.updateMember(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("修改失败");
+        msgNotifyGroupService.updateMember(request);
+        return Results.success();
     }
 
+    /**
+     * 删除通知组成员
+     *
+     * @param ids 通知组成员ID数组
+     * @return 操作结果
+     */
     @Operation(summary = "通知组成员删除")
     @DeleteMapping(value = "/member/delete")
     @SaCheckPermission("message:notify-group:delete")
@@ -127,6 +170,12 @@ public class MsgNotifyGroupController {
         return Results.success();
     }
 
+    /**
+     * 查询通知组渠道列表
+     *
+     * @param groupId 通知组ID
+     * @return 通知组渠道列表
+     */
     @Operation(summary = "通知组渠道列表")
     @GetMapping(value = "/channel/list")
     @SaCheckPermission("message:notify-group:query")
@@ -135,30 +184,42 @@ public class MsgNotifyGroupController {
         return Results.success(msgNotifyGroupService.getChannelList(groupId));
     }
 
+    /**
+     * 保存通知组渠道
+     *
+     * @param request 通知组渠道请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组渠道保存")
     @PostMapping(value = "/channel/save")
     @SaCheckPermission("message:notify-group:save")
     @OperLog(operType = OperTypeEnum.ADD, desc = "新增通知组渠道")
     public Results<?> channelSave(@RequestBody MsgGroupChannelRequest request) {
-        Integer count = msgNotifyGroupService.saveChannel(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("保存失败");
+        msgNotifyGroupService.saveChannel(request);
+        return Results.success();
     }
 
+    /**
+     * 修改通知组渠道
+     *
+     * @param request 通知组渠道请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组渠道修改")
     @PutMapping(value = "/channel/update")
     @SaCheckPermission("message:notify-group:update")
     @OperLog(operType = OperTypeEnum.EDIT, desc = "修改通知组渠道")
     public Results<?> channelUpdate(@RequestBody MsgGroupChannelRequest request) {
-        Integer count = msgNotifyGroupService.updateChannel(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("修改失败");
+        msgNotifyGroupService.updateChannel(request);
+        return Results.success();
     }
 
+    /**
+     * 删除通知组渠道
+     *
+     * @param ids 通知组渠道ID数组
+     * @return 操作结果
+     */
     @Operation(summary = "通知组渠道删除")
     @DeleteMapping(value = "/channel/delete")
     @SaCheckPermission("message:notify-group:delete")
@@ -168,6 +229,12 @@ public class MsgNotifyGroupController {
         return Results.success();
     }
 
+    /**
+     * 查询通知组事件绑定列表
+     *
+     * @param groupId 通知组ID
+     * @return 事件绑定列表
+     */
     @Operation(summary = "通知组事件绑定列表")
     @GetMapping(value = "/event/list")
     @SaCheckPermission("message:notify-group:query")
@@ -176,18 +243,27 @@ public class MsgNotifyGroupController {
         return Results.success(msgNotifyGroupService.getEventList(groupId));
     }
 
+    /**
+     * 保存通知组事件绑定
+     *
+     * @param request 事件绑定请求
+     * @return 操作结果
+     */
     @Operation(summary = "通知组事件绑定保存")
     @PostMapping(value = "/event/save")
     @SaCheckPermission("message:notify-group:save")
     @OperLog(operType = OperTypeEnum.ADD, desc = "新增通知组事件绑定")
     public Results<?> eventSave(@RequestBody MsgEventGroupRequest request) {
-        Integer count = msgNotifyGroupService.saveEvent(request);
-        if (count > 0) {
-            return Results.success();
-        }
-        return Results.error("保存失败");
+        msgNotifyGroupService.saveEvent(request);
+        return Results.success();
     }
 
+    /**
+     * 删除通知组事件绑定
+     *
+     * @param ids 事件绑定ID数组
+     * @return 操作结果
+     */
     @Operation(summary = "通知组事件绑定删除")
     @DeleteMapping(value = "/event/delete")
     @SaCheckPermission("message:notify-group:delete")

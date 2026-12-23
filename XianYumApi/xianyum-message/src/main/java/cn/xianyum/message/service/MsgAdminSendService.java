@@ -4,6 +4,9 @@ import cn.xianyum.message.entity.request.MsgManualSendRequest;
 
 /**
  * 管理端人工发送消息服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgAdminSendService {
 

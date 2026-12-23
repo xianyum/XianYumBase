@@ -6,6 +6,9 @@ import java.util.List;
 
 /**
  * 首页消息统计总览
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgStatsOverviewResponse {

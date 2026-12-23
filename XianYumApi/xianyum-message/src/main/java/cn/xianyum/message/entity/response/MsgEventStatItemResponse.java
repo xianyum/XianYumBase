@@ -4,6 +4,9 @@ import lombok.Data;
 
 /**
  * 首页消息事件分布项
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgEventStatItemResponse {

@@ -7,6 +7,9 @@ import java.util.Map;
 
 /**
  * 消息模板渲染服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgRenderService {
 

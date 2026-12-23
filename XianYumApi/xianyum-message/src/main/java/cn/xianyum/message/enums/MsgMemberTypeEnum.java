@@ -11,6 +11,7 @@ import cn.xianyum.common.exception.SoException;
  * DEPT 为预留位，当前系统无组织架构表。</p>
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgMemberTypeEnum {
 

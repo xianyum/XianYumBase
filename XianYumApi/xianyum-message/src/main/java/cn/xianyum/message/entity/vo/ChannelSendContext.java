@@ -9,6 +9,9 @@ import lombok.Data;
  * 渠道发送上下文
  *
  * <p>一次投递所需的全部入参：消息内容、投递记录（含解密后的目标地址）、渠道账号配置。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class ChannelSendContext {

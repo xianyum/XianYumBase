@@ -11,6 +11,9 @@ import lombok.Data;
  *
  * <p>组 → 渠道 → 账号。Webhook 机器人渠道配置后可直接外发，无需再添加渠道目标成员；
  * 其它渠道暂不参与投递。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_group_channel")

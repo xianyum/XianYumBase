@@ -6,6 +6,7 @@ package cn.xianyum.message.enums;
  * <p>投递记录只有成功与失败两种状态，中间语义一律用 {@link MsgErrorCodeEnum} 表达。</p>
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgDeliveryStatusEnum {
 

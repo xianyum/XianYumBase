@@ -21,6 +21,8 @@ import cn.xianyum.message.entity.vo.MsgDeliveryTarget;
 import cn.xianyum.message.entity.vo.MsgRenderResult;
 import cn.xianyum.message.enums.MsgAllowBroadcastEnum;
 import cn.xianyum.message.enums.MsgContentFormatEnum;
+import cn.xianyum.message.enums.MsgReadFlagEnum;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgSourceEnum;
 import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
@@ -34,7 +36,7 @@ import cn.xianyum.message.service.MsgRenderService;
 import cn.xianyum.message.service.MsgUnreadService;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,46 +51,41 @@ import java.util.stream.Collectors;
  * 消息中心门面实现
  *
  * <p>只做编排，具体能力由渲染、幂等、收件人解析、未读等服务提供。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MessageFacadeImpl implements MessageFacade {
 
-    private static final String SCOPE_GROUP = "GROUP";
-
-    private static final String SCOPE_BROADCAST = "BROADCAST";
-
-    private static final String SCOPE_DIRECT_PREFIX = "DIRECT:";
-
-    private static final String SCOPE_CONTACT_PREFIX = "CONTACT:";
-
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
-    @Autowired
+    @Resource
     private MsgRecipientResolver msgRecipientResolver;
 
-    @Autowired
+    @Resource
     private MsgIdempotencyService msgIdempotencyService;
 
-    @Autowired
+    @Resource
     private MsgRenderService msgRenderService;
 
-    @Autowired
+    @Resource
     private MsgUnreadService msgUnreadService;
 
-    @Autowired
+    @Resource
     private MsgDeliveryTargetBuilder msgDeliveryTargetBuilder;
 
-    @Autowired
+    @Resource
     private MsgDeliveryService msgDeliveryService;
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private MsgInboxMapper msgInboxMapper;
 
-    @Autowired
+    @Resource
     private RedisUtils redisUtils;
 
     @Override
@@ -169,7 +166,7 @@ public class MessageFacadeImpl implements MessageFacade {
             throw new SoException("该事件不允许广播");
         }
         String idemKey = msgIdempotencyService.buildIdemKey(event.getEventCode(), command.getBizType(),
-                command.getBizId(), SCOPE_BROADCAST, command.getIdemKey());
+                command.getBizId(), MsgConstants.SCOPE_BROADCAST, command.getIdemKey());
         String existingId = findExistingMessageId(idemKey);
         if (existingId != null) {
             return existingId;
@@ -198,7 +195,7 @@ public class MessageFacadeImpl implements MessageFacade {
         if (message == null) {
             return false;
         }
-        if (Integer.valueOf(MsgConstants.RECALL_FLAG_YES).equals(message.getRecallFlag())) {
+        if (MsgRecallFlagEnum.isRecalled(message.getRecallFlag())) {
             return true;
         }
         // 定向消息无站内信收件人时，撤回只改标记没有任何实际效果，直接拒绝
@@ -209,7 +206,7 @@ public class MessageFacadeImpl implements MessageFacade {
         if (MsgTypeEnum.DIRECT.getCode().equals(message.getMsgType())) {
             List<MsgInboxEntity> unreadList = msgInboxMapper.selectList(Wrappers.<MsgInboxEntity>lambdaQuery()
                     .eq(MsgInboxEntity::getMessageId, messageId)
-                    .eq(MsgInboxEntity::getReadFlag, MsgConstants.READ_FLAG_UNREAD));
+                    .eq(MsgInboxEntity::getReadFlag, MsgReadFlagEnum.UNREAD.getCode()));
             unreadList.stream()
                     .map(MsgInboxEntity::getUserId)
                     .filter(StrUtil::isNotBlank)
@@ -220,7 +217,7 @@ public class MessageFacadeImpl implements MessageFacade {
         }
         MsgMessageEntity update = new MsgMessageEntity();
         update.setId(messageId);
-        update.setRecallFlag(MsgConstants.RECALL_FLAG_YES);
+        update.setRecallFlag(MsgRecallFlagEnum.YES.getCode());
         update.setRecallTime(LocalDateTime.now());
         LoginUser loginUser = UserContextHolder.getLoginUser();
         if (loginUser != null) {
@@ -230,6 +227,13 @@ public class MessageFacadeImpl implements MessageFacade {
         return true;
     }
 
+    /**
+     * 校验通知命令基础必填项
+     *
+     * @param command   命令对象
+     * @param eventCode 事件编码
+     * @param variables 渲染变量
+     */
     private void validateCommand(Object command, String eventCode, Map<String, Object> variables) {
         if (command == null) {
             throw new SoException("command不能为空");
@@ -242,6 +246,12 @@ public class MessageFacadeImpl implements MessageFacade {
         }
     }
 
+    /**
+     * 获取事件定义并校验其处于启用状态
+     *
+     * @param eventCode 事件编码
+     * @return 事件实体
+     */
     private MsgEventEntity requireEnabledEvent(String eventCode) {
         MsgEventEntity event = msgConfigCache.getEvent(eventCode);
         if (event == null) {
@@ -255,15 +265,12 @@ public class MessageFacadeImpl implements MessageFacade {
 
     /**
      * 解析消息来源，空值默认业务来源；非法值直接拒绝
+     *
+     * @param source 消息来源编码
+     * @return 消息来源编码
      */
     private String resolveSource(String source) {
-        String target = StrUtil.blankToDefault(source, MsgSourceEnum.BIZ.getCode());
-        for (MsgSourceEnum item : MsgSourceEnum.values()) {
-            if (item.getCode().equals(target)) {
-                return target;
-            }
-        }
-        throw new SoException("消息来源不合法");
+        return MsgSourceEnum.require(StrUtil.blankToDefault(source, MsgSourceEnum.BIZ.getCode())).getCode();
     }
 
     /**
@@ -284,11 +291,7 @@ public class MessageFacadeImpl implements MessageFacade {
         if (StrUtil.isBlank(contentFormat)) {
             return MsgContentFormatEnum.TEXT.getCode();
         }
-        MsgContentFormatEnum format = MsgContentFormatEnum.getByCode(contentFormat);
-        if (format == null) {
-            throw new SoException("正文格式不合法");
-        }
-        return format.getCode();
+        return MsgContentFormatEnum.require(contentFormat).getCode();
     }
 
     /**
@@ -308,25 +311,44 @@ public class MessageFacadeImpl implements MessageFacade {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 构建仅含显式收件人的幂等接收范围
+     *
+     * @param explicitUserIds 显式收件人用户ID
+     * @return 接收范围标识
+     */
     private String buildReceiverScope(List<String> explicitUserIds) {
         return buildReceiverScope(explicitUserIds, new ArrayList<>());
     }
 
+    /**
+     * 构建幂等接收范围：显式联系方式优先，其次显式收件人，均为空时归为通知组
+     *
+     * @param explicitUserIds 显式收件人用户ID
+     * @param contacts        显式联系方式
+     * @return 接收范围标识
+     */
     private String buildReceiverScope(List<String> explicitUserIds, List<String> contacts) {
         if (CollUtil.isNotEmpty(contacts)) {
-            return SCOPE_CONTACT_PREFIX + contacts.stream().sorted().collect(Collectors.joining(","));
+            return MsgConstants.SCOPE_CONTACT_PREFIX + contacts.stream().sorted().collect(Collectors.joining(","));
         }
         if (CollUtil.isEmpty(explicitUserIds)) {
-            return SCOPE_GROUP;
+            return MsgConstants.SCOPE_GROUP;
         }
         String ids = explicitUserIds.stream()
                 .filter(StrUtil::isNotBlank)
                 .distinct()
                 .sorted()
                 .collect(Collectors.joining(","));
-        return SCOPE_DIRECT_PREFIX + ids;
+        return MsgConstants.SCOPE_DIRECT_PREFIX + ids;
     }
 
+    /**
+     * 按幂等键查询已存在的消息ID
+     *
+     * @param idemKey 幂等键
+     * @return 已存在消息ID，不存在或幂等键为空时返回 null
+     */
     private String findExistingMessageId(String idemKey) {
         if (StrUtil.isBlank(idemKey)) {
             return null;
@@ -355,7 +377,7 @@ public class MessageFacadeImpl implements MessageFacade {
         message.setSource(source);
         message.setSenderId(MsgSourceEnum.ADMIN.getCode().equals(source) ? currentUserId() : null);
         message.setReceiverCount(receiverCount);
-        message.setRecallFlag(MsgConstants.RECALL_FLAG_NO);
+        message.setRecallFlag(MsgRecallFlagEnum.NO.getCode());
         return message;
     }
 
@@ -375,6 +397,12 @@ public class MessageFacadeImpl implements MessageFacade {
         }
     }
 
+    /**
+     * 为定向消息写入站内信收件记录，按批量上限分批写入
+     *
+     * @param messageId 消息ID
+     * @param userIds   收件人用户ID列表
+     */
     private void writeInbox(String messageId, List<String> userIds) {
         if (CollUtil.isEmpty(userIds)) {
             return;
@@ -385,12 +413,21 @@ public class MessageFacadeImpl implements MessageFacade {
             inbox.setId(IdGeneratorUtil.nextIdStr());
             inbox.setMessageId(messageId);
             inbox.setUserId(userId);
-            inbox.setReadFlag(MsgConstants.READ_FLAG_UNREAD);
+            inbox.setReadFlag(MsgReadFlagEnum.UNREAD.getCode());
+            inbox.setCreateBy(MsgConstants.SYSTEM_OPERATOR_ID);
+            inbox.setCreateByName(MsgConstants.SYSTEM_OPERATOR_NAME);
             inboxList.add(inbox);
         }
-        msgInboxMapper.insertBatch(inboxList);
+        for (List<MsgInboxEntity> batch : CollUtil.split(inboxList, MsgConstants.BATCH_WRITE_SIZE)) {
+            msgInboxMapper.insertBatch(batch);
+        }
     }
 
+    /**
+     * 分配广播序号：Redis 计数器自增，首次使用时按历史最大序号恢复
+     *
+     * @return 新分配的广播序号
+     */
     private long allocateBroadcastSeq() {
         String key = RedisKeyEnum.MESSAGE_BROADCAST_SEQ.getKey();
         if (!redisUtils.hasKey(key)) {
@@ -402,6 +439,12 @@ public class MessageFacadeImpl implements MessageFacade {
 
     /**
      * 为通知组中的渠道目标落库投递记录，事务提交后异步外发；无渠道目标时不产生投递记录
+     *
+     * @param message 消息实体
+     * @param event   事件定义
+     */
+    /**
+     * 无显式联系方式时按通知组配置创建投递记录
      *
      * @param message 消息实体
      * @param event   事件定义

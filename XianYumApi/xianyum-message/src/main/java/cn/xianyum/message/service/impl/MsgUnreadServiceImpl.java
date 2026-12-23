@@ -12,11 +12,13 @@ import cn.xianyum.message.dao.MsgUnreadCounterMapper;
 import cn.xianyum.message.entity.po.MsgBroadcastCursorEntity;
 import cn.xianyum.message.entity.po.MsgMessageEntity;
 import cn.xianyum.message.entity.po.MsgUnreadCounterEntity;
+import cn.xianyum.message.entity.request.MsgUnreadIncreaseRequest;
 import cn.xianyum.message.entity.vo.MsgUnreadSummary;
+import cn.xianyum.message.enums.MsgRecallFlagEnum;
 import cn.xianyum.message.enums.MsgTypeEnum;
 import cn.xianyum.message.service.MsgUnreadService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -25,28 +27,23 @@ import java.util.Map;
 
 /**
  * 未读服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgUnreadServiceImpl implements MsgUnreadService {
 
-    private static final String FIELD_DIRECT = "direct";
-
-    private static final String FIELD_BROADCAST = "broadcast";
-
-    private static final long SUMMARY_TTL_SECONDS = 300L;
-
-    private static final String DEFAULT_VERSION = "0";
-
-    @Autowired
+    @Resource
     private MsgUnreadCounterMapper msgUnreadCounterMapper;
 
-    @Autowired
+    @Resource
     private MsgBroadcastCursorMapper msgBroadcastCursorMapper;
 
-    @Autowired
+    @Resource
     private MsgMessageMapper msgMessageMapper;
 
-    @Autowired
+    @Resource
     private RedisUtils redisUtils;
 
     @Override
@@ -54,7 +51,14 @@ public class MsgUnreadServiceImpl implements MsgUnreadService {
         if (CollUtil.isEmpty(userIds)) {
             return;
         }
-        msgUnreadCounterMapper.increaseDirect(userIds, delta);
+        for (List<String> batch : CollUtil.split(userIds, MsgConstants.BATCH_WRITE_SIZE)) {
+            MsgUnreadIncreaseRequest request = new MsgUnreadIncreaseRequest();
+            request.setUserIds(batch);
+            request.setDelta(delta);
+            request.setCreateBy(MsgConstants.SYSTEM_OPERATOR_ID);
+            request.setCreateByName(MsgConstants.SYSTEM_OPERATOR_NAME);
+            msgUnreadCounterMapper.increaseDirect(request);
+        }
         evictSummaries(userIds);
     }
 
@@ -75,9 +79,10 @@ public class MsgUnreadServiceImpl implements MsgUnreadService {
         String key = buildSummaryKey(userId);
         Object cached = redisUtils.hGetAll(key);
         if (cached instanceof Map<?, ?> map
-                && map.containsKey(FIELD_DIRECT) && map.containsKey(FIELD_BROADCAST)) {
-            int directUnread = toInt(map.get(FIELD_DIRECT));
-            int broadcastUnread = toInt(map.get(FIELD_BROADCAST));
+                && map.containsKey(MsgConstants.UNREAD_CACHE_FIELD_DIRECT)
+                && map.containsKey(MsgConstants.UNREAD_CACHE_FIELD_BROADCAST)) {
+            int directUnread = toInt(map.get(MsgConstants.UNREAD_CACHE_FIELD_DIRECT));
+            int broadcastUnread = toInt(map.get(MsgConstants.UNREAD_CACHE_FIELD_BROADCAST));
             return new MsgUnreadSummary(directUnread, broadcastUnread, directUnread + broadcastUnread);
         }
         MsgUnreadCounterEntity counter = msgUnreadCounterMapper.selectById(userId);
@@ -86,13 +91,13 @@ public class MsgUnreadServiceImpl implements MsgUnreadService {
         long lastReadSeq = cursor == null || cursor.getLastReadSeq() == null ? 0L : cursor.getLastReadSeq();
         Long broadcastCount = msgMessageMapper.selectCount(Wrappers.<MsgMessageEntity>lambdaQuery()
                 .eq(MsgMessageEntity::getMsgType, MsgTypeEnum.BROADCAST.getCode())
-                .eq(MsgMessageEntity::getRecallFlag, MsgConstants.RECALL_FLAG_NO)
+                .eq(MsgMessageEntity::getRecallFlag, MsgRecallFlagEnum.NO.getCode())
                 .gt(MsgMessageEntity::getSeqNo, lastReadSeq));
         int broadcastUnread = broadcastCount == null ? 0 : broadcastCount.intValue();
         Map<String, Object> cacheMap = new HashMap<>(2);
-        cacheMap.put(FIELD_DIRECT, directUnread);
-        cacheMap.put(FIELD_BROADCAST, broadcastUnread);
-        redisUtils.hMSet(key, cacheMap, SUMMARY_TTL_SECONDS);
+        cacheMap.put(MsgConstants.UNREAD_CACHE_FIELD_DIRECT, directUnread);
+        cacheMap.put(MsgConstants.UNREAD_CACHE_FIELD_BROADCAST, broadcastUnread);
+        redisUtils.hMSet(key, cacheMap, MsgConstants.UNREAD_SUMMARY_TTL_SECONDS);
         return new MsgUnreadSummary(directUnread, broadcastUnread, directUnread + broadcastUnread);
     }
 
@@ -114,12 +119,12 @@ public class MsgUnreadServiceImpl implements MsgUnreadService {
     }
 
     private String buildSummaryKey(String userId, String version) {
-        return String.format(RedisKeyEnum.MESSAGE_UNREAD.getKey(), userId) + ":" + version;
+        return RedisKeyEnum.MESSAGE_UNREAD.formatKey(userId, version);
     }
 
     private String currentVersion() {
         Object versionValue = redisUtils.get(RedisKeyEnum.MESSAGE_UNREAD_VERSION.getKey());
-        return versionValue == null ? DEFAULT_VERSION : String.valueOf(versionValue);
+        return versionValue == null ? MsgConstants.UNREAD_VERSION_DEFAULT : String.valueOf(versionValue);
     }
 
     private void evictSummaries(List<String> userIds) {

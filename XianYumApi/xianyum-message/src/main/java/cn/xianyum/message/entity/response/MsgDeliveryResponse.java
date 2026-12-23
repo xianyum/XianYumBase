@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
  * 管理端投递记录列表项
  *
  * <p>只返回脱敏目标，绝不返回目标密文。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @JsonIgnoreProperties({"createBy", "createByName", "updateBy", "updateByName", "updateTime", "signature"})

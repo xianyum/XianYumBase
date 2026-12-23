@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 管理端投递记录分页查询请求
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgDeliveryPageRequest extends BaseRequest {

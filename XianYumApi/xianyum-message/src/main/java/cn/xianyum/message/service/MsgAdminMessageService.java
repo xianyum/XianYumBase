@@ -8,6 +8,9 @@ import cn.xianyum.message.entity.response.MsgReceiverSummaryResponse;
 
 /**
  * 管理端消息管理服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgAdminMessageService {
 

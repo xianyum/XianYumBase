@@ -10,7 +10,7 @@ import cn.xianyum.message.enums.MsgSourceEnum;
 import cn.xianyum.message.facade.MessageFacade;
 import cn.xianyum.message.infra.cache.MsgConfigCache;
 import cn.xianyum.message.service.MsgAdminSendService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -18,14 +18,17 @@ import java.util.Map;
 
 /**
  * 管理端人工发送消息服务实现
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Service
 public class MsgAdminSendServiceImpl implements MsgAdminSendService {
 
-    @Autowired
+    @Resource
     private MessageFacade messageFacade;
 
-    @Autowired
+    @Resource
     private MsgConfigCache msgConfigCache;
 
     /**

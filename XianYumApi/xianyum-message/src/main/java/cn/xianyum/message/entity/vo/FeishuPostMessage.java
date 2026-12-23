@@ -11,6 +11,9 @@ import java.util.List;
  *
  * <p>msg_type 固定为 post，正文按行拆成 content 二维数组，
  * 链接节点通过 {@link Node#link(String, String)} 构建。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Getter
 @Setter

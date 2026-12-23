@@ -7,6 +7,9 @@ import lombok.Data;
  * 外部渠道账号(msg_channel_account)
  *
  * <p>仅返回脱敏摘要，绝不返回配置密文。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgChannelAccountResponse extends BaseResponse {

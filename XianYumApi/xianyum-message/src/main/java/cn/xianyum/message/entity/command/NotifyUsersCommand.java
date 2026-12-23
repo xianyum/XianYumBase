@@ -9,6 +9,9 @@ import java.util.Map;
  * 定向群发命令
  *
  * <p>只使用显式 userIds，不解析通知组，收件人上限 1000。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class NotifyUsersCommand {

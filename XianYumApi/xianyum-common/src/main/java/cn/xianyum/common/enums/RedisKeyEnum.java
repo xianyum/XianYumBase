@@ -40,8 +40,8 @@ public enum RedisKeyEnum {
     MESSAGE_CONFIG_PREFIX("xianyum-message:config:"),
     /** 新版配置缓存：类型（event/group/account）+ 业务主键 */
     MESSAGE_CONFIG("xianyum-message:config:%s:%s"),
-    /** 未读汇总缓存：hash {direct,broadcast}，TTL 300s */
-    MESSAGE_UNREAD("xianyum-message:unread:%s"),
+    /** 未读汇总缓存：hash {direct,broadcast}，TTL 300s，参数为用户ID + 版本号 */
+    MESSAGE_UNREAD("xianyum-message:unread:%s:%s"),
     /** 广播序号分配：string INCR，永不过期（丢失时按 max(seq_no) 恢复） */
     MESSAGE_BROADCAST_SEQ("xianyum-message:broadcast:seq"),
     /** 未读汇总缓存版本：广播未读变化时 INCR，旧版本 hash 自然过期 */

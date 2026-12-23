@@ -1,9 +1,12 @@
 package cn.xianyum.message.enums;
 
+import cn.xianyum.common.exception.SoException;
+
 /**
  * 消息中心配置状态
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgStatusEnum {
 
@@ -39,5 +42,22 @@ public enum MsgStatusEnum {
             }
         }
         return null;
+    }
+
+    /**
+     * 校验并获取配置状态（必填且必须合法）
+     *
+     * @param code 状态编码
+     * @return 配置状态
+     */
+    public static MsgStatusEnum require(Integer code) {
+        if (code == null) {
+            throw new SoException("状态不能为空");
+        }
+        MsgStatusEnum status = getByCode(code);
+        if (status == null) {
+            throw new SoException("状态只能为0或1");
+        }
+        return status;
     }
 }

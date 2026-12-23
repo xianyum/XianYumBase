@@ -6,6 +6,9 @@ import java.util.List;
 
 /**
  * 消息已读请求
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgReadRequest {

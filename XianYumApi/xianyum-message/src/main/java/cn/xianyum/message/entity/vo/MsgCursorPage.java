@@ -8,6 +8,9 @@ import java.util.List;
  * 游标分页结果
  *
  * @param <T> 列表元素类型
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgCursorPage<T> {

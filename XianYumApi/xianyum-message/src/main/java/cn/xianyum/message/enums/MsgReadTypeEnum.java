@@ -4,6 +4,7 @@ package cn.xianyum.message.enums;
  * 消息已读类型
  *
  * @author xianyum
+ * @date: 2026-12-23
  */
 public enum MsgReadTypeEnum {
 

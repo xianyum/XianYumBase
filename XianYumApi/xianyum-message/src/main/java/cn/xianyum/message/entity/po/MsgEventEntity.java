@@ -13,6 +13,9 @@ import lombok.Data;
  *
  * <p>事件定义数据化，新增事件只插数据不改代码。标题/正文/跳转均为 {var} 模板，
  * 渲染结果固化到 msg_message。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_event")

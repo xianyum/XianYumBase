@@ -5,6 +5,9 @@ import lombok.Data;
 
 /**
  * 通知组渠道配置(msg_group_channel)
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class MsgGroupChannelResponse extends BaseResponse {

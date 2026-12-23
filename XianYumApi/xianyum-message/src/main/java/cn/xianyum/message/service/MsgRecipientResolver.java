@@ -6,6 +6,9 @@ import java.util.List;
 
 /**
  * 收件人解析服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgRecipientResolver {
 

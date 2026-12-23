@@ -7,6 +7,9 @@ import lombok.Data;
  * 管理端消息详情
  *
  * <p>在列表项基础上补充正文、变量原文与跳转字段。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @JsonIgnoreProperties({"createBy", "createByName", "updateBy", "updateByName", "updateTime", "signature"})

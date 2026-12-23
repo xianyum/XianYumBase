@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
  * 未读计数器(msg_unread_counter)
  *
  * <p>定向未读权威维护；广播未读为惰性计算快照，仅作 Redis miss 回源。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 @TableName(value = "msg_unread_counter")

@@ -6,6 +6,9 @@ import cn.xianyum.message.entity.vo.MsgCursorPage;
 
 /**
  * 站内信游标查询服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgInboxQueryService {
 

@@ -9,6 +9,9 @@ import cn.xianyum.message.entity.vo.MsgUnreadSummary;
 
 /**
  * 消息中心 C 端站内信服务
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 public interface MsgAppMessageService {
 

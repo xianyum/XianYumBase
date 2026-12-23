@@ -15,7 +15,7 @@ import cn.xianyum.message.enums.MsgMemberTypeEnum;
 import cn.xianyum.message.enums.MsgStatusEnum;
 import cn.xianyum.message.enums.MsgTargetTypeEnum;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -31,17 +31,20 @@ import java.util.stream.Collectors;
  * <p>外发目标来自两处：通知组里的渠道目标（TARGET），以及组渠道中的 Webhook 机器人。
  * 人员成员（USER/ROLE/ALL）只产生站内信，不按用户档案地址外发，避免绑定渠道后被误群发。
  * Webhook 机器人地址保存在渠道账号配置中，配置组渠道后无需再添加成员。定向与广播的外发目标来源一致。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Component
 public class MsgDeliveryTargetBuilder {
 
-    @Autowired
+    @Resource
     private MsgEventGroupMapper msgEventGroupMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupMemberMapper msgGroupMemberMapper;
 
-    @Autowired
+    @Resource
     private MsgGroupChannelMapper msgGroupChannelMapper;
 
     /**
@@ -72,7 +75,7 @@ public class MsgDeliveryTargetBuilder {
         MsgGroupChannelEntity emailChannel = queryPrimaryEmailChannel(eventCode);
         List<MsgDeliveryTarget> targets = new ArrayList<>(contacts.size());
         for (String contact : contacts) {
-            if (StrUtil.isBlank(contact) || !contact.contains("@")) {
+            if (StrUtil.isBlank(contact) || !contact.contains(MsgConstants.EMAIL_AT_SYMBOL)) {
                 continue;
             }
             MsgDeliveryTarget target = new MsgDeliveryTarget();

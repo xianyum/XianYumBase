@@ -1,7 +1,6 @@
 package cn.xianyum.message.infra.delivery;
 
 import cn.xianyum.message.enums.MsgChannelTypeEnum;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -13,6 +12,9 @@ import java.util.Map;
  *
  * <p>收集所有 {@link ChannelSender} 实现，按渠道类型建索引，供投递时按 delivery.channel_type 取用。
  * 未注册的渠道（如短信、推送、企业微信）返回 null，由调用方记为 CHANNEL_ERROR。</p>
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Component
 public class ChannelSenderFactory {
@@ -24,7 +26,6 @@ public class ChannelSenderFactory {
      *
      * @param senderList Spring 注入的全部发送器实现
      */
-    @Autowired
     public ChannelSenderFactory(List<ChannelSender> senderList) {
         for (ChannelSender sender : senderList) {
             senderMap.put(sender.getChannelType().getCode(), sender);

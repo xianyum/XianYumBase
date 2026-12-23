@@ -4,6 +4,9 @@ import lombok.Data;
 
 /**
  * 企业微信应用消息发送接口响应
+ *
+ * @author xianyum
+ * @date: 2026-12-23
  */
 @Data
 public class WxMessageSendResponse {
