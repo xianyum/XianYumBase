@@ -138,13 +138,17 @@
 ## 16. 规范加载方式
 - 每个会话首次涉及 Java 编码任务时先加载一次该文件即可；若本会话已读取过且文件未改动，直接遵循已加载内容，不要重复读取。该文件是编码规范的唯一权威标准。
 
-## 17. 本地编译验证
+## 17. 本地编译验证与多线程编译规范
 - 编译验证统一使用指定环境：
   ```powershell
   $env:JAVA_HOME = 'C:\xianyum\software\jdk-21.0.2'
   $env:Path = "$env:JAVA_HOME\bin;C:\xianyum\software\apache-maven-3.9.11\bin;$env:Path"
-  & 'C:\xianyum\software\apache-maven-3.9.11\bin\mvn.cmd' -o -pl <改动模块> compile -DskipTests
+  & 'C:\xianyum\software\apache-maven-3.9.11\bin\mvn.cmd' -o -pl <改动模块> compile -DskipTests -T 1C
   ```
 - 只编译本次改动涉及的模块：改哪个模块就 `-pl 哪个模块`，不加 `-am`，避免拉入所有上游模块全量重编；`clean` 仅在 target 残缺或依赖变更时使用，不要每次 `clean compile`。
-- 跨多个模块改动时加 `-T 1C` 启用 Maven Reactor 并行（按模块依赖 DAG 并行编译，串行链路仍按顺序），不要加 `-q` 以便实时查看编译进度。
-- 单模块改动示例：`-o -pl xianyum-common compile -DskipTests`（仅改 `DateUtils` 等 common 类时使用）。
+- 多线程编译原理与用法：
+  - `-T 1C` 表示每 CPU 核心 1 个线程（也可用 `-T 4` 固定线程数），仅对多模块 Maven Reactor 生效；Maven 按模块依赖 DAG 并行编译无依赖关系的模块，有依赖的模块等待上游完成（如 `common` 完成后 `system/extension/proxy/sheduler` 可并行，`starter` 最后），串行链路仍按顺序执行。
+  - 单个模块内部仍由 javac 单线程编译（Lombok 注解处理也是模块内顺序），因此单模块改动加 `-T` 无收益，直接 `-o -pl xianyum-common compile -DskipTests`。
+  - 跨多模块改动统一加 `-T 1C`，不要加 `-q`（否则看不到进度，看似卡死）；注意并行时日志交错、内存占用略增，个别非线程安全插件可能自动串行执行。
+  - 验证通过后核对产物时间戳（class 晚于源码）确认最新修改已编译，避免 incremental check 误判 `Nothing to compile`。
+- 示例：单模块 `-o -pl xianyum-common compile -DskipTests`；多模块 `-o -pl xianyum-common,xianyum-system,xianyum-proxy,xianyum-extension,xianyum-message compile -DskipTests -T 1C`。
