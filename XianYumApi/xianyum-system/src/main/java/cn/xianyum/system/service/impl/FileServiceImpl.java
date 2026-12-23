@@ -2,6 +2,7 @@ package cn.xianyum.system.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.file.FileNameUtil;
 import cn.hutool.core.text.StrPool;
@@ -91,7 +92,7 @@ public class FileServiceImpl implements FileService {
     }
 
     private String buildDefaultPath() {
-        return DateUtils.format(LocalDateTime.now(), DateUtils.DATE_PATTERN) + Constants.SLASH;
+        return DateUtils.format(LocalDateTime.now(), DatePattern.NORM_DATE_PATTERN) + Constants.SLASH;
     }
 
     private String buildPath(String path) {

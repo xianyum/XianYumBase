@@ -5,6 +5,7 @@ import cn.xianyum.common.entity.base.PageResponse;
 import cn.xianyum.common.enums.SystemConstantKeyEnum;
 import cn.xianyum.common.exception.SoException;
 import cn.xianyum.common.utils.*;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.xianyum.message.entity.command.NotifyCommand;
@@ -189,7 +190,7 @@ public class ProxyServiceImpl implements ProxyService {
 			}
 			contentBuilder.append("\n服务器节点：").append(IPUtils.getHostName());
 			contentBuilder.append("\n登录次数：").append(proxyEntity.getLoginCount()+1);
-			contentBuilder.append("\n登录时间：").append(DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
+			contentBuilder.append("\n登录时间：").append(DateUtils.format(now, DatePattern.NORM_DATETIME_PATTERN));
 
 			Map<String,Object> variables = new LinkedHashMap<>();
 			variables.put("title","xianyu客户端上线通知");
@@ -232,7 +233,7 @@ public class ProxyServiceImpl implements ProxyService {
 				proxyLogEntity.setOnlineTime(onlineTime);
 				proxyLogService.update(proxyLogEntity);
 			}
-			contentBuilder.append("\n下线时间：").append(DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
+			contentBuilder.append("\n下线时间：").append(DateUtils.format(now, DatePattern.NORM_DATETIME_PATTERN));
 
 			Map<String,Object> variables = new LinkedHashMap<>();
 			variables.put("title","xianyu客户端下线通知");
@@ -312,9 +313,9 @@ public class ProxyServiceImpl implements ProxyService {
 		ProxyLogEntity proxyLogEntity = proxyLogService.getLatestProxyLog(proxyEntity.getId());
 		context.setVariable("loginCount", proxyEntity.getLoginCount()+"次");
 		if(null != proxyLogEntity.getCreateTime()){
-			context.setVariable("loginTime", DateUtils.format(proxyLogEntity.getCreateTime(),DateUtils.DATE_TIME_PATTERN));
+			context.setVariable("loginTime", DateUtils.format(proxyLogEntity.getCreateTime(),DatePattern.NORM_DATETIME_PATTERN));
 		}else{
-			context.setVariable("loginTime", DateUtils.format(LocalDateTime.now(),DateUtils.DATE_TIME_PATTERN));
+			context.setVariable("loginTime", DateUtils.format(LocalDateTime.now(),DatePattern.NORM_DATETIME_PATTERN));
 		}
 
 

@@ -2,6 +2,7 @@ package cn.xianyum.extension.entity.po.server;
 
 
 
+import cn.hutool.core.date.DatePattern;
 import cn.xianyum.common.utils.ArithUtils;
 import cn.xianyum.common.utils.DateUtils;
 import java.lang.management.ManagementFactory;
@@ -111,7 +112,7 @@ public class Jvm {
      */
     public String getStartTime()
     {
-        return DateUtils.format(DateUtils.getServerStartDate(),"yyyy-MM-dd HH:mm:ss");
+        return DateUtils.format(DateUtils.getServerStartDate(),DatePattern.NORM_DATETIME_PATTERN);
     }
 
     /**

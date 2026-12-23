@@ -1,5 +1,6 @@
 package cn.xianyum.common.utils;
 
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.exception.SoException;
 import lombok.extern.slf4j.Slf4j;
@@ -77,7 +78,7 @@ public class SchedulerTool {
 
     private void record(String str, String level) {
         try {
-            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"));
+            String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern(DatePattern.NORM_DATETIME_MS_PATTERN));
             this.byteArrayOutputStream.write((String.format("%s [%5s] : %s", time, level, str) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new SoException(e.getMessage());

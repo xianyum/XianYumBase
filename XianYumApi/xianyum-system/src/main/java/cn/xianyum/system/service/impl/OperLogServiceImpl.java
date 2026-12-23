@@ -1,6 +1,7 @@
 package cn.xianyum.system.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.xianyum.common.entity.base.PageResponse;
@@ -75,7 +76,7 @@ public class OperLogServiceImpl implements OperLogService {
     @Override
     public List<OperLogResponse> getVisitCountCharts() {
         LocalDateTime date = LocalDateTime.now();
-        List<String> dateStrings = DateUtils.minusDate(date, DateUtils.DATE_PATTERN, 15);
+        List<String> dateStrings = DateUtils.minusDate(date, DatePattern.NORM_DATE_PATTERN, 15);
         List<OperLogResponse> responses = new ArrayList<>();
         dateStrings.forEach(p -> {
             OperLogResponse logResponse = new OperLogResponse();
@@ -129,9 +130,9 @@ public class OperLogServiceImpl implements OperLogService {
     @Override
     public void push() {
         LocalDateTime now = LocalDateTime.now();
-        String nowDay = LocalDateTimeUtil.format(now, "yyyy-MM-dd");
-        String oneDay = LocalDateTimeUtil.format(now.minusDays(1), "yyyy-MM-dd");
-        String twoDay = LocalDateTimeUtil.format(now.minusDays(2), "yyyy-MM-dd");
+        String nowDay = LocalDateTimeUtil.format(now, DatePattern.NORM_DATE_PATTERN);
+        String oneDay = LocalDateTimeUtil.format(now.minusDays(1), DatePattern.NORM_DATE_PATTERN);
+        String twoDay = LocalDateTimeUtil.format(now.minusDays(2), DatePattern.NORM_DATE_PATTERN);
 
         OperLogRequest logRequest = new OperLogRequest();
         logRequest.setQueryTime(nowDay);
@@ -151,7 +152,7 @@ public class OperLogServiceImpl implements OperLogService {
         variables.put("todayCount",nowCount);
         variables.put("yesterdayCount",oneCount);
         variables.put("ringRatio",hoopCountStr);
-        variables.put("statTime",DateUtils.format(now, DateUtils.DATE_TIME_PATTERN));
+        variables.put("statTime",DateUtils.format(now, DatePattern.NORM_DATETIME_PATTERN));
 
         try {
             NotifyCommand command = new NotifyCommand();

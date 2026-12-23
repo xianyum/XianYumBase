@@ -1,6 +1,7 @@
 package cn.xianyum.extension.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.CoordinateUtil;
 import cn.xianyum.common.enums.RedisKeyEnum;
@@ -197,7 +198,7 @@ public class EvDriveRecordsServiceImpl implements EvDriveRecordsService {
     @Override
     public EvDriveRecordsResponse selectByDay(LocalDate driveDate) {
         LambdaQueryWrapper<EvDriveRecordsEntity> queryWrapper = Wrappers.<EvDriveRecordsEntity>lambdaQuery()
-                .apply("DATE(drive_date) = {0}", DateUtils.format(driveDate, DateUtils.DATE_PATTERN));
+                .apply("DATE(drive_date) = {0}", DateUtils.format(driveDate, DatePattern.NORM_DATE_PATTERN));
         EvDriveRecordsEntity evDriveRecordsEntity = this.evDriveRecordsMapper.selectOne(queryWrapper);
         return BeanUtil.toBean(evDriveRecordsEntity, EvDriveRecordsResponse.class);
     }
@@ -268,7 +269,7 @@ public class EvDriveRecordsServiceImpl implements EvDriveRecordsService {
                 prompt.append("## 行驶数据\n");
 
                 for (EvDriveRecordsEntity record : records) {
-                    prompt.append("- 日期：").append(DateUtils.format(record.getDriveDate(), DateUtils.DATE_PATTERN)).append("\n");
+                    prompt.append("- 日期：").append(DateUtils.format(record.getDriveDate(), DatePattern.NORM_DATE_PATTERN)).append("\n");
                     prompt.append("- 行驶里程：").append(record.getDistanceKm()).append("公里\n");
                     prompt.append("- 消耗电量：").append(record.getElectricityConsumed()).append("度\n");
                     prompt.append("- 电耗：").append(record.getElectricityPerKm()).append("度/公里\n");

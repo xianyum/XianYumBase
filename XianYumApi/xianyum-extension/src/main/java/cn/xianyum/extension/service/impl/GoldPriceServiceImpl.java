@@ -4,6 +4,7 @@ import cn.xianyum.common.enums.ReturnT;
 import cn.xianyum.common.enums.SystemConstantKeyEnum;
 import cn.xianyum.common.enums.YesOrNoEnum;
 import cn.xianyum.common.utils.*;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.xianyum.extension.entity.response.GoldPriceApiResponse;
@@ -93,7 +94,7 @@ public class GoldPriceServiceImpl implements GoldPriceService {
 			goldPriceEntity.setChangePercentage(au99g.getChangePercentage());
 			goldPriceEntity.setTotalVol(BigDecimalUtils.formatString(au99g.getTotalVol()));
 			try {
-				goldPriceEntity.setTime(DateUtils.parseDateTime(au99g.getTime(),DateUtils.DATE_TIME_PATTERN));
+				goldPriceEntity.setTime(DateUtils.parseDateTime(au99g.getTime(),DatePattern.NORM_DATETIME_PATTERN));
 			}catch (Exception e){
 				goldPriceEntity.setTime(LocalDateTime.now());
 			}
@@ -156,7 +157,7 @@ public class GoldPriceServiceImpl implements GoldPriceService {
 		for (GoldPriceEntity goldPriceEntity : goldPriceEntities) {
 			List<Object> list = new ArrayList<>();
 			// 第一个是时间
-			list.add(DateUtils.format(goldPriceEntity.getTime(),DateUtils.DATE_PATTERN));
+			list.add(DateUtils.format(goldPriceEntity.getTime(),DatePattern.NORM_DATE_PATTERN));
 			// 第二个是开盘价
 			list.add(goldPriceEntity.getOpenPrice());
 			// 第三个最新价

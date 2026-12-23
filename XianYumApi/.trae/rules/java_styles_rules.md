@@ -2,6 +2,7 @@
 
 > 适用范围：XianYumApi 多模块工程（`xianyum-common`、`xianyum-framework`、`xianyum-system`、`xianyum-extension`、`xianyum-message`、`xianyum-proxy`、`xianyum-sheduler`、`xianyum-mqtt`、`xianyum-starter`）的 Java 代码编写、修改与审查。
 > 技术基线：Spring Boot 3.5.16、Java 21、Maven 多模块、包名 `cn.xianyum.*`、MyBatis-Plus 3.5.19、Hutool 5.8.48、Sa-Token、Redisson。
+> 本地构建环境：JDK 21 位于 `C:\xianyum\software\jdk-21.0.2`；Maven 位于 `C:\xianyum\software\apache-maven-3.9.11`（settings：`C:\xianyum\software\apache-maven-3.9.11\conf\settings.xml`，本地仓库 `C:\xianyum\software\apache-maven-3.9.11\myRepo`，离线模式）。编译验证时若环境变量未配置，先设置 `JAVA_HOME=C:\xianyum\software\jdk-21.0.2` 或使用 Maven 完整路径执行。
 > 本文件是编码规范的唯一权威标准；与其他记忆/文档冲突时以本文件为准。
 
 ## 1. 禁止魔法值与状态枚举规范
@@ -16,6 +17,7 @@
 
 ## 2. 遵循阿里巴巴 Java 开发规范
 - 命名：类名 UpperCamelCase；方法名、变量名 lowerCamelCase；常量 UPPER_SNAKE_CASE；包名全小写；严禁拼音英文混用。
+- 修饰符顺序遵循 JLS 规范：`public static final`（禁止 `public final static`）；常量字段推荐使用单行 `/** 说明 */` 注释，与 Hutool 风格保持一致。
 - POJO/Entity 中布尔属性不加 `is` 前缀（如 `deleted` 映射数据库 `is_deleted`）。
 - Integer/Long 等包装类判等用 `equals` 或 `Objects.equals()`，禁止用 `==` 比较包装对象。
 - 判断对象是否为 null **优先**使用 `Objects.isNull()` / `Objects.nonNull()`，避免使用 `== null` / `!= null`；例外：常量 `.equals(x)` 判等、存量代码不强制改造；空值处理优先用工具类判空，避免 NPE。
@@ -47,11 +49,12 @@
    * @date 2026-12-23
    */
   ```
-- **Java Bean（含 Entity、Request、Response、VO、DTO）的字段注释必须是一行** `/** 字段说明 */` 紧贴字段上方，禁止使用 `//`，禁止使用多行块注释（如 `/**\n * 说明\n */`），无例外：
+- **Java Bean 的数据字段注释必须是一行** `/** 字段说明 */` 紧贴字段上方，禁止使用 `//`，禁止使用多行块注释（如 `/**\n * 说明\n */`），无例外：
   ```java
   /** 用户ID列表 */
   private List<String> userIds;
   ```
+  适用范围仅限 Entity、Request、Response、VO、DTO 等 Java Bean 的实例字段；工具类、常量类的静态常量字段不强制单行格式，可写 `/** xxx */` 或行尾 `//` 注释，也不强制必须写注释。
 - 新建类与方法必须编写简要中文 Javadoc 注释（参数不直观标 `@param`，有返回值标 `@return`）；简单 getter/setter、`@Override` 方法、一行委托方法及明显自解释方法除外；注释简洁达意，改动逻辑导致原注释过时时同步更新：
   ```java
   /**
@@ -80,10 +83,15 @@
 - AES 加解密统一使用 `AesUtils`（基于 Hutool 实现，AES-256-GCM）。
 
 ## 8. 时间规范：LocalDateTime + DateUtils
-- 项目内时间字段强制使用 `java.time.LocalDateTime`，禁止使用 `Date`、`Timestamp`、`SimpleDateFormat` 等旧版时间类型。
-- 所有时间格式化、解析、计算操作统一使用 `DateUtils`（`cn.xianyum.common.utils.DateUtils`）；业务代码禁止直接调用 JDK 原生时间 API（`DateUtils` 等工具类内部封装除外）；日期/时间格式禁止手写字面量 `"yyyy-MM-dd"`、`"yyyy-MM-dd HH:mm:ss"` 等，统一引用 `DateUtils.DATE_PATTERN`、`DateUtils.DATE_TIME_PATTERN` 等常量。
-- 固定业务时区统一通过 `DateUtils` 提供的转换方法处理（如 `utcSecondToCnLdt`），不在各 Job/业务类中重复定义私有 `ZoneId`。
-- 编写时间相关代码时遵循项目 skill `xianyum-datetime`。
+- 项目内时间字段强制使用 `java.time.LocalDateTime`，仅日期语义使用 `LocalDate`；禁止使用 `Date`、`Timestamp`、`SimpleDateFormat`、`org.joda.time.*` 等旧版时间类型，禁止 `new Date()`、`Date.from(...)`。
+- 所有时间格式化、解析、加减、比较、月初月末等操作统一使用 `DateUtils`（`cn.xianyum.common.utils.DateUtils`）；业务代码禁止直接使用 `SimpleDateFormat`、`DateTimeFormatter`、`@DateTimeFormat`、Hutool `DateUtil.parse/format`（`DateUtils` 等工具类内部封装除外）。
+- `DateUtils` 常用 API：格式化 `format(...)`；解析 `parseDateTime(...)`、`parseDate(...)`、`parseFlexible(String)`（外部入参推荐，兼容 `yyyy-MM-dd HH:mm:ss`、ISO、时区偏移、秒/毫秒时间戳）；加减 `addDateSeconds/Minutes/Hours/Days/Weeks/Months/Years(...)`；时间差 `getDatePoor(...)`；区间判断 `checkNowBetweenTime(...)`；月初/月末/去年 `getMonthStartTime()`、`getMonthEndTime()`、`getLastMonthStartTime()`、`getLastMonthEndTime()`、`getLastYearStartTime()`、`getLastYearEndTime()`；其他 `getLast24Hours()`、`isWeek()`、`getServerStartDate()`、`utcSecondToCnLdt(Long)`、`formatExpire(LocalDateTime)`。
+- 日期/时间格式必须统一引用 Hutool 的 `cn.hutool.core.date.DatePattern` 常量（如 `DatePattern.NORM_DATE_PATTERN`、`DatePattern.NORM_DATETIME_PATTERN`、`DatePattern.NORM_TIME_PATTERN`、`DatePattern.NORM_MONTH_PATTERN`、`DatePattern.NORM_YEAR_PATTERN`、`DatePattern.NORM_DATETIME_MS_PATTERN` 等），禁止在项目中自建 `DATE_PATTERN`、`DATE_TIME_PATTERN` 等与 `DatePattern` 重复的格式常量，禁止手写 `"yyyy-MM-dd"`、`"yyyy-MM-dd HH:mm:ss"` 等格式字面量；`DatePattern` 未覆盖的特殊格式（如 `yyyyMMddHH`）需在模块常量类中统一定义并注释说明。
+- 毫秒时间戳使用 `LocalDateTimeUtil.toEpochMilli(time)`，禁止调用 `Date.getTime()`；禁止使用 `a.before(b)`/`a.after(b)`，改用 `a.isBefore(b)`/`a.isAfter(b)`；禁止 `new SimpleDateFormat("yyyy-MM-dd").format(date)`，改用 `DateUtils.format(time, DatePattern.NORM_DATE_PATTERN)`。
+- 固定业务时区统一通过 `DateUtils` 提供的转换方法处理（如 `utcSecondToCnLdt`），不在各 Job/业务类中重复定义私有 `ZoneId`；带时区偏移的外部时间字符串（如 Grafana 的 `Z` 时间）使用 `OffsetDateTime` 接收后再转换为 `Asia/Shanghai` 的 `LocalDateTime`。
+- 允许的例外（仅限边界层，必须在边界处立即转换为 `LocalDateTime`，不得传入业务层）：Quartz `CronExpression.getNextValidTimeAfter(Date)`（仅在 `CronUtils` 内部使用）；第三方 SDK 签名强制要求 `Date`（用 `DateUtil.date(localDateTime)` 或 `LocalDateTimeUtil.of(date)` 做一次转换）；Mapper XML 中 `DATE_FORMAT(...)` 的结果保持 `String`/`Map`，不声明为时间类型。
+- MyBatis-Plus 的 `LocalDateTime` 有内置 TypeHandler，无需自定义；自动填充使用 `LocalDateTime.now()`；不给单个字段加 `@JsonFormat`，保持全局序列化配置统一；不改数据库 `DATETIME`/`DATE` 列类型。
+- 提交前自检：全局搜索 `java\.util\.Date|new Date\(`、`SimpleDateFormat|org\.joda`、`DateUtil\.(parse|format)\(|DateTimeFormatter\.ofPattern`、`\.getTime\(\)`，结果应仅包含上述允许的例外。
 
 ## 9. Controller 层极薄、出入参隔离与接口路径命名
 - Controller 只做参数接收与基础校验、调用 Service、包装项目统一响应结果（`Results`）；禁止在 Controller 写业务逻辑或直接注入/调用 Mapper、Manager（TestController 测试触发接口除外，但从简调用）。
@@ -129,3 +137,14 @@
 
 ## 16. 规范加载方式
 - 每个会话首次涉及 Java 编码任务时先加载一次该文件即可；若本会话已读取过且文件未改动，直接遵循已加载内容，不要重复读取。该文件是编码规范的唯一权威标准。
+
+## 17. 本地编译验证
+- 编译验证统一使用指定环境：
+  ```powershell
+  $env:JAVA_HOME = 'C:\xianyum\software\jdk-21.0.2'
+  $env:Path = "$env:JAVA_HOME\bin;C:\xianyum\software\apache-maven-3.9.11\bin;$env:Path"
+  & 'C:\xianyum\software\apache-maven-3.9.11\bin\mvn.cmd' -o -pl <改动模块> compile -DskipTests
+  ```
+- 只编译本次改动涉及的模块：改哪个模块就 `-pl 哪个模块`，不加 `-am`，避免拉入所有上游模块全量重编；`clean` 仅在 target 残缺或依赖变更时使用，不要每次 `clean compile`。
+- 跨多个模块改动时加 `-T 1C` 启用 Maven Reactor 并行（按模块依赖 DAG 并行编译，串行链路仍按顺序），不要加 `-q` 以便实时查看编译进度。
+- 单模块改动示例：`-o -pl xianyum-common compile -DskipTests`（仅改 `DateUtils` 等 common 类时使用）。
