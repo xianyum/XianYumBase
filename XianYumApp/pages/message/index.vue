@@ -374,7 +374,10 @@ const toast = useToast()
 // 每页条数：定向 / 公告为 cursor 分页，投递记录为 pageNum 分页
 const PAGE_SIZE = 10
 
-const statusBarHeight = ref(0)
+// 首帧渲染前同步读取状态栏高度，避免初始为 0 导致 Hero 区域位置跳动
+const statusBarHeight = ref(
+  (uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()).statusBarHeight || 0
+)
 const activeTab = ref('direct')
 const onlyUnread = ref(false)
 const canViewDelivery = ref(false)
@@ -801,9 +804,6 @@ const handleReadAll = async () => {
 
 onLoad((options) => {
   pageReady = false
-  // 兼容不同基座：优先 getWindowInfo，降级 getSystemInfoSync
-  const windowInfo = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()
-  statusBarHeight.value = windowInfo.statusBarHeight || 0
   proxy.$setPageTitle('消息中心')
   canViewDelivery.value = checkPermi(['message:delivery:page'])
   canViewSnapshot.value = checkPermi(['message:message:query'])

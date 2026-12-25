@@ -201,7 +201,10 @@ import { syncMessageBadge } from '@/utils/messageBadge'
 const toast = useToast()
 
 const avatarSrc = ref('')
-const statusBarHeight = ref(0)
+// 首帧渲染前同步读取状态栏高度，避免初始为 0 导致头部位置跳动
+const statusBarHeight = ref(
+  (uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync()).statusBarHeight || 0
+)
 const user = ref({})
 const showUpdatePopup = ref(false)
 const updateInfo = ref({})
@@ -471,17 +474,18 @@ async function handleQuickAction(item) {
   });
 }
 
-onLoad(() => {
+onLoad((options) => {
+  // 未登录时由 App.vue onLaunch 统一跳转登录页，这里不发起业务请求
+  if (!getToken()) return
   getAllLogCounts()
   getVersionList()
   handleToUpgrade()
 })
 
 onShow(async () => {
+  if (!getToken()) return
   // 切回首页 Tab 时同步消息未读角标
-  if (getToken()) syncMessageBadge()
-  const windowInfo = uni.getWindowInfo()
-  statusBarHeight.value = windowInfo.statusBarHeight
+  syncMessageBadge()
   await getUser()
   getQuickActions()
 })

@@ -16,7 +16,7 @@
   import { syncMessageBadge } from '@/utils/messageBadge'
 
   onLaunch(() => {
-    // 检查用户登录状态
+    // 入口页为首页，未登录时在启动阶段切到登录页；已登录直接渲染首页，避免多余的一次页面重建
     if (!getToken()) {
       uni.reLaunch({ url: '/pages/login' })
     }

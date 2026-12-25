@@ -1,6 +1,18 @@
 {
   "pages": [
     {
+      "path": "pages/index",
+      "style": {
+        "navigationBarTitleText": "XianYum移动端框架",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true,
+        // 开启下拉刷新
+        "backgroundColor": "#f5f7fa",
+        // 下拉刷新区域背景色（建议与页面背景一致）
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/login",
       "style": {
         "navigationBarTitleText": "XianYum移动端",
@@ -12,18 +24,6 @@
       "path": "pages/register",
       "style": {
         "navigationBarTitleText": "注册"
-      }
-    },
-    {
-      "path": "pages/index",
-      "style": {
-        "navigationBarTitleText": "XianYum移动端框架",
-        "navigationStyle": "custom",
-        "enablePullDownRefresh": true,
-        // 开启下拉刷新
-        "backgroundColor": "#f5f7fa",
-        // 下拉刷新区域背景色（建议与页面背景一致）
-        "backgroundTextStyle": "dark"
       }
     },
     {
